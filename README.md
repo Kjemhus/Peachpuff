@@ -10,12 +10,12 @@ Make a distributed social network!
 
 ## Members
 
-Nathan Correia - ncorreia
-Daniil Zahoruiko - zahoruik
-Sandra Taskovic - staskovi
-Nole Kjemhus - kjemhus
-Natalie Boston - bostonecb
-Kaiden Keane - kkeane
+* Nathan Correia - ncorreia
+* Daniil Zahoruiko - zahoruik
+* Sandra Taskovic - staskovi
+* Nole Kjemhus - kjemhus
+* Natalie Boston - bostonecb
+* Kaiden Keane - kkeane
 
 ## License
 
