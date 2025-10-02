@@ -18,11 +18,7 @@ Make a distributed social network!
 * Kaiden Keane - kkeane
 
 ## License
-
-* Choose an OSI approved license, name it here, and copy the license text to a file called `LICENSE`.
+This project is licensed under the [MIT License](LICENSE).
 
 ## Copyright
-
-The authors claiming copyright, if they wish to be known, can list their names here...
-
-* 
+Copyright &copy; 2025 Team Peachpuff
