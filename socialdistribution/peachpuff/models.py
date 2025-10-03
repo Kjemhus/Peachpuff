@@ -11,10 +11,9 @@ VISIBILITY_CHOICES = [
 class Author(models.Model):
     id = models.CharField(primary_key=True) # username
     display_name = models.CharField()
-    github_url = models.ImageField()
+    github_url = models.URLField()
     password = models.CharField()
-    # for now a URL to the image, potentially add an ability actual image
-    profile_image = models.URLField()
+    profile_image = models.ImageField()
     is_admin = models.BooleanField()
 
 class Entry(models.Model):
