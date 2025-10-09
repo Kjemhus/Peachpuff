@@ -2,12 +2,15 @@ import os
 import django
 from datetime import datetime, timedelta
 import random
-
-os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'socialdistribution.settings')
-django.setup()
-
 from peachpuff.models import Author, Entry, Comment, Like, EntryLike, CommentLike
 
+# to run this file and generate test data run python manage.py shell < generate_test_data.py
+# and also dont worry about the dateTime warnings for now
+
+#It will clear your db so be careful
+#    |
+#    |
+#    v
 CommentLike.objects.all().delete()
 EntryLike.objects.all().delete()
 Comment.objects.all().delete()
@@ -29,14 +32,17 @@ for i in range(1, 11):
 
 entries = []
 for i in range(1, 21):
-    author = random.choice(authors)
+    author_index = (i % 10) + 1
+    author = authors[author_index - 1]
     hours_ago = i * 2
+    
+    content_lines = '\n'.join([f'This is sentence {j} of post {i}.' for j in range(1, author_index + 1)])
     
     entry = Entry.objects.create(
         author=author,
         title=f'Post {i}',
         description=f'Description for post {i}',
-        content=f'This is the content for post {i}. Lorem ipsum dolor sit amet.',
+        content=content_lines,
         content_type='text/plain',
         visibility='PUBLIC',
         deleted=False,
