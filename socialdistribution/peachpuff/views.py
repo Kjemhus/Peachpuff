@@ -41,7 +41,13 @@ def create(request):
     return render(request, 'create.html')
 
 def profile(request):
-    return render(request, 'navbar.html')
+    author = Author.objects.first()
+    
+    context = {
+        'author': author
+    }
+    
+    return render(request, 'profile.html', context)
 
 def login_view(request):
     return render(request, 'navbar.html')
