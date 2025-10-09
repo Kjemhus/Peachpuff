@@ -1,0 +1,79 @@
+import os
+import django
+from datetime import datetime, timedelta
+import random
+
+os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'socialdistribution.settings')
+django.setup()
+
+from peachpuff.models import Author, Entry, Comment, Like, EntryLike, CommentLike
+
+CommentLike.objects.all().delete()
+EntryLike.objects.all().delete()
+Comment.objects.all().delete()
+Entry.objects.all().delete()
+Author.objects.all().delete()
+
+authors = []
+for i in range(1, 11):
+    author = Author.objects.create(
+        id=f'user{i}',
+        display_name=f'User {i}',
+        github_url=f'https://github.com/user{i}',
+        password=f'password{i}',
+        profile_image=f'https://i.pravatar.cc/150?img={i}',
+        is_admin=(i == 1)
+    )
+    authors.append(author)
+    print(f"Created {author.id}")
+
+entries = []
+for i in range(1, 21):
+    author = random.choice(authors)
+    hours_ago = i * 2
+    
+    entry = Entry.objects.create(
+        author=author,
+        title=f'Post {i}',
+        description=f'Description for post {i}',
+        content=f'This is the content for post {i}. Lorem ipsum dolor sit amet.',
+        content_type='text/plain',
+        visibility='PUBLIC',
+        deleted=False,
+        published=datetime.now() - timedelta(hours=hours_ago)
+    )
+    entries.append(entry)
+    print(f"Created {entry.title} by {author.display_name}")
+
+for entry in entries[:10]:
+    num_comments = random.randint(2, 5)
+    for j in range(num_comments):
+        commenter = random.choice(authors)
+        minutes_after = random.randint(10, 180)
+        
+        comment = Comment.objects.create(
+            author=commenter,
+            entry=entry,
+            content=f'Comment {j+1} on {entry.title}',
+            content_type='text/plain',
+            published=entry.published + timedelta(minutes=minutes_after)
+        )
+        print(f"Created comment by {commenter.display_name}")
+
+for entry in entries:
+    num_likes = random.randint(5, 15)
+    likers = random.sample(authors, min(num_likes, len(authors)))
+    
+    for liker in likers:
+        EntryLike.objects.create(
+            author=liker,
+            entry=entry,
+            published=entry.published + timedelta(minutes=random.randint(5, 300))
+        )
+    print(f"Created {len(likers)} likes for {entry.title}")
+
+print("\nTest data generation complete!")
+print(f"Created {Author.objects.count()} authors")
+print(f"Created {Entry.objects.count()} entries")
+print(f"Created {Comment.objects.count()} comments")
+print(f"Created {EntryLike.objects.count()} entry likes")
