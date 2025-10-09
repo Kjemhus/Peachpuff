@@ -1,5 +1,7 @@
-from django.shortcuts import render
-from .models import Entry
+from django.shortcuts import render, redirect
+from .models import Entry, Author
+
+
 
 def stream(request):
     entries = Entry.objects.filter(
@@ -21,7 +23,22 @@ def stream(request):
     return render(request, 'stream.html', context)
 
 def create(request):
-    return render(request, 'navbar.html')
+    if request.method == 'POST':
+        author = Author.objects.first()
+        
+        Entry.objects.create(
+            author=author,
+            title=request.POST['title'],
+            description=request.POST['description'],
+            content=request.POST['content'],
+            content_type=request.POST['content_type'],
+            visibility=request.POST['visibility'],
+            deleted=False
+        )
+        
+        return redirect('stream')
+    
+    return render(request, 'create.html')
 
 def profile(request):
     return render(request, 'navbar.html')
