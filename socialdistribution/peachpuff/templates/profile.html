@@ -1,34 +1,40 @@
-<!DOCTYPE html>
-<html lang="en">
+{% extends 'navbar.html' %}
+{% load static %}
 
-    <!-- Skeleton profile page -->
-    <head>
-        <meta charset="UTF-8">
-        <title>{{ author.display_name }}'s Profile</title>
-    </head>
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/profile.css' %}">
+{% endblock %}
 
-    <body>
-        <!-- Display author's display name and username -->
-        <h1>{{ author.display_name }} - {{ author.username }}</h1>
-
-        <!-- TODO: profile picture -->
-
-        <!-- TODO: github profile -->
-
-        <!-- Entry list -->
-         <h2>Entries</h2>
-         <ul>
-            {% for entry in entries %}
-                <li>
-                    {% comment %} <a href="{% url 'peachpuff:entry' entry.id %}">{{ entry.title }} <br> {% endcomment %}
-                    {{ entry.title}} <br>
-                    {{ entry.description }} <br>
-                    {{ entry.published|date:"F j, Y - g:i A" }} <!-- Date format: October 9, 2025 - 12:43 AM -->
-                </li>
-            {% empty %}
-                <li>No entries yet.</li> <!-- Placeholder if author has no entries -->
-            {% endfor %}
-        </ul>
-
-    </body>
-</html>
+{% block content %}
+<div class="profile-container">
+    <div class="profile-card">
+        <h2>Profile</h2>
+        
+        <div class="profile-avatar-section">
+            <div class="profile-avatar-large">{{ author.display_name|first|upper }}</div>
+            <h3>{{ author.display_name }}</h3>
+        </div>
+        
+        <form method="POST" action="{% url 'profile' %}">
+            {% csrf_token %}
+            
+            <div class="form-group">
+                <label for="display_name">Display Name</label>
+                <input type="text" id="display_name" name="display_name" value="{{ author.display_name }}" required>
+            </div>
+            
+            <div class="form-group">
+                <label for="github_url">GitHub URL</label>
+                <input type="url" id="github_url" name="github_url" value="{{ author.github_url }}" required>
+            </div>
+            
+            <div class="form-group">
+                <label for="profile_image">Profile Image URL</label>
+                <input type="url" id="profile_image" name="profile_image" value="{{ author.profile_image }}">
+            </div>
+            
+            <button type="submit" class="submit-btn">Save Changes</button>
+        </form>
+    </div>
+</div>
+{% endblock %}
