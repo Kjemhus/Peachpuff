@@ -289,7 +289,8 @@ web_modules/
 
 # parcel-bundler cache (https://parceljs.org/)
 .cache
-.parcel-cache
+.parcel-
+cache
 
 # Next.js build output
 .next
@@ -356,3 +357,20 @@ dist
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
 .vite/
+
+# Visual Studio Code
+.vscode/
+*.code-workspace
+
+# MacOS 
+.DS_Store
+.AppleDouble
+.LSOverride
+Icon
+._*
+.Spotlight-V100
+.Trashes
+.VolumeIcon.icns
+.DS_Store?
+.fseventsd
+.apdisk

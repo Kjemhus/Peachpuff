@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+
+    <!-- Skeleton profile page -->
+    <head>
+        <meta charset="UTF-8">
+        <title>{{ author.display_name }}'s Profile</title>
+    </head>
+
+    <body>
+        <!-- Display author's display name and username -->
+        <h1>{{ author.display_name }} - {{ author.username }}</h1>
+
+        <!-- TODO: profile picture -->
+
+        <!-- TODO: github profile -->
+
+        <!-- Entry list -->
+         <h2>Entries</h2>
+         <ul>
+            {% for entry in entries %}
+                <li>
+                    {% comment %} <a href="{% url 'peachpuff:entry' entry.id %}">{{ entry.title }} <br> {% endcomment %}
+                    {{ entry.title}} <br>
+                    {{ entry.description }} <br>
+                    {{ entry.published|date:"F j, Y - g:i A" }} <!-- Date format: October 9, 2025 - 12:43 AM -->
+                </li>
+            {% empty %}
+                <li>No entries yet.</li> <!-- Placeholder if author has no entries -->
+            {% endfor %}
+        </ul>
+
+    </body>
+</html>

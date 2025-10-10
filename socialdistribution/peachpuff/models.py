@@ -10,11 +10,12 @@ VISIBILITY_CHOICES = [
 
 class Author(models.Model):
     id = models.CharField(primary_key=True) # username
-    display_name = models.CharField()
-    github_url = models.URLField()
-    password = models.CharField()
-    profile_image = models.ImageField()
-    is_admin = models.BooleanField()
+    display_name = models.CharField(null=True, blank=True)
+    github_url = models.URLField(null=True, blank=True)
+    password = models.CharField(null=True, blank=True)
+    profile_image = models.ImageField(null=True, blank=True)
+    is_admin = models.BooleanField(null=True, blank=True)
+    # TODO: followers/following logic
 
 class Entry(models.Model):
     author = models.ForeignKey(Author, on_delete=models.CASCADE)
