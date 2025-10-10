@@ -45,11 +45,9 @@ def create(request):
     return render(request, 'create.html')
 
 def profile(request, username):
-    """Render the given author's profile page."""
-    # Fetch author with the given username, or return 404 if not found
+    """Render the profile page for the given author."""
+    # Fetch the given author and their entries, or return 404 if not found
     author = get_object_or_404(Author, id=username)
-
-    # Get all entries from this author, sorting by most recent
     entries = Entry.objects.filter(author=author, visibility="PUBLIC").order_by("-published")
 
     return render(request, "profile.html", {
@@ -57,15 +55,23 @@ def profile(request, username):
         "entries": entries,
     })
 
-# def entry(request, entryID):
-#     """Render the given entry page."""
-#     # Fetch question with the given entryID, or return 404 if not found
-#     # entry = get_object_or_404(Entry, id=entryID)
+# TODO: Authentication needed 
+def edit_profile(request, username):
+    """Render and process the profile editing form for the given author."""
+    # Fetch the given author, or return 404 if not found
+    author = get_object_or_404(Author, id=username)
 
-#     return render(request, "entry.html", {
-#         "entry": entry,
-#         # "comments": comments, TODO: do I send this here or access through entry object in entry.html?
-#     })
+    # Handle form submissions for updating the author's profile fields
+    if request.method == 'POST':
+        author.display_name = request.POST.get("display_name")
+        author.github_url = request.POST.get("github_url")
+        author.profile_image = request.POST.get("profile_image")
+        author.save()
+        return redirect("profile", username=username)
+    
+    return render(request, "edit_profile.html", {
+        "author": author,
+    })
 
 def login_view(request):
     return render(request, 'navbar.html')

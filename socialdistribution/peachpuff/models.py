@@ -8,6 +8,12 @@ VISIBILITY_CHOICES = [
     ("DELETED", "Deleted")
 ]
 
+FOLLOW_STATUS_CHOICES = [
+    ("REQUESTED", "Requested"),
+    ("ACCEPTED", "Accepted"),
+    ("DECLINED", "Declined"),
+]
+
 class Author(models.Model):
     id = models.CharField(primary_key=True) # username
     display_name = models.CharField(null=True, blank=True)
@@ -15,7 +21,19 @@ class Author(models.Model):
     password = models.CharField(null=True, blank=True)
     profile_image = models.ImageField(null=True, blank=True)
     is_admin = models.BooleanField(null=True, blank=True)
-    # TODO: followers/following logic
+    followers = models.ManyToManyField("self", symmetrical=False, through="Follow", related_name="following")
+
+    def follower_count(self):
+        return Follow.objects.filter(following=self, status="ACCEPTED").count()
+    
+    def following_count(self):
+        return Follow.objects.filter(follower=self, status="ACCEPTED").count()
+
+class Follow(models.Model):
+    follower = models.ForeignKey(Author, related_name="follows", on_delete=models.CASCADE)
+    following = models.ForeignKey(Author, related_name="followed_by", on_delete=models.CASCADE)
+    status = models.CharField(choices=FOLLOW_STATUS_CHOICES, default="REQUESTED")
+    published = models.DateTimeField(auto_now_add=True)
 
 class Entry(models.Model):
     author = models.ForeignKey(Author, on_delete=models.CASCADE)
