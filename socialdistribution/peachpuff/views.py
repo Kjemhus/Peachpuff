@@ -1,4 +1,5 @@
 from django.shortcuts import render, redirect, get_object_or_404
+from django.contrib.auth.decorators import login_required
 from rest_framework import viewsets
 from .models import Author, Entry
 from .serializers import AuthorSerializer
@@ -55,7 +56,7 @@ def profile(request, username):
         "entries": entries,
     })
 
-# TODO: Authentication needed 
+# @login_required
 def edit_profile(request, username):
     """Render and process the profile editing form for the given author."""
     # Fetch the given author, or return 404 if not found

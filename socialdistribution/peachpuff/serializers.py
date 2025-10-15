@@ -6,4 +6,4 @@ class AuthorSerializer(serializers.ModelSerializer):
         model = Author
         fields = ['id', 'display_name', 'github_url', 'profile_image', 'is_admin']
 
-        # should username should be read only (not changeable)?
+        # TODO: should username should be read only (not changeable)?

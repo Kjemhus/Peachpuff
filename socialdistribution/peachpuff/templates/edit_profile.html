@@ -18,7 +18,7 @@
                 <h3>{{ author.display_name }}</h3>
             </div>
             
-            <form method="POST" action="{% url 'profile' user.username %}">
+            <form method="POST" action="{% url 'edit_profile' author.id %}">
                 {% csrf_token %}
                 
                 <div class="form-group">
