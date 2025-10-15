@@ -34,7 +34,12 @@ class Author(models.Model):
         """returns mutual followers (friends)"""
         mutual_friends = self.followers.filter(id__in=self.following.values_list("id", flat=True))
         return mutual_friends # returns list (flat=True) of mutual friends of this author by ID
-
+    
+class Follow(models.Model):
+    follower = models.ForeignKey(Author, related_name="follows", on_delete=models.CASCADE)
+    following = models.ForeignKey(Author, related_name="followed_by", on_delete=models.CASCADE)
+    status = models.CharField(choices=FOLLOW_STATUS_CHOICES, default="REQUESTED")
+    published = models.DateTimeField(auto_now_add=True)
 
 class Entry(models.Model):
     author = models.ForeignKey(Author, on_delete=models.CASCADE)
