@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+
+    <!-- Skeleton entry page -->
+    <head>
+        <meta charset="UTF-8">
+        <title>{{ entry.title }} - {{ entry.author }}</title>
+    </head>
+
+    <body>
+
+        <!-- Display entry title and author -->
+        <h1>{{ entry.title }} - {{ entry.author }}</h1>
+
+        <!-- Entry content, date, and like count -->
+        {{ entry.content }} <br>
+        {{ entry.published|date:"F j, Y - g:i A" }} <br> <!-- Date format: October 9, 2025 - 12:43 AM -->
+        <!-- TODO: display like count -->
+
+        <!-- Comment list -->
+         <h2>Comments</h2>
+         <ul>
+            {% for comment in comments %} <!-- TODO: comments currently undefined -->
+                <li>
+                    {{ comment.author }} <br>
+                    
+
+         </ul>
+
+     
+    </body>
+</html>

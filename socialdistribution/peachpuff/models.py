@@ -8,6 +8,12 @@ VISIBILITY_CHOICES = [
     ("DELETED", "Deleted")
 ]
 
+FOLLOW_STATUS_CHOICES = [
+    ("REQUESTED", "Requested"),
+    ("ACCEPTED", "Accepted"),
+    ("DECLINED", "Declined"),
+]
+
 class Author(models.Model):
     id = models.CharField(primary_key=True, max_length = 200) # username
     display_name = models.CharField(max_length=200) # display name must not be blank/empty
@@ -15,14 +21,25 @@ class Author(models.Model):
     password = models.CharField(max_length=128) # max_length=128: safe margin for hashing schemes
     profile_image = models.ImageField(blank=True) # can be empty - set blank=True later on?
     is_admin = models.BooleanField(default=False)
-    follows = models.ManyToManyField("self", symmetrical=False, related_name="followers", blank=True)
+    followers = models.ManyToManyField("self", symmetrical=False, through="Follow", related_name="following")
+
+    def follower_count(self):
+        return Follow.objects.filter(following=self, status="ACCEPTED").count()
+    
+    def following_count(self):
+        return Follow.objects.filter(follower=self, status="ACCEPTED").count()
 
     @property
     def friends(self):
         """returns mutual followers (friends)"""
-        mutual_friends = self.follows.filter(id__in=self.followers.values_list("id", flat=True))
+        mutual_friends = self.followers.filter(id__in=self.following.values_list("id", flat=True))
         return mutual_friends # returns list (flat=True) of mutual friends of this author by ID
-
+    
+class Follow(models.Model):
+    follower = models.ForeignKey(Author, related_name="follows", on_delete=models.CASCADE)
+    following = models.ForeignKey(Author, related_name="followed_by", on_delete=models.CASCADE)
+    status = models.CharField(choices=FOLLOW_STATUS_CHOICES, default="REQUESTED")
+    published = models.DateTimeField(auto_now_add=True)
 
 class Entry(models.Model):
     author = models.ForeignKey(Author, on_delete=models.CASCADE)

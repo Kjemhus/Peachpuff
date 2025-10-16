@@ -2,7 +2,7 @@ import os
 import django
 from datetime import datetime, timedelta
 import random
-from peachpuff.models import Author, Entry, Comment, Like, EntryLike, CommentLike
+from peachpuff.models import Author, Follow, Entry, Comment, Like, EntryLike, CommentLike
 
 # to run this file and generate test data run python manage.py shell < generate_test_data.py
 # and also dont worry about the dateTime warnings for now
@@ -15,7 +15,8 @@ CommentLike.objects.all().delete()
 EntryLike.objects.all().delete()
 Comment.objects.all().delete()
 Entry.objects.all().delete()
-Author.objects.all().delete()
+# Author.objects.all().delete()
+Author.objects.exclude(id='nole').delete() # Temporary: keep your profile until authentication implementation
 
 authors = []
 for i in range(1, 11):
@@ -29,6 +30,18 @@ for i in range(1, 11):
     )
     authors.append(author)
     print(f"Created {author.id}")
+
+# Create random following relationships among the generated authors
+Follow.objects.all().delete()
+follows_created = 0
+for author in authors:
+    num_to_follow = random.randint(1, 5)
+    possible_followings = [a for a in authors if a != author]
+    following_authors = random.sample(possible_followings, min(num_to_follow, len(possible_followings)))
+    for followed_author in following_authors:
+        Follow.objects.create(follower=author, following=followed_author)
+        follows_created += 1
+
 
 entries = []
 for i in range(1, 21):
@@ -80,6 +93,7 @@ for entry in entries:
 
 print("\nTest data generation complete!")
 print(f"Created {Author.objects.count()} authors")
+print(f"Created {follows_created} follow relationships")
 print(f"Created {Entry.objects.count()} entries")
 print(f"Created {Comment.objects.count()} comments")
 print(f"Created {EntryLike.objects.count()} entry likes")
