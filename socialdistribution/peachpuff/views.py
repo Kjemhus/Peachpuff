@@ -1,7 +1,13 @@
-from django.shortcuts import render, redirect
+from django.shortcuts import render, redirect, get_object_or_404
+from django.contrib.auth.decorators import login_required
 from django.db.models import Q
-from .models import Entry, Author
+from rest_framework import viewsets
+from .models import Author, Entry
+from .serializers import AuthorSerializer
 
+class AuthorViewSet(viewsets.ModelViewSet):
+    queryset = Author.objects.all()
+    serializer_class = AuthorSerializer
 
 
 def stream(request):
@@ -10,7 +16,7 @@ def stream(request):
     # entries & visibility logic:
     # citation/source for the .filter(Q()...) part to allow any entries matching the different visibility filters to be shown in stream:
     # https://stackoverflow.com/questions/5783588/django-filter-on-same-option-with-multiple-possibilities 
-    following = author.follows.all()
+    following = author.following.all()
     author_friends = author.friends  # mutual friends: if user follows another user who follows them back, this is a friend-relationship
     
     entries = Entry.objects.filter(
@@ -50,14 +56,34 @@ def create(request):
     
     return render(request, 'create.html')
 
-def profile(request):
-    author = Author.objects.first()
+def profile(request, username):
+    """Render the profile page for the given author."""
+    # Fetch the given author and their entries, or return 404 if not found
+    author = get_object_or_404(Author, id=username)
+    entries = Entry.objects.filter(author=author, visibility="PUBLIC").order_by("-published")
+
+    return render(request, "profile.html", {
+        "author": author,
+        "entries": entries,
+    })
+
+# @login_required
+def edit_profile(request, username):
+    """Render and process the profile editing form for the given author."""
+    # Fetch the given author, or return 404 if not found
+    author = get_object_or_404(Author, id=username)
+
+    # Handle form submissions for updating the author's profile fields
+    if request.method == 'POST':
+        author.display_name = request.POST.get("display_name")
+        author.github_url = request.POST.get("github_url")
+        author.profile_image = request.POST.get("profile_image")
+        author.save()
+        return redirect("profile", username=username)
     
-    context = {
-        'author': author
-    }
-    
-    return render(request, 'profile.html', context)
+    return render(request, "edit_profile.html", {
+        "author": author,
+    })
 
 def login_view(request):
     return render(request, 'navbar.html')

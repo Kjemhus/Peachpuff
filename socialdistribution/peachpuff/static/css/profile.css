@@ -17,9 +17,36 @@
     color: #333;
 }
 
+/* --- Flex layout to align profile title and edit button --- */
+.profile-card-header {
+    display:flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.profile-card-header h2 {
+    margin: 0 0 24px 0;
+    font-size: 24px;
+    color: #333;
+}
+
+.edit-profile-btn {
+    background: none;
+    border: none;
+    margin: 0 0 16px 0;
+    padding: 8px;
+    cursor: pointer;
+    color: #65676b;
+    border-radius: 50%;
+}
+
+.edit-profile-btn:hover {
+    background-color: #f0f2f5;
+}
+
 .profile-avatar-section {
     text-align: center;
-    margin-bottom: 32px;
+    margin-bottom: 16px;
     padding-bottom: 24px;
     border-bottom: 1px solid #e4e6e9;
 }
@@ -42,6 +69,59 @@
     margin: 0;
     font-size: 20px;
     color: #333;
+}
+
+/* --- Profile metadata: followers, following, GitHub --- */
+.profile-meta-row {
+    display: flex;
+    justify-content: space-between;
+    padding: 12px 16px;
+    color: #65676b;
+}
+
+.profile-follow {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    color: #65676b;
+}
+
+.github-link {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: #65676b;
+}
+
+.github-link a {
+    display: flex;
+    align-items: center;
+    color: #333;
+    gap: 6px;
+    text-decoration: none;
+}
+
+.github-link a svg {
+    fill: currentColor;
+    width: 18px;
+    height: 18px;
+}
+
+.github-link a:hover {
+    color: #ffb380;
+}
+
+.profile-divider {
+    margin: 24px 0 20px;
+    padding-top: 10px;
+    border-top: 1px solid #e4e6e9;
+}
+
+.profile-divider h2 {
+    font-size: 20px;
+    font-weight: 600;
+    color: #333;
+    margin: 0;
 }
 
 .form-group {
