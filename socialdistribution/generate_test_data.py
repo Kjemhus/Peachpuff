@@ -11,6 +11,7 @@ from peachpuff.models import Author, Follow, Entry, Comment, Like, EntryLike, Co
 #    |
 #    |
 #    v
+
 CommentLike.objects.all().delete()
 EntryLike.objects.all().delete()
 Comment.objects.all().delete()
