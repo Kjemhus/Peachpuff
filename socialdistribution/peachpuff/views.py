@@ -1,4 +1,6 @@
 from django.shortcuts import render, redirect, get_object_or_404
+from django.contrib.auth import login
+from django.contrib.auth.forms import AuthenticationForm
 from django.contrib.auth.decorators import login_required
 from django.db.models import Q
 from rest_framework import viewsets
@@ -38,9 +40,12 @@ def stream(request):
     
     return render(request, 'stream.html', context)
 
+@login_required
 def create(request):
+    if request.method == 'GET':
+        return render(request, 'create.html')
     if request.method == 'POST':
-        author = Author.objects.first()
+        author = Author.objects.get(user=request.user)
         
         Entry.objects.create(
             author=author,
@@ -54,7 +59,6 @@ def create(request):
         
         return redirect('stream')
     
-    return render(request, 'create.html')
 
 def profile(request, username):
     """Render the profile page for the given author."""
@@ -85,11 +89,22 @@ def edit_profile(request, username):
         "author": author,
     })
 
+
 def login_view(request):
-    return render(request, 'navbar.html')
+    if request.method == 'POST':
+        form = AuthenticationForm(request, data=request.POST)
+        if form.is_valid():
+            user = form.get_user()
+            login(request, user)
+            return redirect('stream')
+    else:
+        form = AuthenticationForm()
+    return render(request, 'login.html', {'form': form})
+
 
 def logout_view(request):
     return render(request, 'navbar.html')
+
 
 def register(request):
     return render(request, 'navbar.html')
