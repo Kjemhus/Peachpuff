@@ -3,6 +3,8 @@ import django
 from datetime import datetime, timedelta
 import random
 from peachpuff.models import Author, Follow, Entry, Comment, Like, EntryLike, CommentLike
+from django.contrib.auth.models import User
+
 
 # to run this file and generate test data run python manage.py shell < generate_test_data.py
 # and also dont worry about the dateTime warnings for now
@@ -15,13 +17,18 @@ CommentLike.objects.all().delete()
 EntryLike.objects.all().delete()
 Comment.objects.all().delete()
 Entry.objects.all().delete()
-# Author.objects.all().delete()
+Author.objects.all().delete()
 Author.objects.exclude(id='nole').delete() # Temporary: keep your profile until authentication implementation
 
 authors = []
 for i in range(1, 11):
+    user = User.objects.create_user(
+            username=f'user{i}',
+            password=f'password{i}',
+        )
     author = Author.objects.create(
         id=f'user{i}',
+        user=user,
         display_name=f'User {i}',
         github_url=f'https://github.com/user{i}',
         password=f'password{i}',

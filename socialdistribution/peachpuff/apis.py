@@ -11,7 +11,6 @@ def handle_author_entry(request, AUTHOR_SERIAL, ENTRY_SERIAL):
     # DElETE: (local) removes a local entry, must be authenticated locally
     # PUT: (local) update an entry, local entries must be authenticated locally
     author = get_object_or_404(AUTHOR_SERIAL, id=AUTHOR_SERIAL)
-    entry = get_object_or_404(
     if request.method == 'GET':
         pass
     elif request.method == 'DELETE':

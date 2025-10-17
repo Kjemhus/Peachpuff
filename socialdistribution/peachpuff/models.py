@@ -1,4 +1,5 @@
 from django.db import models
+from django.contrib.auth.models import User
 from datetime import datetime
 
 VISIBILITY_CHOICES = [
@@ -15,6 +16,7 @@ FOLLOW_STATUS_CHOICES = [
 ]
 
 class Author(models.Model):
+    user = models.OneToOneField(User, on_delete=models.CASCADE)
     id = models.CharField(primary_key=True, max_length = 200) # username
     display_name = models.CharField(max_length=200) # display name must not be blank/empty
     github_url = models.URLField(blank=True) # don't have to include github url - set blank=True?
