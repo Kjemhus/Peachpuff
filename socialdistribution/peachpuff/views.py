@@ -12,9 +12,9 @@ class AuthorViewSet(viewsets.ModelViewSet):
     serializer_class = AuthorSerializer
 
 
+@login_required
 def stream(request):
-    # TODO: auth logic for logged in user here:
-    author = Author.objects.first()
+    author = Author.objects.get(user=request.user)
     # entries & visibility logic:
     # citation/source for the .filter(Q()...) part to allow any entries matching the different visibility filters to be shown in stream:
     # https://stackoverflow.com/questions/5783588/django-filter-on-same-option-with-multiple-possibilities 
@@ -60,6 +60,7 @@ def create(request):
         return redirect('stream')
     
 
+@login_required
 def profile(request, username):
     """Render the profile page for the given author."""
     # Fetch the given author and their entries, or return 404 if not found
@@ -71,7 +72,8 @@ def profile(request, username):
         "entries": entries,
     })
 
-# @login_required
+
+@login_required
 def edit_profile(request, username):
     """Render and process the profile editing form for the given author."""
     # Fetch the given author, or return 404 if not found

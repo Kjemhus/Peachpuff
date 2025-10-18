@@ -58,9 +58,12 @@ def handle_author_entries(request, AUTHOR_SERIAL):
             return Response(serializer.data, status=status.HTTP_201_CREATED)
         else:
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+
 # --------------------------------
 # Image entries; encoded as base64
 # --------------------------------
+
 
 @api_view(['GET'])
 @authentication_classes([SessionAuthentication, BasicAuthentication])
