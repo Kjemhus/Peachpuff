@@ -71,6 +71,9 @@ function setupImageContent(file_input) {
         .map((item) => item.getAsFile())
         .filter((file) => file);
         displayImages(files);
+        const dataTransfer = new DataTransfer();
+        dataTransfer.items.add(files[0]);
+        file_input.files = dataTransfer.files;
     }
 
     window.addEventListener("drop", (e) => {
