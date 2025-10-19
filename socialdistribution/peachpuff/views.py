@@ -6,7 +6,7 @@ from django.db.models import Q
 from django.db.utils import IntegrityError
 from django.http import HttpResponse, JsonResponse
 from rest_framework import viewsets
-from .models import Author, Entry, EntryLike
+from .models import Author, Entry, EntryLike, Comment
 from .serializers import AuthorSerializer
 
 import base64
@@ -44,6 +44,7 @@ def stream(request):
             'entry': entry,
             'like_count': entry.entrylike_set.count(),
             'liked': author.has_liked(entry),
+            'comments': entry.comment_set.all(), # TODO: pagination for comments
             'comment_count': entry.comment_set.count(),
             'content_type': content_type
         })
@@ -145,8 +146,23 @@ def like_entry(request, fqid: str):
 
     return JsonResponse({
         'like_count': EntryLike.objects.filter(entry=entry).count()
-    })
+    }, status=200)
 
+@login_required
+def comment_entry(request, fqid: str):
+    entry = get_object_or_404(Entry, fqid=fqid)
+    author = get_object_or_404(Author, user=request.user)
+
+    comment = Comment(author=author, entry=entry, content_type=request.POST.get('content_type'), content=request.POST.get('content'))
+    comment.save(base_url=f'{request.scheme}://{request.get_host()}')
+
+    return JsonResponse({
+        'comments': list(Comment.objects.filter(entry=entry).all())
+    }, status=200)
+
+@login_required
+def like_comment(request, fqid: str):
+    pass
 
 def login_view(request):
     if request.method == 'POST':

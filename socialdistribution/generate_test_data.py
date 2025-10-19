@@ -62,7 +62,7 @@ for i in range(1, 21):
     
     entry = Entry.objects.create(
         author=author,
-        fqid=f'http://localhost:800/api/authors/{author.id}/entries/{i}',
+        fqid=f'http://localhost:8000/api/authors/{author.id}/entries/{i}',
         title=f'Post {i}',
         description=f'Description for post {i}',
         content=content_lines,
@@ -82,7 +82,7 @@ for entry in entries[:10]:
         minutes_after = random.randint(10, 180)
         comment = Comment.objects.create(
             author=commenter,
-            fqid=f'http://localhost:800/api/authors/{commenter.id}/commented/{comment_serial}',
+            fqid=f'http://localhost:8000/api/authors/{commenter.id}/commented/{comment_serial}',
             entry=entry,
             content=f'Comment {j+1} on {entry.title}',
             content_type='text/plain',
@@ -99,7 +99,7 @@ for entry in entries:
     for liker in likers:
         EntryLike.objects.create(
             author=liker,
-            fqid=f'http://localhost:800/api/authors/{liker.id}/liked/{like_serial}',
+            fqid=f'http://localhost:8000/api/authors/{liker.id}/liked/{like_serial}',
             entry=entry,
             published=entry.published + timedelta(minutes=random.randint(5, 300))
         )
