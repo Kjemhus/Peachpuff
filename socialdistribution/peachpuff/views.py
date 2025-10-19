@@ -16,7 +16,7 @@ class AuthorViewSet(viewsets.ModelViewSet):
 
 @login_required
 def stream(request):
-    author = Author.objects.get(user=request.user)
+    author = get_object_or_404(Author, user=request.user)
     # entries & visibility logic:
     # citation/source for the .filter(Q()...) part to allow any entries matching the different visibility filters to be shown in stream:
     # https://stackoverflow.com/questions/5783588/django-filter-on-same-option-with-multiple-possibilities 
@@ -55,9 +55,8 @@ def create(request):
     if request.method == 'GET':
         return render(request, 'create.html')
     if request.method == 'POST':
-        author = Author.objects.get(user=request.user)
+        author = get_object_or_404(Author, user=request.user)
         request_content_type = request.POST["content-type"]
-        print(request_content_type)
         if request_content_type == "text":
             content_type = "text/plain"
             content = request.POST['text-content']
@@ -80,7 +79,6 @@ def create(request):
 
         else:
             raise ValueError("content type not valid")
-        print(content)
         
         Entry.objects.create(
             author=author,
