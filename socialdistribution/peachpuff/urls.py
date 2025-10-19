@@ -11,5 +11,6 @@ urlpatterns = [
     path('register/', views.register, name='register'),
 
     # API endpoints
+    path('api/authors/', apis.handle_author_list, name='handle_author_list'),
     path('api/authors/<str:AUTHOR_SERIAL>/', apis.handle_author_profile, name='handle_author_profile'),
 ]

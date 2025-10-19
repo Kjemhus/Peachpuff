@@ -1,6 +1,7 @@
 from rest_framework.decorators import api_view, authentication_classes, permission_classes
 from rest_framework.response import Response
 from django.shortcuts import get_object_or_404
+from django.core.paginator import Paginator
 from rest_framework.authentication import SessionAuthentication, BasicAuthentication
 from rest_framework.permissions import IsAuthenticated
 from rest_framework import status
@@ -34,6 +35,42 @@ def handle_author_profile(request, AUTHOR_SERIAL):
         
         # If user input is invalid, return 400 error
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+    
+
+@api_view(['GET'])
+def handle_author_list(request):
+    """
+    GET: Return a paginated list of authors hosted on this node.
+    Endpoint: /service/api/authors/?page=<page>&size=<size>
+    """
+    authors = Author.objects.all().order_by('id')
+
+    # Get query parameters 
+    page = request.GET.get('page', 1) # page: which page of authors to retrieve (default = 1)
+    size = request.GET.get('size', 5) # size: how many authors per page (default = 5)
+
+    # Ensure the given query parameters are integers
+    try:
+        page = int(page)
+        size = int(size)
+    except ValueError:
+        return Response({'error': 'page and size parameters must be integers'}, status=status.HTTP_400_BAD_REQUEST)
+    
+    paginator = Paginator(authors, size)
+    
+    # Ensure the given page is within range
+    if page < 1 or page > paginator.num_pages:
+        return Response({'error': 'Page out of range'}, status=status.HTTP_404_NOT_FOUND)
+    
+    # Get the desired list of authors and put them into the response
+    requested_page = paginator.get_page(page)
+    serializer = AuthorSerializer(requested_page, many=True, context={'request': request})
+    response_data = {
+        "type": "authors",
+        "authors": serializer.data,
+    }
+
+    return Response(response_data, status=status.HTTP_200_OK) 
 
 
 @api_view(['GET', 'DELETE', 'PUT'])
