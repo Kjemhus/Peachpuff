@@ -17,7 +17,7 @@ def stream(request):
     # citation/source for the .filter(Q()...) part to allow any entries matching the different visibility filters to be shown in stream:
     # https://stackoverflow.com/questions/5783588/django-filter-on-same-option-with-multiple-possibilities 
     following = author.following.all()
-    author_friends = author.friends  # mutual friends: if user follows another user who follows them back, this is a friend-relationship
+    author_friends = author.get_friends  # mutual friends: if user follows another user who follows them back, this is a friend-relationship
     
     entries = Entry.objects.filter(
         Q(visibility='PUBLIC') |
@@ -61,6 +61,8 @@ def profile(request, username):
     # Fetch the given author and their entries, or return 404 if not found
     author = get_object_or_404(Author, id=username)
     entries = Entry.objects.filter(author=author, visibility="PUBLIC").order_by("-published")
+
+    
 
     return render(request, "profile.html", {
         "author": author,

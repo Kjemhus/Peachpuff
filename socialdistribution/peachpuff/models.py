@@ -21,20 +21,48 @@ class Author(models.Model):
     password = models.CharField(max_length=128) # max_length=128: safe margin for hashing schemes
     profile_image = models.ImageField(blank=True) # can be empty - set blank=True later on?
     is_admin = models.BooleanField(default=False)
+
     followers = models.ManyToManyField("self", symmetrical=False, through="Follow", related_name="following")
 
     def follower_count(self):
+        #ONLY Shows "ACCEPTED" follows, not "REQUESTED"
         return Follow.objects.filter(following=self, status="ACCEPTED").count()
     
     def following_count(self):
         return Follow.objects.filter(follower=self, status="ACCEPTED").count()
 
+    #In Python, a "decorator" is a special tool that makes a method behave like a simple attribute.
+    # So, this property is calculated on the fly, but I also want to add it to the admin panel
     @property
-    def friends(self):
+    def get_friends(self):
         """returns mutual followers (friends)"""
-        mutual_friends = self.followers.filter(id__in=self.following.values_list("id", flat=True))
+        follower_ids = Follow.objects.filter(following=self, status="ACCEPTED").values_list('follower_id', flat=True)
+        following_ids = Follow.objects.filter(follower=self, status="ACCEPTED").values_list('following_id', flat=True)
+        mutual_friends = Author.objects.filter(id__in=follower_ids).filter(id__in=following_ids)
         return mutual_friends # returns list (flat=True) of mutual friends of this author by ID
     
+    def friends_count(self):
+        follower_ids = Follow.objects.filter(following=self, status="ACCEPTED").values_list('follower_id', flat=True)
+        following_ids = Follow.objects.filter(follower=self, status="ACCEPTED").values_list('following_id', flat=True)
+        mutual_friends = Author.objects.filter(id__in=follower_ids).filter(id__in=following_ids)
+        return len(mutual_friends)
+
+    def get_follow_requests(self):
+        #follower_ids_req = Follow.objects.filter(following=self, status="REQUESTED").values_list('follower_id', flat=True)
+        return Follow.objects.filter(following=self,status="REQUESTED")
+
+    def follow_requests_count(self):
+        follower_ids_req = Follow.objects.filter(following=self, status="REQUESTED").values_list('follower_id', flat=True)
+        return len(follower_ids_req)
+
+    def accept_request(self, follow_request):
+        follow_request.status = "ACCEPTED"
+        # Save the change to the database
+        print("IT SHOULD BE SAVED for ", follow_request)
+        follow_request.save()
+
+        
+
 class Follow(models.Model):
     follower = models.ForeignKey(Author, related_name="follows", on_delete=models.CASCADE)
     following = models.ForeignKey(Author, related_name="followed_by", on_delete=models.CASCADE)

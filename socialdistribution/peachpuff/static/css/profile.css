@@ -79,6 +79,102 @@
     color: #65676b;
 }
 
+/* Sandra The following written with completion assistance from Google, Gemini, 2025-10-18 */
+/* The main container for layout, positioning, and hover.
+*/
+.friend-requests-popover {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    position: relative; /* This is the anchor for the hover box */
+    cursor: pointer;
+    font-family: sans-serif; /* Added for a cleaner look */
+    
+}
+
+.friend-requests-popover:hover {
+    color: #ffb380;
+}
+
+.friend-requests-popover .hover-box {
+    gap: 10px;          
+    /* Hide the box by default */
+    opacity: 0;
+    visibility: hidden;
+    
+    /* Box Styles */
+    background-color: #333;
+    color: #fff;
+    /* text-align: center; is still good for fallback */
+    text-align: left; 
+    border-radius: 6px;
+    padding: 12px;
+    
+    /* Positioning */
+    position: absolute;
+    top: 100%;
+    margin-top: 10px;
+    z-index: 10;
+    
+    /* Smooth fade-in transition */
+    transition: opacity 0.3s ease, visibility 0.3s ease;
+}
+
+/* The trigger to show the box.
+  When you hover the container, the box becomes visible. */
+.friend-requests-popover:hover .hover-box {
+    opacity: 1;
+    visibility: visible;
+}
+
+/* Red bubble */
+.friend-requests-popover .requests_num {
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    padding: 3px 8px;
+    background-color: red;
+    border-radius: 12px;
+    color: white;
+    font-size: 14px;
+    font-weight: bold;
+}
+
+.request-row {
+    display: flex;
+    justify-content: space-between; /* Pushes name and buttons to opposite ends */
+    align-items: center;         /* Vertically centers them */
+    width: 100%;                   /* Ensures the row takes up the full width */
+    padding: 5px 0;                /* Adds some vertical spacing */
+}
+
+.request-actions {
+    display: flex;
+    gap: 5px; /* Adds a small space between the buttons */
+}
+
+.request-name {
+    font-weight: bold;
+    margin: 10px
+}
+
+/* Optional: Basic button styling */
+.accept-btn, .reject-btn {
+    padding: 4px 8px;
+    border: none;
+    border-radius: 4px;
+    color: white;
+    cursor: pointer;
+}
+
+.accept-btn {
+    background-color: #28a745; /* Green */
+}
+
+.reject-btn {
+    background-color: #dc3545; /* Red */
+}
+
 .profile-follow {
     display: flex;
     align-items: center;

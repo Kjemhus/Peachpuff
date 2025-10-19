@@ -34,7 +34,82 @@
             <div class="profile-follow">
                 <span>{{ author.follower_count }} Followers</span>
                 <span>{{ author.following_count }} Following</span>
+                <span>{{ author.friends_count }} Friends</span>
             </div>
+
+            <div class="friend-requests-popover">
+                <span>Requests</span>
+                <span class="requests_num">{{ author.follow_requests_count }}</span>
+                <div class="hover-box">
+                {% for request in author.get_follow_requests %}
+                    <div class="request-row">
+                        <span class="request-name">{{ request.follower.id }}</span>
+                        <div class="request-actions">
+                            <button class="accept-btn" data-follower-id="{{ request }}" data-author="{{author}}">Accept</button>
+                            <button class="reject-btn" data-follower-id="{{ request }}" data-author="{{author}}">Reject</button>
+                        </div>
+                    </div>
+                {% empty %}
+                    <p>No new requests</p>
+                {% endfor %}
+            </div>
+            <script>
+                // 1. Select all the accept buttons on the page
+                const acceptButtons = document.querySelectorAll('.accept-btn');
+                const regectButtons = document.querySelectorAll('.reject-btn');
+
+                // 2. Loop through each button
+                acceptButtons.forEach(button => {
+                    // 3. Add a click event listener to each one
+                    button.addEventListener('click', (event) => {
+                        // 4. Get the ID from the data attribute of the clicked button
+                        const followerId = event.target.dataset.followerId;
+
+                        // Find the parent row
+                        const row = event.target.closest('.request-row');
+
+                        // Hide the row
+                        if (row) {
+                            row.style.display = 'none';
+                        }
+
+                        // 5. This is how you know it's working!
+                        console.log('Accept button clicked for follower ID:', followerId);
+
+                        // You can now call another function with this ID
+                        const author = event.target.dataset.author;
+                        
+                        author.accept_request(followerId)
+                        console.log('after the method call');
+
+                    });
+                });
+
+                regectButtons.forEach(button => {
+                    // 3. Add a click event listener to each one
+                    button.addEventListener('click', (event) => {
+                        // 4. Get the ID from the data attribute of the clicked button
+                        const followerId = event.target.dataset.followerId;
+
+                        // Find the parent row
+                        const row = event.target.closest('.request-row');
+
+                        // Hide the row
+                        if (row) {
+                            row.style.display = 'none';
+                        }
+
+                        // 5. This is how you know it's working!
+                        console.log('Regect button clicked for follower ID:', followerId);
+
+                        // You can now call another function with this ID
+                        // handleAccept(followerId); 
+                    });
+                });
+            </script>
+
+
+            </div>            
 
             {% if author.github_url %}
             <div class="github-link">

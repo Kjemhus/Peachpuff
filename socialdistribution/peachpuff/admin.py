@@ -2,13 +2,10 @@ from django.contrib import admin
 
 from .models import Author, Entry, Comment, Like, CommentLike, EntryLike, Follow
 
-# class AuthorAdmin(admin.ModelAdmin):
-#     list_display = ('id', 'display_name', 'github_url', 'is_admin','follower_count', 'list_followers')
-#     fields = ('id', 'display_name', 'password', 'github_url', 'profile_image', 'is_admin',)
-#     # filter_horizontal = ('followers',) # allows for the "followers" field to not list out just every user/author registered in database (can select instead or leave empty)
-
 # TODO: Clean this up 
-# The following written with completion assistance from OpenAi, ChatGPT, 2025-10-15
+# Nole: The following written with completion assistance from OpenAi, ChatGPT, 2025-10-15
+
+# TabularInline is designed for direct database relationships (like a ForeignKey or ManyToManyField). 
 class FollowInlineFollowers(admin.TabularInline):
     model = Follow
     fk_name = 'following'  # shows who follows this author
@@ -25,10 +22,26 @@ class FollowInlineFollowing(admin.TabularInline):
     extra = 0
     readonly_fields = ('following', 'status', 'published')
 
+
 class AuthorAdmin(admin.ModelAdmin):
+    # list_display is a setting in Django's admin that lets you choose which fields to show as columns on a model's list page
     list_display = ('id', 'display_name', 'github_url', 'is_admin', 'follower_count', 'following_count')
-    fields = ('id', 'display_name', 'password', 'github_url', 'profile_image', 'is_admin')
+    readonly_fields = ('display_friends',) # This controls the detail page
+    fields = ('id', 'display_name', 'password', 'github_url', 'profile_image', 'is_admin', 'display_friends')
     inlines = [FollowInlineFollowers, FollowInlineFollowing]
+
+
+    #Created by Sandra: The purpose of display_friends is to use to admin.friends property and display is visually on the admin dashboard
+    #Input: a list of author objects
+    #Return: a list of friend ids to the admin page
+    @admin.display(description='Friends') # Sets the column header text
+    def display_friends(self, obj):
+        # friends is a list is a calculated property, we can't create an inline display.
+        friend_names = [friend.id for friend in obj.get_friends]
+        return friend_names or "No friends"
+
+    
+
 
 admin.site.register(Author, AuthorAdmin)
 admin.site.register(Follow)
