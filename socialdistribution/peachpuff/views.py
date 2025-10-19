@@ -92,13 +92,25 @@ def create(request):
         
         return redirect('stream')
     
-
-@login_required
+    
 def profile(request, username):
     """Render the profile page for the given author."""
-    # Fetch the given author and their entries, or return 404 if not found
+    # Fetch the given author, or return 404 if not found
     author = get_object_or_404(Author, id=username)
-    entries = Entry.objects.filter(author=author, visibility="PUBLIC").order_by("-published")
+    
+    # Determine who is viewing the profile
+    viewer = None
+    if request.user.is_authenticated:
+        viewer = Author.objects.get(user=request.user)
+
+    # Determine which entries the viewer is allowed to see 
+    if viewer == author:
+        viewable_entries = ["PUBLIC", "UNLISTED", "FRIENDS"] # Viewing your own profile
+    elif viewer and (viewer in author.friends):
+        viewable_entries = ["PUBLIC", "FRIENDS"] # Viewing a friend's profile
+    else:
+        viewable_entries = ["PUBLIC"] # Default: only show public entries     
+    entries = Entry.objects.filter(author=author, visibility__in=viewable_entries).order_by("-published")
 
     return render(request, "profile.html", {
         "author": author,

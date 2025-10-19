@@ -27,7 +27,7 @@ class FollowInlineFollowing(admin.TabularInline):
 
 class AuthorAdmin(admin.ModelAdmin):
     list_display = ('id', 'display_name', 'github_url', 'is_admin', 'follower_count', 'following_count')
-    fields = ('id', 'display_name', 'password', 'github_url', 'profile_image', 'is_admin')
+    fields = ('user', 'id', 'display_name', 'password', 'github_url', 'profile_image', 'is_admin')
     inlines = [FollowInlineFollowers, FollowInlineFollowing]
 
 admin.site.register(Author, AuthorAdmin)

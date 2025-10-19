@@ -6,7 +6,34 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework import status
 from .models import Author
 from django.contrib.auth.models import User
-from .serializers import EntrySerializer
+from .serializers import AuthorSerializer, EntrySerializer
+
+@api_view(['GET', 'PUT'])
+def handle_author_profile(request, AUTHOR_SERIAL):
+    """
+    GET: Return public JSON representation of an author's profile.
+    PUT: Update the authenticated author's profile information. 
+    Endpoint: /service/api/authors/<AUTHOR_SERIAL>/
+    """
+    author = get_object_or_404(Author, pk=AUTHOR_SERIAL)
+
+    if request.method == 'GET':
+        serializer = AuthorSerializer(author, context={'request': request})
+        return Response(serializer.data, status=status.HTTP_200_OK)
+    
+    elif request.method == 'PUT':
+        # Prevent users from updating another author's profile
+        if request.user != author.user:
+            return Response({'error': 'Permission denied — cannot edit another authors profile'}, status=status.HTTP_403_FORBIDDEN)
+
+        # Ensure user input is valid, then update the author fields
+        serializer = AuthorSerializer(author, data=request.data, partial=True, context={'request': request})
+        if serializer.is_valid():
+            serializer.save()
+            return Response(serializer.data, status=status.HTTP_200_OK)
+        
+        # If user input is invalid, return 400 error
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
 
 @api_view(['GET', 'DELETE', 'PUT'])
