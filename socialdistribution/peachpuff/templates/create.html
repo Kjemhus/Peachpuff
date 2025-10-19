@@ -14,7 +14,7 @@
     <div class="create-card">
         <h2>Create Post</h2>
         
-        <form method="POST" action="{% url 'create' %}">
+        <form method="POST" enctype="multipart/form-data" autocomplete="off" action="{% url 'create' %}">
             {% csrf_token %}
             
             <div class="form-group">
