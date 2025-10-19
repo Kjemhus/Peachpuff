@@ -16,7 +16,7 @@ class AuthorViewSet(viewsets.ModelViewSet):
 
 @login_required
 def stream(request):
-    author = Author.objects.get(user=request.user)
+    author = get_object_or_404(Author, user=request.user)
     # entries & visibility logic:
     # citation/source for the .filter(Q()...) part to allow any entries matching the different visibility filters to be shown in stream:
     # https://stackoverflow.com/questions/5783588/django-filter-on-same-option-with-multiple-possibilities 
@@ -31,9 +31,17 @@ def stream(request):
     
     entries_with_likes = []
     for entry in entries:
+        if entry.content_type.startswith("image") or entry.content_type.startswith("application"):
+            content_type = "image"
+        elif entry.content_type == "text/markdown":
+            content_type = "markdown"
+        else:
+            content_type = "text"
+        
         entries_with_likes.append({
             'entry': entry,
-            'like_count': entry.entrylike_set.count()
+            'like_count': entry.entrylike_set.count(),
+            'content_type': content_type
         })
     
     context = {
@@ -47,19 +55,19 @@ def create(request):
     if request.method == 'GET':
         return render(request, 'create.html')
     if request.method == 'POST':
-        author = Author.objects.get(user=request.user)
+        author = get_object_or_404(Author, user=request.user)
         request_content_type = request.POST["content-type"]
         if request_content_type == "text":
             content_type = "text/plain"
-            content = request.POST['content']
+            content = request.POST['text-content']
         elif request_content_type == "markdown":
-            content = request.POST['content']
+            content = request.POST['text-content']
             content_type = "text/markdown"
         elif request_content_type == "image":
             # https://docs.djangoproject.com/en/5.2/topics/http/file-uploads/ for file uploads (pictures)
             # and https://stackoverflow.com/questions/4853581/django-get-uploaded-file-type-mimetype
             # both accessed  october 18
-            uploaded_file = request.FILES["content"]
+            uploaded_file = request.FILES["image-content"]
             mime_type = uploaded_file.content_type
             content_type = mime_type;
             if mime_type.endswith("jpeg") or mime_type.endswith("png"):
