@@ -1,16 +1,26 @@
-from django.shortcuts import render, redirect
+from django.shortcuts import render, redirect, get_object_or_404
+from django.contrib.auth import login
+from django.contrib.auth.forms import AuthenticationForm
+from django.contrib.auth.decorators import login_required
 from django.db.models import Q
-from .models import Entry, Author
+from rest_framework import viewsets
+from .models import Author, Entry
+from .serializers import AuthorSerializer
+
+import base64
+
+class AuthorViewSet(viewsets.ModelViewSet):
+    queryset = Author.objects.all()
+    serializer_class = AuthorSerializer
 
 
-
+@login_required
 def stream(request):
-    # TODO: auth logic for logged in user here:
-    author = Author.objects.first()
+    author = get_object_or_404(Author, user=request.user)
     # entries & visibility logic:
     # citation/source for the .filter(Q()...) part to allow any entries matching the different visibility filters to be shown in stream:
     # https://stackoverflow.com/questions/5783588/django-filter-on-same-option-with-multiple-possibilities 
-    following = author.follows.all()
+    following = author.following.all()
     author_friends = author.friends  # mutual friends: if user follows another user who follows them back, this is a friend-relationship
     
     entries = Entry.objects.filter(
@@ -21,9 +31,17 @@ def stream(request):
     
     entries_with_likes = []
     for entry in entries:
+        if entry.content_type.startswith("image") or entry.content_type.startswith("application"):
+            content_type = "image"
+        elif entry.content_type == "text/markdown":
+            content_type = "markdown"
+        else:
+            content_type = "text"
+        
         entries_with_likes.append({
             'entry': entry,
-            'like_count': entry.entrylike_set.count()
+            'like_count': entry.entrylike_set.count(),
+            'content_type': content_type
         })
     
     context = {
@@ -32,38 +50,96 @@ def stream(request):
     
     return render(request, 'stream.html', context)
 
+@login_required
 def create(request):
+    if request.method == 'GET':
+        return render(request, 'create.html')
     if request.method == 'POST':
-        author = Author.objects.first()
+        author = get_object_or_404(Author, user=request.user)
+        request_content_type = request.POST["content-type"]
+        if request_content_type == "text":
+            content_type = "text/plain"
+            content = request.POST['text-content']
+        elif request_content_type == "markdown":
+            content = request.POST['text-content']
+            content_type = "text/markdown"
+        elif request_content_type == "image":
+            # https://docs.djangoproject.com/en/5.2/topics/http/file-uploads/ for file uploads (pictures)
+            # and https://stackoverflow.com/questions/4853581/django-get-uploaded-file-type-mimetype
+            # both accessed  october 18
+            uploaded_file = request.FILES["image-content"]
+            mime_type = uploaded_file.content_type
+            content_type = mime_type;
+            if mime_type.endswith("jpeg") or mime_type.endswith("png"):
+                content_type += ";base64"
+            else:
+                content_type = "application/base64"
+            file_bytes = uploaded_file.read()
+            content = base64.b64encode(file_bytes).decode("utf-8")
+
+        else:
+            raise ValueError("content type not valid")
         
         Entry.objects.create(
             author=author,
             title=request.POST['title'],
             description=request.POST['description'],
-            content=request.POST['content'],
-            content_type=request.POST['content_type'],
+            content=content,
+            content_type=content_type,
             visibility=request.POST['visibility'],
             deleted=False
         )
         
         return redirect('stream')
     
-    return render(request, 'create.html')
 
-def profile(request):
-    author = Author.objects.first()
+@login_required
+def profile(request, username):
+    """Render the profile page for the given author."""
+    # Fetch the given author and their entries, or return 404 if not found
+    author = get_object_or_404(Author, id=username)
+    entries = Entry.objects.filter(author=author, visibility="PUBLIC").order_by("-published")
+
+    return render(request, "profile.html", {
+        "author": author,
+        "entries": entries,
+    })
+
+
+@login_required
+def edit_profile(request, username):
+    """Render and process the profile editing form for the given author."""
+    # Fetch the given author, or return 404 if not found
+    author = get_object_or_404(Author, id=username)
+
+    # Handle form submissions for updating the author's profile fields
+    if request.method == 'POST':
+        author.display_name = request.POST.get("display_name")
+        author.github_url = request.POST.get("github_url")
+        author.profile_image = request.POST.get("profile_image")
+        author.save()
+        return redirect("profile", username=username)
     
-    context = {
-        'author': author
-    }
-    
-    return render(request, 'profile.html', context)
+    return render(request, "edit_profile.html", {
+        "author": author,
+    })
+
 
 def login_view(request):
-    return render(request, 'navbar.html')
+    if request.method == 'POST':
+        form = AuthenticationForm(request, data=request.POST)
+        if form.is_valid():
+            user = form.get_user()
+            login(request, user)
+            return redirect('stream')
+    else:
+        form = AuthenticationForm()
+    return render(request, 'login.html', {'form': form})
+
 
 def logout_view(request):
     return render(request, 'navbar.html')
+
 
 def register(request):
     return render(request, 'navbar.html')

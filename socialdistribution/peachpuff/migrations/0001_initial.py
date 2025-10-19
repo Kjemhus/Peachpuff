@@ -2,6 +2,7 @@
 
 import datetime
 import django.db.models.deletion
+from django.conf import settings
 from django.db import migrations, models
 
 
@@ -10,6 +11,7 @@ class Migration(migrations.Migration):
     initial = True
 
     dependencies = [
+        migrations.swappable_dependency(settings.AUTH_USER_MODEL),
     ]
 
     operations = [
@@ -36,6 +38,21 @@ class Migration(migrations.Migration):
                 ('content', models.TextField()),
                 ('author', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, to='peachpuff.author', to_field='fqid')),
             ],
+        ),
+        migrations.CreateModel(
+            name='Follow',
+            fields=[
+                ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
+                ('status', models.CharField(choices=[('REQUESTED', 'Requested'), ('ACCEPTED', 'Accepted'), ('DECLINED', 'Declined')], default='REQUESTED')),
+                ('published', models.DateTimeField(auto_now_add=True)),
+                ('follower', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='follows', to='peachpuff.author')),
+                ('following', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='followed_by', to='peachpuff.author')),
+            ],
+        ),
+        migrations.AddField(
+            model_name='author',
+            name='followers',
+            field=models.ManyToManyField(related_name='following', through='peachpuff.Follow', to='peachpuff.author'),
         ),
         migrations.CreateModel(
             name='CommentLike',
