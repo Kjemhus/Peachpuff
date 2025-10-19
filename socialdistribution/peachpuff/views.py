@@ -3,8 +3,10 @@ from django.contrib.auth import login
 from django.contrib.auth.forms import AuthenticationForm
 from django.contrib.auth.decorators import login_required
 from django.db.models import Q
+from django.db.utils import IntegrityError
+from django.http import HttpResponse, JsonResponse
 from rest_framework import viewsets
-from .models import Author, Entry
+from .models import Author, Entry, EntryLike
 from .serializers import AuthorSerializer
 
 import base64
@@ -41,6 +43,7 @@ def stream(request):
         entries_with_likes.append({
             'entry': entry,
             'like_count': entry.entrylike_set.count(),
+            'liked': author.has_liked(entry),
             'content_type': content_type
         })
     
@@ -80,7 +83,7 @@ def create(request):
         else:
             raise ValueError("content type not valid")
         
-        Entry.objects.create(
+        entry = Entry(
             author=author,
             title=request.POST['title'],
             description=request.POST['description'],
@@ -89,6 +92,7 @@ def create(request):
             visibility=request.POST['visibility'],
             deleted=False
         )
+        entry.save(base_url=f'{request.scheme}://{request.get_host()}')
         
         return redirect('stream')
     
@@ -122,6 +126,24 @@ def edit_profile(request, username):
     
     return render(request, "edit_profile.html", {
         "author": author,
+    })
+
+@login_required
+def like_entry(request, fqid: str):
+    entry = get_object_or_404(Entry, fqid=fqid)
+    author = get_object_or_404(Author, user=request.user)
+    action_like = request.POST.get('like') == 'true'
+    if action_like:
+        like = EntryLike(author=author, entry=entry)
+        try:
+            like.save(base_url=f'{request.scheme}://{request.get_host()}')
+        except IntegrityError: # already liked
+            return HttpResponse(status=409)
+    else:
+        EntryLike.objects.filter(author=author, entry=entry).delete()
+
+    return JsonResponse({
+        'like_count': EntryLike.objects.filter(entry=entry).count()
     })
 
 

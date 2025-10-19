@@ -107,3 +107,8 @@
 .post-action-btn:active {
     background-color: #ffefd5;
 }
+
+.like-btn-liked > svg{
+    fill: peachpuff;
+    stroke: peachpuff;
+}

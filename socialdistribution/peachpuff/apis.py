@@ -6,7 +6,6 @@ from rest_framework.authentication import SessionAuthentication, BasicAuthentica
 from rest_framework.permissions import IsAuthenticated
 from rest_framework import status
 from .models import Author
-from django.contrib.auth.models import User
 from .serializers import EntrySerializer
 
 
