@@ -3,7 +3,7 @@ window.addEventListener('load', main);
 function main() {
     const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]').value;
 
-    document.querySelectorAll('.like-btn').forEach(likeBtn => {
+    document.querySelectorAll('.entry-like-btn').forEach(likeBtn => {
         const liked = likeBtn.dataset.liked === "True";
         if (liked) {
             likeBtn.classList.add('liked');
