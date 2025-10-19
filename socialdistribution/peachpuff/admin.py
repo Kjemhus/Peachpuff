@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import Author, Entry, Comment, Like, CommentLike, EntryLike
+from .models import Author, Entry, Comment, CommentLike, EntryLike
 
 class AuthorAdmin(admin.ModelAdmin):
     list_display = ('id', 'display_name', 'github_url', 'is_admin')
@@ -10,6 +10,5 @@ class AuthorAdmin(admin.ModelAdmin):
 admin.site.register(Author, AuthorAdmin)
 admin.site.register(Entry)
 admin.site.register(Comment)
-admin.site.register(Like)
 admin.site.register(CommentLike)
 admin.site.register(EntryLike)
