@@ -29,7 +29,7 @@
             
             <div class="form-group">
                 <label for="content-type">Content Type</label>
-                <select id="content-type" name="content-type">
+                <select id="content-type" name="content-type" required>
                     <option style="display: none" value="" disabled selected>-- Please select --</option>
                     <option value="text">Plain Text</option>
                     <option value="image">Image</option>
@@ -41,7 +41,7 @@
                 <label for="content"> Content </label>
                 <textarea id="text-input" name="content" required></textarea>
                 
-                <div id="image-input">
+                <div id="image-input-container">
                     <label id="drop-zone">
                         Drop images here, or click to upload.
                         <input name="content" type="file" id="file-input" multiple accept="image/*" />
