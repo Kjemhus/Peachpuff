@@ -4,6 +4,9 @@
 {% block extra_css %}
 <link rel="stylesheet" href="{% static 'css/stream.css' %}">
 {% endblock %}
+{% block extra_js %}
+<script src="{% static 'markdown-renderer.min.js' %}"></script>
+{% endblock %}
 
 {% block content %}
 <div class="stream-container">
@@ -21,12 +24,16 @@
                 <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-ellipsis-vertical-icon lucide-ellipsis-vertical"><circle cx="12" cy="12" r="1"/><circle cx="12" cy="5" r="1"/><circle cx="12" cy="19" r="1"/></svg>
             </button>
         </div>
-
-        {% if item.content_type == "image" %}
-        <img src="data:{{ item.entry.content_type }},{{ item.entry.content }}" alt="Image Post" style="display:block; margin:4px auto; max-width:100%; height:auto;" />
-        {% else %}
-        <p>{{ item.entry.content }}</p>
-        {% endif %}
+        
+        <div class="post-content">
+            {% if item.content_type == "image" %}
+            <img src="data:{{ item.entry.content_type }},{{ item.entry.content }}" alt="Image Post" style="display:block; margin:0px auto; max-width:100%; height:auto;" />
+            {% elif item.content_type == "markdown" %}
+            <div class="markdown-content"> {{ item.entry.content|escape }} </div>
+            {% else %}
+            <p>{{ item.entry.content }}</p>
+            {% endif %}
+        </div>
 
         <div class="post-stats">
             <span class="likes">👍 {{ item.like_count }}</span>

@@ -57,17 +57,18 @@ def create(request):
     if request.method == 'POST':
         author = Author.objects.get(user=request.user)
         request_content_type = request.POST["content-type"]
+        print(request_content_type)
         if request_content_type == "text":
             content_type = "text/plain"
-            content = request.POST['content']
+            content = request.POST['text-content']
         elif request_content_type == "markdown":
-            content = request.POST['content']
+            content = request.POST['text-content']
             content_type = "text/markdown"
         elif request_content_type == "image":
             # https://docs.djangoproject.com/en/5.2/topics/http/file-uploads/ for file uploads (pictures)
             # and https://stackoverflow.com/questions/4853581/django-get-uploaded-file-type-mimetype
             # both accessed  october 18
-            uploaded_file = request.FILES["content"]
+            uploaded_file = request.FILES["image-content"]
             mime_type = uploaded_file.content_type
             content_type = mime_type;
             if mime_type.endswith("jpeg") or mime_type.endswith("png"):
@@ -79,6 +80,7 @@ def create(request):
 
         else:
             raise ValueError("content type not valid")
+        print(content)
         
         Entry.objects.create(
             author=author,
