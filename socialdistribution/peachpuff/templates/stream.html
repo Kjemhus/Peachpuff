@@ -22,9 +22,11 @@
             </button>
         </div>
 
-        <div class="post-content">
-            <p>{{ item.entry.content }}</p>
-        </div>
+        {% if item.content_type == "image" %}
+        <img src="data:{{ item.entry.content_type }},{{ item.entry.content }}" alt="Image Post" style="display:block; margin:4px auto; max-width:100%; height:auto;" />
+        {% else %}
+        <p>{{ item.entry.content }}</p>
+        {% endif %}
 
         <div class="post-stats">
             <span class="likes">👍 {{ item.like_count }}</span>

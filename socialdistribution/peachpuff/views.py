@@ -31,9 +31,17 @@ def stream(request):
     
     entries_with_likes = []
     for entry in entries:
+        if entry.content_type.startswith("image") or entry.content_type.startswith("application"):
+            content_type = "image"
+        elif entry.content_type == "text/markdown":
+            content_type = "markdown"
+        else:
+            content_type = "text"
+        
         entries_with_likes.append({
             'entry': entry,
-            'like_count': entry.entrylike_set.count()
+            'like_count': entry.entrylike_set.count(),
+            'content_type': content_type
         })
     
     context = {
