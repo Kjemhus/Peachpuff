@@ -28,7 +28,6 @@ class BaseObjectModel(models.Model):
             if not base_url:
                 raise TypeError("Base URL must be provided")
             self.fqid = f'{base_url}/api/authors/{self.author.id}/liked/{self.id}'
-            print(self.fqid)
             super().save(update_fields=["fqid"])
 
 class Author(BaseObjectModel):
