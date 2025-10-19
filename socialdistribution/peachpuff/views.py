@@ -44,6 +44,7 @@ def stream(request):
             'entry': entry,
             'like_count': entry.entrylike_set.count(),
             'liked': author.has_liked(entry),
+            'comment_count': entry.comment_set.count(),
             'content_type': content_type
         })
     
