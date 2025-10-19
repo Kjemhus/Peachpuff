@@ -7,6 +7,8 @@ from rest_framework import viewsets
 from .models import Author, Entry
 from .serializers import AuthorSerializer
 
+import base64
+
 class AuthorViewSet(viewsets.ModelViewSet):
     queryset = Author.objects.all()
     serializer_class = AuthorSerializer
@@ -46,13 +48,36 @@ def create(request):
         return render(request, 'create.html')
     if request.method == 'POST':
         author = Author.objects.get(user=request.user)
+        request_content_type = request.POST["content-type"]
+        if request_content_type == "text":
+            content_type = "text/plain"
+            content = request.POST['content']
+        elif request_content_type == "markdown":
+            content = request.POST['content']
+            content_type = "text/markdown"
+        elif request_content_type == "image":
+            # https://docs.djangoproject.com/en/5.2/topics/http/file-uploads/ for file uploads (pictures)
+            # and https://stackoverflow.com/questions/4853581/django-get-uploaded-file-type-mimetype
+            # both accessed  october 18
+            uploaded_file = request.FILES["content"]
+            mime_type = uploaded_file.content_type
+            content_type = mime_type;
+            if mime_type.endswith("jpeg") or mime_type.endswith("png"):
+                content_type += ";base64"
+            else:
+                content_type = "application/base64"
+            file_bytes = uploaded_file.read()
+            content = base64.b64encode(file_bytes).decode("utf-8")
+
+        else:
+            raise ValueError("content type not valid")
         
         Entry.objects.create(
             author=author,
             title=request.POST['title'],
             description=request.POST['description'],
-            content=request.POST['content'],
-            content_type=request.POST['content_type'],
+            content=content,
+            content_type=content_type,
             visibility=request.POST['visibility'],
             deleted=False
         )
