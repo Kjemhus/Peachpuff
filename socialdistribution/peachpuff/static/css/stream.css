@@ -189,6 +189,7 @@
     cursor: pointer;
     font-size: 13px;
     background: transparent;
+    color: #65676b;
 }
 
 .comment-like-btn:hover {
