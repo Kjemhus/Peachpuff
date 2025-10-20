@@ -7,8 +7,11 @@ class StandardResultsSetPagination(PageNumberPagination):
     page_query_param = 'page'
     page_size_query_param = 'size'
 
-    def get_paginated_response(self, data):
+    def get_paginated_response(self, data, type, id, web):
         return Response({
+            'type': type,
+            'web': web,
+            'id': id,
             'page_number': self.page.number,
             'size': self.page.paginator.per_page,
             'count': self.page.paginator.count,
@@ -16,6 +19,8 @@ class StandardResultsSetPagination(PageNumberPagination):
         })
     
 class AuthorSerializer(serializers.ModelSerializer):
+    id = serializers.URLField(source='fqid')
+
     class Meta:
         model = Author
         fields = ['id', 'display_name', 'github_url', 'profile_image', 'is_admin']
