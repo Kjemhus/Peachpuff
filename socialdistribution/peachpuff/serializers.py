@@ -46,7 +46,7 @@ class AuthorSerializer(serializers.ModelSerializer):
     def get_web(self, author_obj):
         request = self.context.get("request")
         base_url = request.build_absolute_uri("/").rstrip("/")
-        return f"{base_url}/profile/{author_obj.id}/"
+        return f"{base_url}/authors/{author_obj.id}/"
     
 class LikeSerializer(serializers.ModelSerializer):
     type = serializers.CharField(default='like')
