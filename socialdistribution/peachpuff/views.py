@@ -184,9 +184,12 @@ def comment_entry(request, fqid: str):
 
     comment = Comment(author=author, entry=entry, content_type=request.POST.get('content_type'), content=request.POST.get('content'))
     comment.save(base_url=f'{request.scheme}://{request.get_host()}')
-    return render(request, 'comments.html', {
-        'comments': get_comments_info(author, entry)
-    })
+
+    comments = get_comments_info(author, entry)
+    return JsonResponse({
+        'html': render(request, 'comments.html', { 'comments': comments }).content.decode('utf-8'),
+        'comment_count': len(comments)
+    }, status=200)
     
 
 @login_required

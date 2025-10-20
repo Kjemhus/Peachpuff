@@ -61,8 +61,9 @@ async function initCommentSection(entryEl, entryFqid, csrfToken) {
         });
         commentInput.value = '';
         if (response.ok) {
-            const newComments = await response.text();
-            commentList.outerHTML = newComments;
+            const json = await response.json();
+            commentList.outerHTML = json['html'];
+            entryEl.querySelector('.comments-shares').innerText = `${json['comment_count']} comments`;
             initCommentSection(entryEl, entryFqid, csrfToken);
         }
     });
