@@ -9,4 +9,29 @@ urlpatterns = [
     path('login/', views.login_view, name='login'),
     path('logout/', views.logout_view, name='logout'),
     path('register/', views.register, name='register'),
+    path('entry/<path:fqid>/like', views.like_entry, name='like_entry'),
+    path('entry/<path:fqid>/comment', views.comment_entry, name='comment_entry'),
+
+    # APIs
+    
+    # Inbox
+    path('api/authors/<int:author_serial>/inbox', apis.inbox, name='inbox'),
+
+    # Comments
+    path('api/authors/<int:author_serial>/entries/<int:entry_serial>/comments', apis.comments_serial, name='comments_serial'),
+    path('api/entries/<path:entry_fqid>/comments', apis.comments_fqid, name='comments_fqid'),
+    path('api/authors/<int:author_serial>/entries/<int:entry_serial>/comment/<path:comment_fqid>', apis.comment, name='comment'),
+    path('api/authors/<int:author_serial>/commented', apis.commented_author_serial, name='commented_author_serial'),
+    path('api/authors/<path:author_fqid>/commented', apis.commented_author_fqid, name='commented_author_fqid'),
+    path('api/authors/<int:author_serial>/commented/<int:comment_serial>', apis.commented_serial, name='commented_serial'),
+    path('api/commented/<path:comment_fqid>', apis.commented_fqid, name='commented_fqid'),
+
+    # Likes
+    path('api/authors/<int:author_serial>/entries/<int:entry_serial>/likes', apis.likes_entry_serial, name='like_entry_serial'),
+    path('api/entries/<path:entry_fqid>/likes', apis.likes_entry_fqid, name='like_entry_fqid'),
+    path('api/authors/<int:author_serial>/entries/<int:entry_serial>/comments/<path:comment_fqid>/likes', apis.likes_comment, name='likes_comment'),
+    path('api/authors/<int:author_serial>/liked', apis.liked_author_serial, name='liked_author_serial'),
+    path('api/authors/<path:author_fqid>/liked', apis.liked_author_fqid, name='liked_author_fqid'),
+    path('api/authors/<int:author_serial>/liked/<int:like_serial>', apis.like_serial, name='like_serial'),
+    path('api/liked/<path:like_fqid>', apis.like_fqid, name='like_fqid')
 ]

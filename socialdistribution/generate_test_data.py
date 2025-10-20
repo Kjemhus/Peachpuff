@@ -2,7 +2,7 @@ import os
 import django
 from datetime import datetime, timedelta
 import random
-from peachpuff.models import Author, Follow, Entry, Comment, Like, EntryLike, CommentLike
+from peachpuff.models import Author, Follow, Entry, Comment, EntryLike, CommentLike
 from django.contrib.auth.models import User
 
 
@@ -19,6 +19,7 @@ Comment.objects.all().delete()
 Entry.objects.all().delete()
 Author.objects.all().delete()
 Author.objects.exclude(id='nole').delete() # Temporary: keep your profile until authentication implementation
+User.objects.all().delete()
 
 authors = []
 for i in range(1, 11):
@@ -28,6 +29,7 @@ for i in range(1, 11):
         )
     author = Author.objects.create(
         id=f'user{i}',
+        fqid=f'http://localhost:8000/api/authors/user{i}',
         user=user,
         display_name=f'User {i}',
         github_url=f'https://github.com/user{i}',
@@ -60,6 +62,7 @@ for i in range(1, 21):
     
     entry = Entry.objects.create(
         author=author,
+        fqid=f'http://localhost:8000/api/authors/{author.id}/entries/{i}',
         title=f'Post {i}',
         description=f'Description for post {i}',
         content=content_lines,
@@ -71,21 +74,24 @@ for i in range(1, 21):
     entries.append(entry)
     print(f"Created {entry.title} by {author.display_name}")
 
+comment_serial = 0
 for entry in entries[:10]:
     num_comments = random.randint(2, 5)
     for j in range(num_comments):
         commenter = random.choice(authors)
         minutes_after = random.randint(10, 180)
-        
         comment = Comment.objects.create(
             author=commenter,
+            fqid=f'http://localhost:8000/api/authors/{commenter.id}/commented/{comment_serial}',
             entry=entry,
             content=f'Comment {j+1} on {entry.title}',
             content_type='text/plain',
             published=entry.published + timedelta(minutes=minutes_after)
         )
+        comment_serial += 1
         print(f"Created comment by {commenter.display_name}")
 
+like_serial = 0
 for entry in entries:
     num_likes = random.randint(5, 15)
     likers = random.sample(authors, min(num_likes, len(authors)))
@@ -93,9 +99,11 @@ for entry in entries:
     for liker in likers:
         EntryLike.objects.create(
             author=liker,
+            fqid=f'http://localhost:8000/api/authors/{liker.id}/liked/{like_serial}',
             entry=entry,
             published=entry.published + timedelta(minutes=random.randint(5, 300))
         )
+        like_serial += 1
     print(f"Created {len(likers)} likes for {entry.title}")
 
 print("\nTest data generation complete!")

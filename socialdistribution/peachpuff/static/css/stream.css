@@ -107,3 +107,91 @@
 .post-action-btn:active {
     background-color: #ffefd5;
 }
+
+.like-btn.liked > svg{
+    fill: peachpuff;
+    stroke: peachpuff;
+}
+
+.comment-list {
+    padding: 8px 16px;
+    border-top: 1px solid #e4e6e9;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    background-color: #fafafa;
+}
+
+.comment-editor {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 8px;
+    align-items: center;
+}
+
+.comment-input {
+    flex: 1;
+    padding: 8px 12px;
+    border-radius: 12px;
+    border: 1px solid #ccd0d5;
+    font-size: 14px;
+    resize: none;
+    outline: none;
+}
+
+.comment-input:focus {
+    border-color: #ffb380;
+    box-shadow: 0 0 0 2px rgba(255, 179, 128, 0.2);
+}
+
+.comment-submit-btn {
+    padding: 8px 16px;
+    height: 50%;
+    border: none;
+    border-radius: 12px;
+    background-color: #ffb380;
+    color: white;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.comment-submit-btn:hover {
+    background-color: #ffa060;
+}
+
+.comment {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 8px 12px;
+    background: white;
+    border-radius: 12px;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+    font-size: 14px;
+    line-height: 1.4;
+}
+
+.comment-info {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 14px;
+    line-height: 1.4;
+}
+
+.comment-like-btn {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 8px;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 13px;
+    background: transparent;
+    color: #65676b;
+}
+
+.comment-like-btn:hover {
+    background: #e4e6e9;
+}
