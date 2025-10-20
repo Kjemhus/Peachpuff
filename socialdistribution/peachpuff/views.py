@@ -168,11 +168,15 @@ def entry_view(request, author_id, entry_id):
     if request.user.is_authenticated:
         author = Author.objects.filter(user=request.user).first()
         if author:
-            liked = author.has_liked_entry(entry)
+            liked = author.has_liked_object(entry.fqid)
+    
+    # Count likes for this entry
+    entry_content_type = ContentType.objects.get_for_model(Entry)
+    like_count = Like.objects.filter(object_type=entry_content_type, object=entry.fqid).count()
     
     item = {
         'entry': entry,
-        'like_count': entry.entrylike_set.count(),
+        'like_count': like_count,
         'liked': liked,
         'comment_count': entry.comment_set.count(),
         'content_type': content_type
