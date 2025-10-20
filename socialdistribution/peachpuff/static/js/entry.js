@@ -33,7 +33,7 @@ function initLikeButtons(selector, csrfToken, type, likesElementGetter, likesEle
 }
 
 async function loadComments(entryFqid, csrfToken) {
-    const url = `entry/${entryFqid}/comments`
+    const url = `/entry/${encodeURIComponent(entryFqid)}/comments`
 
     return await fetch(url, {
         method: 'GET',
@@ -50,7 +50,7 @@ async function initCommentSection(entryEl, entryFqid, csrfToken) {
     commentPostBtn.addEventListener('click', async () => {
         if (commentInput.value.trim().length === 0)
             return;
-        const url = `/entry/${entryFqid}/comment`
+        const url = `/entry/${encodeURIComponent(entryFqid)}/comment`
         const response = await fetch(url, {
             method: 'POST',
             headers: {
@@ -71,13 +71,24 @@ async function initCommentSection(entryEl, entryFqid, csrfToken) {
     initLikeButtons('.comment-like-btn', csrfToken, 'comment', (btn) => btn.closest('.comment-actions').querySelector('.comment-likes'), (count) => `${count}`);
 }
 
+function initPostMenus() {
+    // Close post menus when clicking outside
+    document.addEventListener('click', (e) => {
+        document.querySelectorAll('.post-menu[open]').forEach(menu => {
+            if (!menu.contains(e.target)) {
+                menu.removeAttribute('open');
+            }
+        });
+    });
+}
+
 function main() {
     const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]').value;
 
     initLikeButtons('.entry-like-btn', csrfToken, 'entry', (btn) => btn.closest('.post-card').querySelector('.likes'), (count) => `👍 ${count}`);
 
     document.querySelectorAll('.comment-btn').forEach(commentBtn => {
-        const entryFqid = encodeURIComponent(commentBtn.dataset.fqid);
+        const entryFqid = commentBtn.dataset.fqid;
         const entryEl = commentBtn.closest('.post-card');
         commentBtn.addEventListener('click', async () => {
             const placeholder = entryEl.querySelector('.comment-placeholder')
@@ -93,4 +104,6 @@ function main() {
             }
         });
     });
+
+    initPostMenus();
 }

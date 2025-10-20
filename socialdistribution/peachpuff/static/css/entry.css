@@ -1,0 +1,86 @@
+/* socialdistribution/peachpuff/static/css/entry.css */
+
+.post-menu {
+    position: relative;
+}
+
+.post-menu summary {
+    list-style: none;
+    cursor: pointer;
+    padding: 0;
+    border-radius: 50%;
+    width: 36px;
+    height: 36px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background-color 0.2s ease;
+}
+
+.post-menu summary svg {
+    flex-shrink: 0;
+}
+
+.post-menu summary:hover {
+    background-color: #f0f2f5;
+}
+
+/* Keep hover effect on summary when menu is open, but only on the summary itself */
+.post-menu[open] summary {
+    background-color: transparent;
+}
+
+.post-menu[open] summary:hover {
+    background-color: #f0f2f5;
+}
+
+.post-menu summary::-webkit-details-marker {
+    display: none;
+}
+
+.post-menu-list {
+    position: absolute;
+    right: 0;
+    background: white;
+    border: 1px solid #e4e6e9;
+    border-radius: 12px;
+    padding: 8px 0;
+    margin: 8px 0 0 0;
+    list-style: none;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+    z-index: 10;
+    min-width: 175px;
+}
+
+.post-menu-list li {
+    margin: 0;
+}
+
+.post-menu-list a,
+.post-menu-list .link-like-button {
+    display: block;
+    padding: 10px 16px;
+    color: #333;
+    text-decoration: none;
+    background: none;
+    border: none;
+    width: 100%;
+    text-align: left;
+    cursor: pointer;
+    font-size: 15px;
+    font-weight: 500;
+    transition: all 0.2s ease;
+    border-radius: 8px;
+    margin: 2px 8px;
+    width: calc(100% - 16px);
+}
+
+.post-menu-list a:hover,
+.post-menu-list .link-like-button:hover {
+    background-color: #ffefd5;
+    color: #333;
+}
+
+.link-like-button {
+    font-family: inherit;
+}
