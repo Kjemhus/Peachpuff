@@ -124,7 +124,7 @@ def profile(request, username):
     # Determine which entries the viewer is allowed to see 
     if viewer == author:
         viewable_entries = ["PUBLIC", "UNLISTED", "FRIENDS"] # Viewing your own profile
-    elif viewer and (viewer in author.friends):
+    elif viewer and (viewer in author.get_friends):
         viewable_entries = ["PUBLIC", "FRIENDS"] # Viewing a friend's profile
     else:
         viewable_entries = ["PUBLIC"] # Default: only show public entries     
