@@ -448,3 +448,20 @@ def delete_entry(request, entry_id):
     entry.save()
 
     return redirect("profile", username=entry.author.id)
+
+
+def unfollow(request, request_id):
+    """Unfollow someone by changing status to DECLINED"""
+    follow_request = Follow.objects.get(id=request_id)
+    follow_request.status = "DECLINED"
+    follow_request.save()
+
+    author = Author.objects.get(id=request.user)
+    new_following_count = author.following_count()
+    new_friend_count = author.friends_count()
+    
+    return JsonResponse({
+        'status': 'success', 
+        'following_count': new_following_count, 
+        'friend_count': new_friend_count
+    })

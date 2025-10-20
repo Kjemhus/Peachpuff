@@ -273,6 +273,39 @@
                     });
                 });
             </script>
+
+            <script>
+                // Handle UNFOLLOW button
+                const unfollowButtons = document.querySelectorAll('.remove-btn-following');
+                
+                unfollowButtons.forEach(button => {
+                    button.addEventListener('click', (event) => {
+                        let followId = event.target.dataset.requestId;
+                        
+                        console.log('Unfollow button clicked for follow ID:', followId);
+                        
+                        const url = `/unfollow/${followId}/`;
+                        
+                        fetch(url, {
+                            method: 'POST',
+                            headers: {
+                                'X-CSRFToken': csrftoken,
+                                'Content-Type': 'application/json'
+                            }
+                        }).then(response => response.json())
+                        .then(data => {
+                            console.log('Success:', data);
+                            event.target.closest('.request-row').style.display = 'none';
+                            
+                            const following = document.getElementById('following');
+                            const friends = document.getElementById('friends');
+                            
+                            following.textContent = `${data.following_count} Followings`;
+                            friends.textContent = `${data.friend_count} Friends`;   
+                        });
+                    });
+                });
+            </script>
             <!-- End of IF statement for the Request property. Only show if user is logged in and on their page -->
             {% endif %}
 

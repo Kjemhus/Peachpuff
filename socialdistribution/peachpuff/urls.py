@@ -21,6 +21,7 @@ urlpatterns = [
     path('accept_request/<str:request_id>/', views.accept_request, name='accept_request'),
     path('reject_request/<str:request_id>/', views.reject_request, name='reject_request'),
     path('remove_follower/<str:request_id>/', views.remove_follower, name='remove_follower'),
+    path('unfollow/<str:request_id>/', views.unfollow, name='unfollow'),
 
     # Followers APIs 
     path('api/authors/<str:author_pk>/followers/', apis.follower_list, name='follower-list'),
