@@ -15,7 +15,7 @@ urlpatterns = [
     path('entry/<path:fqid>/comments', views.entry_comments, name='comment_entry'),
     path('entry/<int:entry_id>/edit/', views.edit_entry, name='edit_entry'),
     path('entry/<int:entry_id>/delete/', views.delete_entry, name='delete_entry'),
-    path('authors/<str:author_id>/entry/<int:entry_id>/', views.entry_view, name='entry_view'),
+    path('authors/<str:author_id>/entries/<int:entry_id>/', views.entry_view, name='entry_view'),
 
     #Followers
     path('accept_request/<str:request_id>/', views.accept_request, name='accept_request'),
