@@ -75,6 +75,7 @@ for i in range(1, 21):
     print(f"Created {entry.title} by {author.display_name}")
 
 comment_serial = 0
+comments = []
 for entry in entries[:10]:
     num_comments = random.randint(2, 5)
     for j in range(num_comments):
@@ -89,6 +90,7 @@ for entry in entries[:10]:
             published=entry.published - timedelta(minutes=minutes_after)
         )
         comment_serial += 1
+        comments.append(comment)
         print(f"Created comment by {commenter.display_name}")
 
 like_serial = 0
@@ -101,10 +103,24 @@ for entry in entries:
             author=liker,
             fqid=f'http://localhost:8000/api/authors/{liker.id}/liked/{like_serial}',
             entry=entry,
-            published=entry.published + timedelta(minutes=random.randint(5, 300))
+            published=entry.published - timedelta(minutes=random.randint(5, 300))
         )
         like_serial += 1
     print(f"Created {len(likers)} likes for {entry.title}")
+
+for comment in comments:
+    num_likes = random.randint(5, 15)
+    likers = random.sample(authors, min(num_likes, len(authors)))
+    
+    for liker in likers:
+        CommentLike.objects.create(
+            author=liker,
+            fqid=f'http://localhost:8000/api/authors/{liker.id}/liked/{like_serial}',
+            comment=comment,
+            published=comment.published - timedelta(minutes=random.randint(5, 300))
+        )
+        like_serial += 1
+    print(f"Created {len(likers)} comments likes for comment {comment.id}")
 
 print("\nTest data generation complete!")
 print(f"Created {Author.objects.count()} authors")
