@@ -232,11 +232,8 @@ def comments_serial(request: Request, author_serial: str, entry_serial: int):
 @authentication_classes([SessionAuthentication, BasicAuthentication])
 @permission_classes([IsAuthenticated])
 def comments_fqid(request: Request, entry_fqid: str):
-    # decode any URL-encoded chars in the fqid path segment
-    entry_fqid = unquote(entry_fqid)
-    entry = get_object_or_404(Entry, fqid=entry_fqid)
-    # entry.author stores an author's fqid (to_field='fqid')
-    author = get_object_or_404(Author, fqid=entry.author)
+    entry = get_object_or_404(Entry, id=entry_fqid)
+    author = get_object_or_404(Author, author=entry.author)
     paginator = StandardResultsSetPagination()
     page = paginator.paginate_queryset(
         Comment.objects.filter(entry=entry).order_by('-published').all(),
