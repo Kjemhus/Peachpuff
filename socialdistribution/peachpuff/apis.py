@@ -2,11 +2,12 @@ from rest_framework.decorators import api_view, authentication_classes, permissi
 from rest_framework.response import Response
 from rest_framework.request import Request
 from django.shortcuts import get_object_or_404
+from django.contrib.contenttypes.models import ContentType
 from rest_framework.authentication import SessionAuthentication, BasicAuthentication
 from rest_framework.permissions import IsAuthenticated
 from rest_framework import status
-from .models import Author
-from .serializers import EntrySerializer
+from .models import Author, Like, Entry, Comment
+from .serializers import EntrySerializer, LikeSerializer, StandardResultsSetPagination
 
 
 @api_view(['GET', 'DELETE', 'PUT'])
@@ -146,28 +147,44 @@ def likes_entry_fqid(request: Request, entry_fqid: str):
 @authentication_classes([SessionAuthentication, BasicAuthentication])
 @permission_classes([IsAuthenticated])
 def likes_comment(request: Request, author_serial: int, entry_serial: int, comment_fqid: str):
-    raise NotImplementedError()
+    author = get_object_or_404(Author, pk=author_serial)
+    entry = get_object_or_404(Entry, pk=author_serial, author=author)
+    comment = get_object_or_404(Comment, fqid=comment_fqid, entry=entry)
+    paginator = StandardResultsSetPagination()
+    page = paginator.paginate_queryset(Like.objects.filter(object=comment_fqid, object_type=ContentType.objects.get_for_model(Comment)).all(), request)
+    return paginator.get_paginated_response(LikeSerializer(page, many=True).data, 'likes', f'{author.fqid}/liked', author.fqid.replace('/api/', '/', 1))
 
 @api_view(["GET"])
 @authentication_classes([SessionAuthentication, BasicAuthentication])
 @permission_classes([IsAuthenticated])
 def liked_author_serial(request: Request, author_serial: int):
-    raise NotImplementedError()
+    author = get_object_or_404(Author, pk=author_serial)
+    paginator = StandardResultsSetPagination()
+    page = paginator.paginate_queryset(Like.objects.filter(author=author).all(), request)
+    return paginator.get_paginated_response(LikeSerializer(page, many=True).data, 'likes', f'{author.fqid}/liked', author.fqid.replace('/api/', '/', 1))
+
 
 @api_view(["GET"])
-@authentication_classes([SessionAuthentication, BasicAuthentication])
+@authentication_classes([SessionAuthentication])
 @permission_classes([IsAuthenticated])
-def liked_author_fqid(reuqest: Request, author_fqid: str):
-    raise NotImplementedError()
+def liked_author_fqid(request: Request, author_fqid: str):
+    paginator = StandardResultsSetPagination()
+    page = paginator.paginate_queryset(Like.objects.filter(author=author_fqid).all(), request)
+    return paginator.get_paginated_response(LikeSerializer(page, many=True).data, 'likes', f'{author_fqid}/liked', author_fqid.replace('/api/', '/', 1))
 
 @api_view(["GET"])
 @authentication_classes([SessionAuthentication, BasicAuthentication])
 @permission_classes([IsAuthenticated])
 def like_serial(request: Request, author_serial: int, like_serial: int):
-    raise NotImplementedError()
+    author = get_object_or_404(Author, pk=author_serial)
+    like = get_object_or_404(Like, author=author, pk=like_serial)
+
+    return Response(LikeSerializer(like).data)
 
 @api_view(["GET"])
-@authentication_classes([SessionAuthentication, BasicAuthentication])
+@authentication_classes([SessionAuthentication])
 @permission_classes([IsAuthenticated])
 def like_fqid(request: Request, like_fqid: str):
-    raise NotImplementedError()
+    like = get_object_or_404(Like, fqid=like_fqid)
+
+    return Response(LikeSerializer(like).data)

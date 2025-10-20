@@ -47,7 +47,9 @@ REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': [
         'rest_framework.authentication.BasicAuthentication',
         'rest_framework.authentication.SessionAuthentication',
-    ]
+    ],
+    'PAGE_SIZE': 50,
+    'DEFAULT_PAGINATION_CLASS': 'peachpuff.serializers.StandardResultsSetPagination'
 }
 
 MIDDLEWARE = [
