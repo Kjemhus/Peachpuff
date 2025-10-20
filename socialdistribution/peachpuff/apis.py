@@ -24,12 +24,18 @@ def handle_author_entry(request, AUTHOR_SERIAL, ENTRY_SERIAL):
 
   
     if request.method == 'GET':
+        if entry.visibility == "FRIENDS" or entry.visibility == "Friends":
+            if request.user != author.user:
+                return Response({'error': 'Permission denied — Friends only'}, status=403)
+        if entry.visibility == "DELETED" or entry.visibility == "Deleted":
+            return Response(status=status.HTTP_400_BAD_REQUEST)
+
         return Response(EntrySerializer(entry, context={'request': request}).data)
 
     else:
        # we don't want the author to post or edit if not the correct user
         if request.user != author.user:
-            return Response({'error': 'Permission denied — cannot post as another author'}, status=403)
+            return Response({'error': 'Permission denied — Wrong user'}, status=403)
 
         if request.method == 'DELETE':
             entry.deleted = True
