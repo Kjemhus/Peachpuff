@@ -7,7 +7,7 @@ from rest_framework.authentication import SessionAuthentication, BasicAuthentica
 from rest_framework.permissions import IsAuthenticated
 from rest_framework import status
 from .models import Author, Like, Entry, Comment
-from .serializers import EntrySerializer, LikeSerializer, StandardResultsSetPagination
+from .serializers import EntrySerializer, LikeSerializer, StandardResultsSetPagination, CommentSerializer
 
 
 @api_view(['GET', 'DELETE', 'PUT'])
@@ -82,59 +82,128 @@ def get_image_entry(request, ENTRY_FQID):
 
 
 # Inbox
+
 @api_view(["POST"])
 @authentication_classes([SessionAuthentication, BasicAuthentication])
 @permission_classes([IsAuthenticated])
-def inbox(request: Request, author_serial: int):
+def inbox(request: Request, author_serial: str):
     raise NotImplementedError()
 
+
 # Comments
+
 @api_view(["GET"])
 @authentication_classes([SessionAuthentication, BasicAuthentication])
 @permission_classes([IsAuthenticated])
-def comments_serial(request: Request, author_serial: int, entry_serial: int):
-    raise NotImplementedError()
+def comments_serial(request: Request, author_serial: str, entry_serial: int):
+    comment = get_object_or_404(Comment, author=author_serial, entry=entry_serial)
+    return Response(CommentSerializer(comment, context={'request': request}).data)
 
 @api_view(["GET"])
 @authentication_classes([SessionAuthentication, BasicAuthentication])
 @permission_classes([IsAuthenticated])
 def comments_fqid(request: Request, entry_fqid: str):
-    raise NotImplementedError()
+    entry = get_object_or_404(Entry, id=entry_fqid)
+    author = get_object_or_404(Author, author=entry.author)
+    paginator = StandardResultsSetPagination()
+    page = paginator.paginate_queryset(
+        Comment.objects.filter(entry=entry).all(),
+        request)
+    
+    return paginator.get_paginated_response(
+        CommentSerializer(page, many=True, context={'request': request}).data,
+        type='comments',
+        id=f'{author.fqid}/comments',
+        web=author.fqid.replace('/api/', '/', 1)
+    )
 
 @api_view(["GET"])
 @authentication_classes([SessionAuthentication, BasicAuthentication])
 @permission_classes([IsAuthenticated])
-def comment(request: Request, author_serial: int, entry_serial: int, comment_fqid: str):
-    raise NotImplementedError()
-
+def comment(request: Request, author_serial: str, entry_serial: int, comment_fqid: str):
+    author = get_object_or_404(Author, id=author_serial)
+    entry = get_object_or_404(Entry, id=entry_serial)
+    comment = get_object_or_404(Comment, fqid=comment_fqid)
+    return Response(CommentSerializer(comment, context={'request': request}).data)
+    
 @api_view(["GET", "POST"])
 @authentication_classes([SessionAuthentication, BasicAuthentication])
 @permission_classes([IsAuthenticated])
-def commented_author_serial(request: Request, author_serial: int):
-    raise NotImplementedError()
+def commented_author_serial(request: Request, author_serial: str):
+    author = get_object_or_404(Author, id=author_serial)
+    if request.method == "GET":
+        paginator = StandardResultsSetPagination()
+        page = paginator.paginate_queryset(
+            Comment.objects.filter(author=author).all(),
+            request)
+        
+        return paginator.get_paginated_response(
+            CommentSerializer(page, many=True, context={'request': request}).data,
+            type='comments',
+            id=f'{author.fqid}/comments',
+            web=author.fqid.replace('/api/', '/', 1)
+        )
+    elif request.method == "POST":
+        data = request.data
+        comment_text = data.get("comment")
+        content_type = data.get("contentType")
+        entry_fqid = data.get("entry")
+        if not (comment_text or content_type or entry_fqid):
+            return Response(
+                {"detail": "Missing required fields: comment, contentType, entry"},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+        entry = get_object_or_404(Entry, fqid=entry_fqid)
+        comment = Comment(
+            author=author,
+            entry=entry,
+            content_type=content_type,
+            content=comment_text
+        )
+        comment.save(base_url=f'{request.scheme}://{request.get_host()}')
+        serializer = CommentSerializer(comment, context={'request': request})
+        return Response(serializer.data, status=status.HTTP_201_CREATED)
+
 
 @api_view(["GET"])
 @authentication_classes([SessionAuthentication, BasicAuthentication])
 @permission_classes([IsAuthenticated])
 def commented_author_fqid(request: Request, author_fqid: str):
-    raise NotImplementedError()
+    author = get_object_or_404(Author, fqid=author_fqid)
+    paginator = StandardResultsSetPagination()
+    page = paginator.paginate_queryset(
+        Comment.objects.filter(author=author).all(),
+        request)
+    
+    return paginator.get_paginated_response(
+        CommentSerializer(page, many=True, context={'request': request}).data,
+        type='comments',
+        id=f'{author.fqid}/comments',
+        web=author.fqid.replace('/api/', '/', 1)
+    )
 
 @api_view(["GET"])
 @authentication_classes([SessionAuthentication, BasicAuthentication])
 @permission_classes([IsAuthenticated])
-def commented_serial(request: Request, author_serial: int, comment_serial: int):
-    raise NotImplementedError()
+def commented_serial(request: Request, author_serial: str, comment_serial: int):
+    author = get_object_or_404(Author, pk=author_serial)
+    comment = get_object_or_404(Comment, author=author, id=comment_serial)
+    return Response(CommentSerializer(comment, context={'request': request}).data)
 
 @api_view(["GET"])
 @authentication_classes([SessionAuthentication, BasicAuthentication])
 @permission_classes([IsAuthenticated])
 def commented_fqid(request: Request, comment_fqid: str):
-    raise NotImplementedError()
+    comment = get_object_or_404(Comment, fqid=comment_fqid)
+    return Response(CommentSerializer(comment, context={'request': request}).data)
+
+
+# likes
 
 @api_view(["GET"])
 @authentication_classes([SessionAuthentication, BasicAuthentication])
 @permission_classes([IsAuthenticated])
-def likes_entry_serial(request: Request, author_serial: int, entry_serial: int):
+def likes_entry_serial(request: Request, author_serial: str, entry_serial: int):
     raise NotImplementedError()
 
 @api_view(["GET"])
