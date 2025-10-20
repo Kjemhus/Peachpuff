@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import Author, Entry, Comment, Like, CommentLike, EntryLike, Follow
+from .models import Author, Entry, Comment, CommentLike, EntryLike, Follow
 
 # TODO: Clean this up 
 # Nole: The following written with completion assistance from OpenAi, ChatGPT, 2025-10-15
@@ -53,6 +53,5 @@ admin.site.register(Author, AuthorAdmin)
 admin.site.register(Follow)
 admin.site.register(Entry)
 admin.site.register(Comment)
-admin.site.register(Like)
 admin.site.register(CommentLike)
 admin.site.register(EntryLike)

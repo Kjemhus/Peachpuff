@@ -1,19 +1,25 @@
 from django.shortcuts import render, redirect, get_object_or_404
+from django.contrib.auth import login
+from django.contrib.auth.forms import AuthenticationForm
 from django.contrib.auth.decorators import login_required
 from django.db.models import Q
+from django.db.utils import IntegrityError
+from django.http import HttpResponse, JsonResponse
 from rest_framework import viewsets
-from .models import Author, Entry, Follow
+from .models import Author, Entry, EntryLike, Comment, Follow
 from .serializers import AuthorSerializer
 from django.http import JsonResponse
+
+import base64
 
 class AuthorViewSet(viewsets.ModelViewSet):
     queryset = Author.objects.all()
     serializer_class = AuthorSerializer
 
 
+@login_required
 def stream(request):
-    # TODO: auth logic for logged in user here:
-    author = Author.objects.first()
+    author = get_object_or_404(Author, user=request.user)
     # entries & visibility logic:
     # citation/source for the .filter(Q()...) part to allow any entries matching the different visibility filters to be shown in stream:
     # https://stackoverflow.com/questions/5783588/django-filter-on-same-option-with-multiple-possibilities 
@@ -28,9 +34,20 @@ def stream(request):
     
     entries_with_likes = []
     for entry in entries:
+        if entry.content_type.startswith("image") or entry.content_type.startswith("application"):
+            content_type = "image"
+        elif entry.content_type == "text/markdown":
+            content_type = "markdown"
+        else:
+            content_type = "text"
+        
         entries_with_likes.append({
             'entry': entry,
-            'like_count': entry.entrylike_set.count()
+            'like_count': entry.entrylike_set.count(),
+            'liked': author.has_liked(entry),
+            'comments': entry.comment_set.all(), # TODO: pagination for comments
+            'comment_count': entry.comment_set.count(),
+            'content_type': content_type
         })
     
     context = {
@@ -39,24 +56,51 @@ def stream(request):
     
     return render(request, 'stream.html', context)
 
+@login_required
 def create(request):
+    if request.method == 'GET':
+        return render(request, 'create.html')
     if request.method == 'POST':
-        author = Author.objects.first()
+        author = get_object_or_404(Author, user=request.user)
+        request_content_type = request.POST["content-type"]
+        if request_content_type == "text":
+            content_type = "text/plain"
+            content = request.POST['text-content']
+        elif request_content_type == "markdown":
+            content = request.POST['text-content']
+            content_type = "text/markdown"
+        elif request_content_type == "image":
+            # https://docs.djangoproject.com/en/5.2/topics/http/file-uploads/ for file uploads (pictures)
+            # and https://stackoverflow.com/questions/4853581/django-get-uploaded-file-type-mimetype
+            # both accessed  october 18
+            uploaded_file = request.FILES["image-content"]
+            mime_type = uploaded_file.content_type
+            content_type = mime_type;
+            if mime_type.endswith("jpeg") or mime_type.endswith("png"):
+                content_type += ";base64"
+            else:
+                content_type = "application/base64"
+            file_bytes = uploaded_file.read()
+            content = base64.b64encode(file_bytes).decode("utf-8")
+
+        else:
+            raise ValueError("content type not valid")
         
-        Entry.objects.create(
+        entry = Entry(
             author=author,
             title=request.POST['title'],
             description=request.POST['description'],
-            content=request.POST['content'],
-            content_type=request.POST['content_type'],
+            content=content,
+            content_type=content_type,
             visibility=request.POST['visibility'],
             deleted=False
         )
+        entry.save(base_url=f'{request.scheme}://{request.get_host()}')
         
         return redirect('stream')
     
-    return render(request, 'create.html')
 
+@login_required
 def profile(request, username):
     """Render the profile page for the given author."""
     # Fetch the given author and their entries, or return 404 if not found
@@ -70,7 +114,8 @@ def profile(request, username):
         "entries": entries,
     })
 
-# @login_required
+
+@login_required
 def edit_profile(request, username):
     """Render and process the profile editing form for the given author."""
     # Fetch the given author, or return 404 if not found
@@ -88,11 +133,55 @@ def edit_profile(request, username):
         "author": author,
     })
 
+@login_required
+def like_entry(request, fqid: str):
+    entry = get_object_or_404(Entry, fqid=fqid)
+    author = get_object_or_404(Author, user=request.user)
+    action_like = request.POST.get('like') == 'true'
+    if action_like:
+        like = EntryLike(author=author, entry=entry)
+        try:
+            like.save(base_url=f'{request.scheme}://{request.get_host()}')
+        except IntegrityError: # already liked
+            return HttpResponse(status=409)
+    else:
+        EntryLike.objects.filter(author=author, entry=entry).delete()
+
+    return JsonResponse({
+        'like_count': EntryLike.objects.filter(entry=entry).count()
+    }, status=200)
+
+@login_required
+def comment_entry(request, fqid: str):
+    entry = get_object_or_404(Entry, fqid=fqid)
+    author = get_object_or_404(Author, user=request.user)
+
+    comment = Comment(author=author, entry=entry, content_type=request.POST.get('content_type'), content=request.POST.get('content'))
+    comment.save(base_url=f'{request.scheme}://{request.get_host()}')
+
+    return JsonResponse({
+        'comments': list(Comment.objects.filter(entry=entry).all())
+    }, status=200)
+
+@login_required
+def like_comment(request, fqid: str):
+    pass
+
 def login_view(request):
-    return render(request, 'navbar.html')
+    if request.method == 'POST':
+        form = AuthenticationForm(request, data=request.POST)
+        if form.is_valid():
+            user = form.get_user()
+            login(request, user)
+            return redirect('stream')
+    else:
+        form = AuthenticationForm()
+    return render(request, 'login.html', {'form': form})
+
 
 def logout_view(request):
     return render(request, 'navbar.html')
+
 
 def register(request):
     return render(request, 'navbar.html')

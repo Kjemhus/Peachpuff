@@ -1,4 +1,5 @@
 from django.db import models
+from django.contrib.auth.models import User
 from datetime import datetime
 
 VISIBILITY_CHOICES = [
@@ -14,7 +15,23 @@ FOLLOW_STATUS_CHOICES = [
     ("DECLINED", "Declined"),
 ]
 
-class Author(models.Model):
+class BaseObjectModel(models.Model):
+    fqid = models.URLField(unique=True)
+
+    class Meta:
+        abstract = True
+
+    def save(self, *args, base_url=None, **kwargs):
+        creating = self.pk is None
+        super().save(*args, **kwargs)
+        if creating and not self.fqid:
+            if not base_url:
+                raise TypeError("Base URL must be provided")
+            self.fqid = f'{base_url}/api/authors/{self.author.id}/liked/{self.id}'
+            super().save(update_fields=["fqid"])
+
+class Author(BaseObjectModel):
+    user = models.OneToOneField(User, on_delete=models.CASCADE)
     id = models.CharField(primary_key=True, max_length = 200) # username
     display_name = models.CharField(max_length=200) # display name must not be blank/empty
     github_url = models.URLField(blank=True) # don't have to include github url - set blank=True?
@@ -30,6 +47,9 @@ class Author(models.Model):
     
     def following_count(self):
         return Follow.objects.filter(follower=self, status="ACCEPTED").count()
+    
+    def has_liked(self, entry):
+        return EntryLike.objects.filter(author=self, entry=entry).exists()
 
     # In Python, a "decorator" is a special tool that makes a method behave like a simple attribute.
     # So, this "@property" is calculated on the fly, but I also want to add it to the admin panel
@@ -65,8 +85,8 @@ class Follow(models.Model):
     status = models.CharField(choices=FOLLOW_STATUS_CHOICES, default="REQUESTED")
     published = models.DateTimeField(auto_now_add=True)
 
-class Entry(models.Model):
-    author = models.ForeignKey(Author, on_delete=models.CASCADE)
+class Entry(BaseObjectModel):
+    author = models.ForeignKey(Author, on_delete=models.CASCADE, to_field='fqid')
     title = models.CharField(max_length=255) # do we want title to be mandatory?
     description = models.CharField(max_length=500) # do we want description to be mandatory, & how many chars?
     content_type = models.CharField(max_length=100)
@@ -76,19 +96,28 @@ class Entry(models.Model):
     published = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
-class Comment(models.Model):
-    author = models.ForeignKey(Author, on_delete=models.CASCADE)
-    entry = models.ForeignKey(Entry, on_delete=models.CASCADE)
+class Comment(BaseObjectModel):
+    author = models.ForeignKey(Author, on_delete=models.CASCADE, to_field='fqid')
+    entry = models.ForeignKey(Entry, on_delete=models.CASCADE, to_field='fqid')
     published = models.DateTimeField(default=datetime.now)
     content_type = models.CharField()
     content = models.TextField()
 
-class Like(models.Model):
-    author = models.ForeignKey(Author, on_delete=models.CASCADE)
+class Like(BaseObjectModel):
+    author = models.ForeignKey(Author, on_delete=models.CASCADE, to_field='fqid')
     published = models.DateTimeField(default=datetime.now)
 
+    class Meta:
+        abstract = True
+
 class CommentLike(Like):
-    comment = models.ForeignKey(Comment, on_delete=models.CASCADE)
+    comment = models.ForeignKey(Comment, on_delete=models.CASCADE, to_field='fqid')
+
+    class Meta:
+        unique_together = ('author', 'comment') # prevent authors from liking a comment twice
 
 class EntryLike(Like):
-    entry = models.ForeignKey(Entry, on_delete=models.CASCADE)
+    entry = models.ForeignKey(Entry, on_delete=models.CASCADE, to_field='fqid')
+
+    class Meta:
+        unique_together = ('author', 'entry') # prevent authors from liking an entry twice

@@ -5,12 +5,16 @@
 <link rel="stylesheet" href="{% static 'css/create.css' %}">
 {% endblock %}
 
+{% block extra_js %}
+<script src="{% static 'js/create.js' %}"></script>
+{% endblock %}
+
 {% block content %}
 <div class="create-container">
     <div class="create-card">
         <h2>Create Post</h2>
         
-        <form method="POST" action="{% url 'create' %}">
+        <form method="POST" enctype="multipart/form-data" autocomplete="off" action="{% url 'create' %}">
             {% csrf_token %}
             
             <div class="form-group">
@@ -24,24 +28,36 @@
             </div>
             
             <div class="form-group">
-                <label for="content">Content</label>
-                <textarea id="content" name="content" rows="8" required></textarea>
+                <label for="content-type">Content Type</label>
+                <select id="content-type" name="content-type" required>
+                    <option style="display: none" value="" disabled selected>-- Please select --</option>
+                    <option value="text">Plain Text</option>
+                    <option value="image">Image</option>
+                    <option value="markdown">Markdown</option>
+                </select>
             </div>
             
             <div class="form-group">
-                <label for="content_type">Content Type</label>
-                <select id="content_type" name="content_type">
-                    <option value="text/plain">Plain Text</option>
-                    <option value="text/markdown">Markdown</option>
-                </select>
+                <label> Content </label>
+                <textarea id="text-input" name="text-content" required></textarea>
+                
+                <div id="image-input-container">
+                    <label id="drop-zone">
+                        Drop images here, or click to upload.
+                        <input name="image-content" type="file" id="file-input" multiple accept="image/*" />
+                    </label>
+                    <ul id="preview"></ul>
+                    <button type="button" id="clear-btn">Clear</button>
+                </div>
+
             </div>
             
             <div class="form-group">
                 <label for="visibility">Visibility</label>
                 <select id="visibility" name="visibility">
-                    <option value="PUBLIC">Public</option>
-                    <option value="FRIENDS">Friends</option>
-                    <option value="UNLISTED">Unlisted</option>
+                    <option value="PUBLIC" selected> Public </option>
+                    <option value="FRIENDS"> Friends </option>
+                    <option value="UNLISTED"> Unlisted </option>
                 </select>
             </div>
             
