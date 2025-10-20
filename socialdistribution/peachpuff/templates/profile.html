@@ -32,10 +32,117 @@
         <!-- Followers, Following, GitHub -->
         <div class="profile-meta-row">
             <div class="profile-follow">
-                <span>{{ author.follower_count }} Followers</span>
-                <span>{{ author.following_count }} Following</span>
+                <span id="followers">{{ author.follower_count }} Followers</span>
+                <span id="following">{{ author.following_count }} Following</span>
+                <span id="friends">{{ author.friends_count }} Friends</span>
             </div>
 
+            <!-- TODO: we must go over this as a team -->
+            <!--{{ request.user.username }}-->
+            <!--{{author.id }}-->
+            
+
+            <!-- User Friends Requests -->
+            <!-- The following HTML friend-requests-popover was written with completion assistance from Google, Gemini, 2025-10-18-->
+
+            <!-- User authentication with cookies, if page request user matches the profile user page we are on-->
+            {% if request.user.username == author.id %}
+            <div class="friend-requests-popover">
+                <span>Requests</span>
+                <span id="requests_num">{{ author.follow_requests_count }}</span>
+                <!-- If hovering over Requests, show list of users who want to follow the user-->
+                <div class="hover-box">
+                {% for request in author.get_follow_requests %}
+                    <div class="request-row">
+                        <!-- Shows username, accept button, reject button-->
+                        <span class="request-name">{{ request.follower.id }}</span>
+                        <div class="request-actions">
+                            <button class="accept-btn" data-request-id="{{ request.id }}" >Accept</button>
+                            <button class="reject-btn" data-follower-id="{{ request }}" >Reject</button>
+                        </div>
+                    </div>
+                {% empty %}
+                    <!-- TODO: not showing properly in css-->
+                    <p>No new requests</p>
+                {% endfor %}
+            </div>
+
+            <script>
+                // Script to handel the action of request button being accepted or rejected
+
+                const acceptButtons = document.querySelectorAll('.accept-btn');
+                const regectButtons = document.querySelectorAll('.reject-btn');
+
+                // Helper function to get the CSRF token from cookies
+                //The following geCookie() was written with completion assistance from Google, Gemini, 2025-10-18
+                // getCookie is needed for CSRFT token to ensure ensure secure api call is sent
+                function getCookie(name) {
+                    let cookieValue = null;
+                    if (document.cookie && document.cookie !== '') {
+                        const cookies = document.cookie.split(';');
+                        for (let i = 0; i < cookies.length; i++) {
+                            const cookie = cookies[i].trim();
+                            if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                                cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                                break;
+                            }
+                        }
+                    }
+                    return cookieValue;
+                }
+                
+                const csrftoken = getCookie('csrftoken');
+
+                // Handels the ACCEPT BUTTON
+                acceptButtons.forEach(button => {
+        
+                    button.addEventListener('click', (event) => {
+                        // Get the ID from the data attribute of the clicked button
+                        let followerId = event.target.dataset.requestId;
+
+                        console.log('Accept button clicked for follower ID:', followerId)
+
+                        // Determine the url of the view we want to go to
+                        const url = `/accept_request/${followerId}/`;
+
+                        //The following fetch() api call was written with completion assistance from Google, Gemini, 2025-10-18
+                        fetch(url, {
+                            method: 'POST', // Use POST for actions that change data
+                            headers: {
+                                'X-CSRFToken': csrftoken, // Add the security token
+                                'Content-Type': 'application/json'
+                            }
+                        }).then(response => response.json())
+                        .then(data => {
+                                console.log('Success:', data);
+                                // The following closet() was written with completion assistance from Google, Gemini, 2025-10-18
+                                // use closet() inorder to hide the row in hover box after a successful response
+                                event.target.closest('.request-row').style.display = 'none';
+
+                                // Update out on-screen elements after we get a response for accepting a follow request
+                                const followers = document.getElementById('followers');
+                                const friends = document.getElementById('friends');
+                                const request_num = document.getElementById('requests_num');
+
+                                followers.textContent = `${data.follower_count} Followers`;
+                                friends.textContent = `${data.friend_count} Friends`;
+                                request_num.textContent = `${data.request_count} `;
+                            });
+                    });
+                });
+
+                //TODO: FINISH Handeling of REJECT button
+                regectButtons.forEach(button => {
+                    button.addEventListener('click', (event) => {    
+                        const followerId = event.target.dataset.followerId;
+                        const row = event.target.closest('.request-row');
+                        console.log('Regect button clicked for follower ID:', followerId);
+                    });
+                });
+            </script>
+            <!-- End of IF statement for the Request property. Only show if user is logged in and on their page -->
+            {% endif %}
+           
             {% if author.github_url %}
             <div class="github-link">
                 <a href="{{ author.github_url }}" target="_blank">

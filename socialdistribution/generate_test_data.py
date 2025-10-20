@@ -13,6 +13,7 @@ from django.contrib.auth.models import User
 #    |
 #    |
 #    v
+
 CommentLike.objects.all().delete()
 EntryLike.objects.all().delete()
 Comment.objects.all().delete()
