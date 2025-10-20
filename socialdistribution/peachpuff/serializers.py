@@ -101,7 +101,7 @@ class EntrySerializer(serializers.ModelSerializer):
         response = paginator.get_paginated_response(
             CommentSerializer(page, many=True, context=self.context).data,
             'comments',
-            f'{author_fqid}/liked',
+            f'{author_fqid}/commented',
             web_url
         )
         return response.data
