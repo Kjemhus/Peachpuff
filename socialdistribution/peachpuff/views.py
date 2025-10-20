@@ -6,8 +6,9 @@ from django.db.models import Q
 from django.db.utils import IntegrityError
 from django.http import HttpResponse, JsonResponse
 from rest_framework import viewsets
-from .models import Author, Entry, EntryLike, Comment, CommentLike 
+from .models import Author, Entry, EntryLike, Comment, CommentLike, Follow
 from .serializers import AuthorSerializer
+from django.http import JsonResponse
 
 import base64
 
@@ -23,7 +24,7 @@ def stream(request):
     # citation/source for the .filter(Q()...) part to allow any entries matching the different visibility filters to be shown in stream:
     # https://stackoverflow.com/questions/5783588/django-filter-on-same-option-with-multiple-possibilities 
     following = author.following.all()
-    author_friends = author.friends  # mutual friends: if user follows another user who follows them back, this is a friend-relationship
+    author_friends = author.get_friends  # mutual friends: if user follows another user who follows them back, this is a friend-relationship
     
     entries = Entry.objects.filter(
         Q(visibility='PUBLIC') |
@@ -104,6 +105,8 @@ def profile(request, username):
     # Fetch the given author and their entries, or return 404 if not found
     author = get_object_or_404(Author, id=username)
     entries = Entry.objects.filter(author=author, visibility="PUBLIC").order_by("-published")
+
+    
 
     return render(request, "profile.html", {
         "author": author,
@@ -225,3 +228,26 @@ def logout_view(request):
 
 def register(request):
     return render(request, 'navbar.html')
+
+def accept_request(request, request_id):
+    # print(f"--- DEBUG: Inside accept_request view ---")
+    # print('IS THIS AN AUTHOR OBJECT', request)
+    # print(f"Logged-in user: {request.user}")
+    # print(f"Request ID from URL: {request_id}")
+   
+    #Update the follow object
+    follow_request = Follow.objects.get(id=request_id)
+    follow_request.status = "ACCEPTED"
+    follow_request.save() 
+
+    author = Author.objects.get(id=request.user)
+
+    # User our getter methods we defined in models Author
+    new_follower_count = author.follower_count()
+    new_friend_count = author.friends_count()
+    new_request_count = author.follow_requests_count()
+    
+    # Finally, we'll put these counts in the JsonResponse
+    return JsonResponse({'status': 'success', 'follower_count':new_follower_count, 'friend_count':new_friend_count, 'request_count':new_request_count}) 
+
+    
