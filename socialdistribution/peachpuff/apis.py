@@ -7,8 +7,68 @@ from rest_framework.authentication import SessionAuthentication, BasicAuthentica
 from rest_framework.permissions import IsAuthenticated
 from rest_framework import status
 from .models import Author, Like, Entry, Comment
-from .serializers import EntrySerializer, LikeSerializer, StandardResultsSetPagination, CommentSerializer
+from .serializers import AuthorSerializer, EntrySerializer, LikeSerializer, StandardResultsSetPagination, CommentSerializer
+from django.contrib.auth.models import User
 
+
+@api_view(['GET', 'PUT'])
+@authentication_classes([SessionAuthentication, BasicAuthentication])
+@permission_classes([IsAuthenticated])
+def author_serial(request: Request, author_serial: int):
+    """
+    GET: Retrieve local author's public profile.
+    PUT: Update the authenticated author's profile information. 
+    Endpoint: /service/api/authors/<AUTHOR_SERIAL>/
+    """
+    author = get_object_or_404(Author, pk=author_serial)
+
+    if request.method == 'GET':
+        serializer = AuthorSerializer(author, context={'request': request})
+        return Response(serializer.data, status=status.HTTP_200_OK)
+
+    elif request.method == 'PUT':
+        # Prevent users from updating another author's profile
+        if request.user != author.user:
+            return Response({'error': 'Permission denied — cannot edit another authors profile'}, status=status.HTTP_403_FORBIDDEN)
+
+        # Ensure user input is valid, then update the author fields
+        serializer = AuthorSerializer(author, data=request.data, partial=True, context={'request': request})
+        if serializer.is_valid():
+            serializer.save()
+            return Response(serializer.data, status=status.HTTP_200_OK)
+    
+        # If user input is invalid, return 400 error
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+@api_view(["GET"])
+@authentication_classes([SessionAuthentication, BasicAuthentication])
+@permission_classes([IsAuthenticated])
+def author_fqid(request: Request, author_fqid: str):
+    """
+    GET: Retrieve remote author's public profile.
+    Endpoint: /service/api/authors/<AUTHOR_FQID>/
+    """
+    author = get_object_or_404(Author, fqid=author_fqid)
+    serializer = AuthorSerializer(author, context={'request': request})
+    return Response(serializer.data, status=status.HTTP_200_OK)
+
+@api_view(['GET'])
+@authentication_classes([SessionAuthentication, BasicAuthentication])
+@permission_classes([IsAuthenticated])
+def author_list(request: Request):
+    """
+    GET: Return a paginated list of authors hosted on this node.
+    Endpoint: /service/api/authors/?page=<page>&size=<size>
+    """
+    authors = Author.objects.all().order_by('id')
+    paginator = StandardResultsSetPagination()
+    page = paginator.paginate_queryset(authors, request)
+    serializer = AuthorSerializer(page, many=True, context={'request': request})
+
+    api_url = f"{request.build_absolute_uri('/api/authors/')}"
+    web_url = api_url.replace('/api/', '/', 1)
+    
+    return paginator.get_paginated_response(serializer.data, 'authors', api_url, web_url)
 
 @api_view(['GET', 'DELETE', 'PUT'])
 @authentication_classes([SessionAuthentication, BasicAuthentication])

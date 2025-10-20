@@ -23,7 +23,12 @@ urlpatterns = [
     path('remove_follower/<str:request_id>/', views.remove_follower, name='remove_follower'),
 
     # APIs
-    
+
+    # Profile
+    path('api/authors/', apis.author_list, name='author_list'),
+    path('api/authors/<str:author_serial>/', apis.author_serial, name='author_serial'),
+    path('api/authors/<path:author_fqid>/', apis.author_fqid, name='author_fqid'),
+
     # Inbox
     path('api/authors/<str:author_serial>/inbox', apis.inbox, name='inbox'),
 
