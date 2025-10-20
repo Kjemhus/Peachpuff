@@ -5,8 +5,8 @@ from django.shortcuts import get_object_or_404
 from rest_framework.authentication import SessionAuthentication, BasicAuthentication
 from rest_framework.permissions import IsAuthenticated
 from rest_framework import status
-from .models import Author
-from .serializers import EntrySerializer
+from .models import Author, Like
+from .serializers import EntrySerializer, LikeSerializer, StandardResultsSetPagination
 
 
 @api_view(['GET', 'DELETE', 'PUT'])
@@ -157,7 +157,7 @@ def liked_author_serial(request: Request, author_serial: int):
 @api_view(["GET"])
 @authentication_classes([SessionAuthentication, BasicAuthentication])
 @permission_classes([IsAuthenticated])
-def liked_author_fqid(reuqest: Request, author_fqid: str):
+def liked_author_fqid(request: Request, author_fqid: str):
     raise NotImplementedError()
 
 @api_view(["GET"])
@@ -167,7 +167,9 @@ def like_serial(request: Request, author_serial: int, like_serial: int):
     raise NotImplementedError()
 
 @api_view(["GET"])
-@authentication_classes([SessionAuthentication, BasicAuthentication])
+@authentication_classes([SessionAuthentication])
 @permission_classes([IsAuthenticated])
 def like_fqid(request: Request, like_fqid: str):
-    raise NotImplementedError()
+    like = get_object_or_404(Like, fqid=like_fqid)
+
+    return Response(LikeSerializer(like).data)

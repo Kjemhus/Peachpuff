@@ -15,11 +15,6 @@ class StandardResultsSetPagination(PageNumberPagination):
             'src': data
         })
     
-class LikeSerializer(serializers.ModelSerializer):
-    class Meta:
-        model = Like
-        fields = ['fqid', 'author', 'published']
-
 class AuthorSerializer(serializers.ModelSerializer):
     class Meta:
         model = Author
@@ -27,6 +22,14 @@ class AuthorSerializer(serializers.ModelSerializer):
 
         # TODO: should username should be read only (not changeable)?
 
+class LikeSerializer(serializers.ModelSerializer):
+    type = serializers.CharField(default='like')
+    id = serializers.URLField(source='fqid')
+    author = AuthorSerializer(read_only=True)
+
+    class Meta:
+        model = Like
+        fields = ['type', 'author', 'published', 'id', 'object']
 
 class EntrySerializer(serializers.Serializer):
     class Meta:
