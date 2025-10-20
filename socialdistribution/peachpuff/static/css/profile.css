@@ -416,6 +416,7 @@
     border-radius: 8px;
     font-weight: 600;
     transition: all 0.2s ease;
+    position: relative;
 }
 
 .follow-btn:hover {
@@ -429,4 +430,23 @@
 .follow-btn.requested {
     background-color: #ffefd5;
     border-color: #ffb380;
+}
+
+.follow-btn.following:hover {
+    color: transparent;
+}
+
+.follow-btn.following:hover::after {
+    content: 'Unfollow';
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background-color: peachpuff;
+    border-radius: 6px;
+    color: #333;
 }
