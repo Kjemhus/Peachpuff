@@ -9,16 +9,19 @@ class StandardResultsSetPagination(PageNumberPagination):
     page_query_param = 'page'
     page_size_query_param = 'size'
 
-    def get_paginated_response(self, data, type, id, web):
-        return Response({
+    def get_paginated_response(self, data, type, id=None, web=None):
+        response = {
             'type': type,
-            'web': web,
-            'id': id,
             'page_number': self.page.number,
             'size': self.page.paginator.per_page,
             'count': self.page.paginator.count,
             'src': data
-        })
+        }
+        if web is not None:
+            response['web'] = web
+        if id is not None:
+            response['id'] = id
+        return Response(response)
     
 class AuthorSerializer(serializers.ModelSerializer):
     id = serializers.URLField(source='fqid')
