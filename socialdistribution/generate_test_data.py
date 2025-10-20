@@ -4,7 +4,8 @@ from datetime import datetime, timedelta
 import random
 from peachpuff.models import Author, Follow, Entry, Comment, EntryLike, CommentLike
 from django.contrib.auth.models import User
-
+os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'socialdistribution.settings')
+django.setup()
 
 # to run this file and generate test data run python manage.py shell < generate_test_data.py
 # and also dont worry about the dateTime warnings for now
