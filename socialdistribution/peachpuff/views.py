@@ -105,16 +105,88 @@ def create(request):
 
 def profile(request, username):
     """Render the profile page for the given author."""
-    # Fetch the given author and their entries, or return 404 if not found
     author = get_object_or_404(Author, id=username)
-    # entries = Entry.objects.filter(author=author, visibility="PUBLIC").order_by("-published")
-    # can be ANY of their entries that are shown in their profile 
     entries = Entry.objects.filter(author=author, deleted=False).order_by("-published")
+
+    # Calculate like counts and other metadata for each entry
+    entries_with_metadata = []
+    for entry in entries:
+        if entry.content_type.startswith("image") or entry.content_type.startswith("application"):
+            content_type = "image"
+        elif entry.content_type == "text/markdown":
+            content_type = "markdown"
+        else:
+            content_type = "text"
+        
+        # Check if the current user has liked this entry (if logged in)
+        liked = False
+        if request.user.is_authenticated:
+            current_author = Author.objects.filter(user=request.user).first()
+            if current_author:
+                liked = current_author.has_liked_object(entry.fqid)
+                
+        # Count likes for this entry
+        entry_content_type = ContentType.objects.get_for_model(Entry)
+        like_count = Like.objects.filter(object_type=entry_content_type, object=entry.fqid).count()
+        
+        entries_with_metadata.append({
+            'entry': entry,
+            'like_count': like_count,
+            'liked': liked,
+            'comment_count': entry.comment_set.count(),
+            'content_type': content_type
+        })
 
     return render(request, "profile.html", {
         "author": author,
-        "entries": entries,
+        "entries": entries_with_metadata,
     })
+    
+    
+def entry_view(request, author_id, entry_id):
+    """View a single entry."""
+    entry = get_object_or_404(Entry, id=entry_id, author__id=author_id)
+    
+    # Check if entry is deleted
+    if entry.visibility == 'DELETED':
+        return HttpResponse(status=404)
+    
+    # Check visibility permissions
+    if entry.visibility == 'FRIENDS':
+        if not request.user.is_authenticated:
+            return redirect('login')
+        author = get_object_or_404(Author, user=request.user)
+        if entry.author not in author.get_friends and entry.author != author:
+            return HttpResponse(status=403)
+    
+    # Determine content type for rendering
+    if entry.content_type.startswith("image") or entry.content_type.startswith("application"):
+        content_type = "image"
+    elif entry.content_type == "text/markdown":
+        content_type = "markdown"
+    else:
+        content_type = "text"
+    
+    # Get current author if logged in
+    liked = False
+    if request.user.is_authenticated:
+        author = Author.objects.filter(user=request.user).first()
+        if author:
+            liked = author.has_liked_object(entry.fqid)
+    
+    # Count likes for this entry
+    entry_content_type = ContentType.objects.get_for_model(Entry)
+    like_count = Like.objects.filter(object_type=entry_content_type, object=entry.fqid).count()
+    
+    item = {
+        'entry': entry,
+        'like_count': like_count,
+        'liked': liked,
+        'comment_count': entry.comment_set.count(),
+        'content_type': content_type
+    }
+    
+    return render(request, 'entry_view.html', {'item': item})
 
 
 @login_required
