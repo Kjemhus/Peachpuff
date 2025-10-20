@@ -21,13 +21,16 @@ class BaseObjectModel(models.Model):
     class Meta:
         abstract = True
 
+    def build_fqid(self, base_url):
+        raise NotImplementedError("Subclasses must override build_fqid()")
+
     def save(self, *args, base_url=None, **kwargs):
         creating = self.pk is None
         super().save(*args, **kwargs)
         if creating and not self.fqid:
             if not base_url:
                 raise TypeError("Base URL must be provided")
-            self.fqid = f'{base_url}/api/authors/{self.author.id}/liked/{self.id}'
+            self.fqid = self.build_fqid(base_url)
             super().save(update_fields=["fqid"])
 
 class Author(BaseObjectModel):
@@ -48,6 +51,9 @@ class Author(BaseObjectModel):
     
     def has_liked(self, entry):
         return EntryLike.objects.filter(author=self, entry=entry).exists()
+    
+    def build_fqid(self, base_url):
+        return f'{base_url}/api/authors/{self.id}'
 
     @property
     def friends(self):
@@ -72,6 +78,9 @@ class Entry(BaseObjectModel):
     published = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
+    def build_fqid(self, base_url):
+        return f'{base_url}/api/authors/{self.author.id}/entries/{self.id}'
+
 class Comment(BaseObjectModel):
     author = models.ForeignKey(Author, on_delete=models.CASCADE, to_field='fqid')
     entry = models.ForeignKey(Entry, on_delete=models.CASCADE, to_field='fqid')
@@ -79,9 +88,15 @@ class Comment(BaseObjectModel):
     content_type = models.CharField()
     content = models.TextField()
 
+    def build_fqid(self, base_url):
+        return f'{base_url}/api/authors/{self.author.id}/commented/{self.id}'
+
 class Like(BaseObjectModel):
     author = models.ForeignKey(Author, on_delete=models.CASCADE, to_field='fqid')
     published = models.DateTimeField(default=datetime.now)
+
+    def build_fqid(self, base_url):
+        return f'{base_url}/api/authors/{self.author.id}/liked/{self.id}'
 
     class Meta:
         abstract = True
