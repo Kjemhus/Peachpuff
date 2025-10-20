@@ -1,5 +1,7 @@
 from django.db import models
 from django.contrib.auth.models import User
+from django.contrib.contenttypes.models import ContentType
+from django.contrib.contenttypes.fields import GenericForeignKey
 from datetime import datetime
 
 VISIBILITY_CHOICES = [
@@ -44,18 +46,18 @@ class Author(BaseObjectModel):
 
     followers = models.ManyToManyField("self", symmetrical=False, through="Follow", related_name="following")
 
+    def get_followers(self):
+        return Follow.objects.filter(following=self, status="ACCEPTED")
+
     def follower_count(self):
         #ONLY Shows "ACCEPTED" follows, not "REQUESTED"
         return Follow.objects.filter(following=self, status="ACCEPTED").count()
     
     def following_count(self):
         return Follow.objects.filter(follower=self, status="ACCEPTED").count()
-    
-    def has_liked_entry(self, entry):
-        return EntryLike.objects.filter(author=self, entry=entry).exists()
-    
-    def has_liked_comment(self, comment):
-        return CommentLike.objects.filter(author=self, comment=comment).exists()
+
+    def has_liked_object(self, fqid):
+        return Like.objects.filter(author=self, object=fqid).exists()
 
     def build_fqid(self, base_url):
         return f'{base_url}/api/authors/{self.id}'
@@ -94,6 +96,20 @@ class Follow(models.Model):
     status = models.CharField(choices=FOLLOW_STATUS_CHOICES, default="REQUESTED")
     published = models.DateTimeField(auto_now_add=True)
 
+class Like (BaseObjectModel):
+    author = models.ForeignKey(Author, on_delete=models.CASCADE, to_field='fqid')
+    published = models.DateTimeField(default=datetime.now)
+
+    object_type = models.ForeignKey(ContentType, on_delete=models.CASCADE)
+    object = models.URLField()
+    content_object = GenericForeignKey('object_type', 'object')
+
+    def build_fqid(self, base_url):
+        return f'{base_url}/api/authors/{self.author.id}/liked/{self.id}'
+    
+    class Meta:
+        unique_together = ('author', 'object')
+
 class Entry(BaseObjectModel):
     author = models.ForeignKey(Author, on_delete=models.CASCADE, to_field='fqid')
     title = models.CharField(max_length=255) # do we want title to be mandatory?
@@ -118,24 +134,3 @@ class Comment(BaseObjectModel):
     def build_fqid(self, base_url):
         return f'{base_url}/api/authors/{self.author.id}/commented/{self.id}'
 
-class Like(BaseObjectModel):
-    author = models.ForeignKey(Author, on_delete=models.CASCADE, to_field='fqid')
-    published = models.DateTimeField(default=datetime.now)
-
-    def build_fqid(self, base_url):
-        return f'{base_url}/api/authors/{self.author.id}/liked/{self.id}'
-
-    class Meta:
-        abstract = True
-
-class CommentLike(Like):
-    comment = models.ForeignKey(Comment, on_delete=models.CASCADE, to_field='fqid')
-
-    class Meta:
-        unique_together = ('author', 'comment') # prevent authors from liking a comment twice
-
-class EntryLike(Like):
-    entry = models.ForeignKey(Entry, on_delete=models.CASCADE, to_field='fqid')
-
-    class Meta:
-        unique_together = ('author', 'entry') # prevent authors from liking an entry twice

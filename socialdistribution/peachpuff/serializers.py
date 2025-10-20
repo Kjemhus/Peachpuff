@@ -1,6 +1,23 @@
 from rest_framework import serializers
-from .models import Author, Entry
+from rest_framework.response import Response
+from rest_framework.pagination import PageNumberPagination
+from .models import Author, Entry, Like
 
+class StandardResultsSetPagination(PageNumberPagination):
+    page_query_param = 'page'
+    page_size_query_param = 'size'
+
+    def get_paginated_response(self, data, type, id, web):
+        return Response({
+            'type': type,
+            'web': web,
+            'id': id,
+            'page_number': self.page.number,
+            'size': self.page.paginator.per_page,
+            'count': self.page.paginator.count,
+            'src': data
+        })
+    
 class AuthorSerializer(serializers.ModelSerializer):
     type = serializers.CharField(default="author")
     id = serializers.URLField(source="fqid")
@@ -28,6 +45,15 @@ class AuthorSerializer(serializers.ModelSerializer):
         request = self.context.get("request")
         base_url = request.build_absolute_uri("/").rstrip("/")
         return f"{base_url}/profile/{author_obj.id}/"
+    
+class LikeSerializer(serializers.ModelSerializer):
+    type = serializers.CharField(default='like')
+    id = serializers.URLField(source='fqid')
+    author = AuthorSerializer(read_only=True)
+
+    class Meta:
+        model = Like
+        fields = ['type', 'author', 'published', 'id', 'object']
 
 class EntrySerializer(serializers.Serializer):
     class Meta:

@@ -129,23 +129,23 @@ class NodeAuthorsTest(APITestCase):
 
         # Ensure the response structure matches the expected formatting
         self.assertEqual(data["type"], "authors")
-        self.assertIn("authors", data)
-        self.assertTrue(len(data["authors"]) <= 5)
+        self.assertIn("src", data)
+        self.assertTrue(len(data["src"]) <= 5)
 
         # Ensure that each author object contains all expected fields, and contains no additional fields
         expected_keys = {"type", "id", "host", "displayName", "github", "profileImage", "web"}
-        for author in data["authors"]:
+        for author in data["src"]:
             self.assertEqual(set(author.keys()), expected_keys)
 
     def test_author_list_invalid_params(self):
         """
-        GET: Should return 400 for non-integer query params.
+        GET: Should return 404 for non-integer query params.
         """
         self.client.login(username="jon", password="supersecurepassword")
         
         # Send GET request with page=one and size=medium
         response = self.client.get(f"{self.url}?page=one&size=medium")
-        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.status_code, 404)
 
     def test_author_list_page_range(self):
         """
@@ -168,8 +168,8 @@ class NodeAuthorsTest(APITestCase):
         response_2 = self.client.get(f"{self.url}?page={2}&size={5}").json()
 
         # Ensure the two pages display different authors
-        page_1_ids = {a["id"] for a in response_1["authors"]}
-        page_2_ids = {a["id"] for a in response_2["authors"]}
+        page_1_ids = {a["id"] for a in response_1["src"]}
+        page_2_ids = {a["id"] for a in response_2["src"]}
         self.assertTrue(page_1_ids.isdisjoint(page_2_ids))
 
 

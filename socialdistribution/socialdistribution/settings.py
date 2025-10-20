@@ -47,7 +47,9 @@ REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': [
         'rest_framework.authentication.BasicAuthentication',
         'rest_framework.authentication.SessionAuthentication',
-    ]
+    ],
+    'PAGE_SIZE': 50,
+    'DEFAULT_PAGINATION_CLASS': 'peachpuff.serializers.StandardResultsSetPagination'
 }
 
 MIDDLEWARE = [
@@ -133,3 +135,6 @@ STATIC_ROOT = BASE_DIR / 'staticfiles'
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
+
+#Gemini told to add this to get past the CSRF and HTTPS security error
+CSRF_TRUSTED_ORIGINS = ['https://localhost:8000']
