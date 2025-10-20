@@ -136,6 +136,48 @@ def profile(request, username):
         "author": author,
         "entries": entries_with_metadata,
     })
+    
+    
+def entry_view(request, author_id, entry_id):
+    """View a single entry."""
+    entry = get_object_or_404(Entry, id=entry_id, author__id=author_id)
+    
+    # Check if entry is deleted
+    if entry.visibility == 'DELETED':
+        return HttpResponse(status=404)
+    
+    # Check visibility permissions
+    if entry.visibility == 'FRIENDS':
+        if not request.user.is_authenticated:
+            return redirect('login')
+        author = get_object_or_404(Author, user=request.user)
+        if entry.author not in author.get_friends and entry.author != author:
+            return HttpResponse(status=403)
+    
+    # Determine content type for rendering
+    if entry.content_type.startswith("image") or entry.content_type.startswith("application"):
+        content_type = "image"
+    elif entry.content_type == "text/markdown":
+        content_type = "markdown"
+    else:
+        content_type = "text"
+    
+    # Get current author if logged in
+    liked = False
+    if request.user.is_authenticated:
+        author = Author.objects.filter(user=request.user).first()
+        if author:
+            liked = author.has_liked_entry(entry)
+    
+    item = {
+        'entry': entry,
+        'like_count': entry.entrylike_set.count(),
+        'liked': liked,
+        'comment_count': entry.comment_set.count(),
+        'content_type': content_type
+    }
+    
+    return render(request, 'entry_view.html', {'item': item})
 
 
 @login_required
