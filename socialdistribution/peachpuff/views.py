@@ -2,8 +2,9 @@ from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
 from django.db.models import Q
 from rest_framework import viewsets
-from .models import Author, Entry
+from .models import Author, Entry, Follow
 from .serializers import AuthorSerializer
+from django.http import JsonResponse
 
 class AuthorViewSet(viewsets.ModelViewSet):
     queryset = Author.objects.all()
@@ -95,3 +96,26 @@ def logout_view(request):
 
 def register(request):
     return render(request, 'navbar.html')
+
+def accept_request(request, request_id):
+    # print(f"--- DEBUG: Inside accept_request view ---")
+    # print('IS THIS AN AUTHOR OBJECT', request)
+    # print(f"Logged-in user: {request.user}")
+    # print(f"Request ID from URL: {request_id}")
+   
+    #Update the follow object
+    follow_request = Follow.objects.get(id=request_id)
+    follow_request.status = "ACCEPTED"
+    follow_request.save() 
+
+    author = Author.objects.get(display_name=request.user)
+
+    # User our getter methods we defined in models Author
+    new_follower_count = author.follower_count()
+    new_friend_count = author.friends_count()
+    new_request_count = author.follow_requests_count()
+    
+    # Finally, we'll put these counts in the JsonResponse
+    return JsonResponse({'status': 'success', 'follower_count':new_follower_count, 'friend_count':new_friend_count, 'request_count':new_request_count}) 
+
+    

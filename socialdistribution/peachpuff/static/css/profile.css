@@ -74,14 +74,14 @@
 /* --- Profile metadata: followers, following, GitHub --- */
 .profile-meta-row {
     display: flex;
+    flex-flow: row warp;
     justify-content: space-between;
     padding: 12px 16px;
     color: #65676b;
 }
 
-/* Sandra The following written with completion assistance from Google, Gemini, 2025-10-18 */
-/* The main container for layout, positioning, and hover.
-*/
+/* Sandra: The following written with completion assistance from Google, Gemini, 2025-10-18 */
+/* The main container for layout, positioning, and hover.*/
 .friend-requests-popover {
     display: flex;
     align-items: center;
@@ -89,13 +89,13 @@
     position: relative; /* This is the anchor for the hover box */
     cursor: pointer;
     font-family: sans-serif; /* Added for a cleaner look */
-    
 }
 
 .friend-requests-popover:hover {
     color: #ffb380;
 }
 
+/* Sandra: The following written with completion assistance from Google, Gemini, 2025-10-18 */
 .friend-requests-popover .hover-box {
     gap: 10px;          
     /* Hide the box by default */
@@ -120,15 +120,15 @@
     transition: opacity 0.3s ease, visibility 0.3s ease;
 }
 
-/* The trigger to show the box.
-  When you hover the container, the box becomes visible. */
+/* The trigger to show the box. When you hover the container, the box becomes visible. */
 .friend-requests-popover:hover .hover-box {
     opacity: 1;
     visibility: visible;
 }
 
-/* Red bubble */
-.friend-requests-popover .requests_num {
+/* Sandra: The following written with completion assistance from Google, Gemini, 2025-10-18 */
+/* Red bubble of Request Num */
+#requests_num {
     display: inline-flex;
     justify-content: center;
     align-items: center;
@@ -140,6 +140,7 @@
     font-weight: bold;
 }
 
+/* Sandra: The following written with completion assistance from Google, Gemini, 2025-10-18 */
 .request-row {
     display: flex;
     justify-content: space-between; /* Pushes name and buttons to opposite ends */
@@ -150,7 +151,7 @@
 
 .request-actions {
     display: flex;
-    gap: 5px; /* Adds a small space between the buttons */
+    gap: 5px; /* Space between buttons */
 }
 
 .request-name {
@@ -158,7 +159,7 @@
     margin: 10px
 }
 
-/* Optional: Basic button styling */
+/* Sandra: The following written with completion assistance from Google, Gemini, 2025-10-18 */
 .accept-btn, .reject-btn {
     padding: 4px 8px;
     border: none;

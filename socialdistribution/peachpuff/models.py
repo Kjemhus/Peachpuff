@@ -31,8 +31,8 @@ class Author(models.Model):
     def following_count(self):
         return Follow.objects.filter(follower=self, status="ACCEPTED").count()
 
-    #In Python, a "decorator" is a special tool that makes a method behave like a simple attribute.
-    # So, this property is calculated on the fly, but I also want to add it to the admin panel
+    # In Python, a "decorator" is a special tool that makes a method behave like a simple attribute.
+    # So, this "@property" is calculated on the fly, but I also want to add it to the admin panel
     @property
     def get_friends(self):
         """returns mutual followers (friends)"""
@@ -57,11 +57,7 @@ class Author(models.Model):
 
     def accept_request(self, follow_request):
         follow_request.status = "ACCEPTED"
-        # Save the change to the database
-        print("IT SHOULD BE SAVED for ", follow_request)
         follow_request.save()
-
-        
 
 class Follow(models.Model):
     follower = models.ForeignKey(Author, related_name="follows", on_delete=models.CASCADE)

@@ -12,7 +12,10 @@ class FollowInlineFollowers(admin.TabularInline):
     verbose_name = 'Follower'
     verbose_name_plural = 'Followers'
     extra = 0
-    readonly_fields = ('follower', 'status', 'published')
+
+    # For debugging purposed I want to create new data easily on the admin page
+    # I need to comment out the readonly_feilds variable for now, but can put it back later:
+    #readonly_fields = ('follower', 'status', 'published')
 
 class FollowInlineFollowing(admin.TabularInline):
     model = Follow
@@ -20,18 +23,21 @@ class FollowInlineFollowing(admin.TabularInline):
     verbose_name = 'Following'
     verbose_name_plural = 'Following'
     extra = 0
-    readonly_fields = ('following', 'status', 'published')
+
+    # For debugging purposed I want to create new data easily on the admin page
+    # I need to comment out the readonly_feilds variable for now, but can put it back later:
+    # readonly_fields = ('following', 'status', 'published')
 
 
 class AuthorAdmin(admin.ModelAdmin):
     # list_display is a setting in Django's admin that lets you choose which fields to show as columns on a model's list page
     list_display = ('id', 'display_name', 'github_url', 'is_admin', 'follower_count', 'following_count')
-    readonly_fields = ('display_friends',) # This controls the detail page
+    # readonly fields only show on the detail view:
+    readonly_fields = ('display_friends',) 
     fields = ('id', 'display_name', 'password', 'github_url', 'profile_image', 'is_admin', 'display_friends')
     inlines = [FollowInlineFollowers, FollowInlineFollowing]
 
-
-    #Created by Sandra: The purpose of display_friends is to use to admin.friends property and display is visually on the admin dashboard
+    #Created by Sandra: display_friends is uses the admin.friends property and displays it visually on the admin dashboard
     #Input: a list of author objects
     #Return: a list of friend ids to the admin page
     @admin.display(description='Friends') # Sets the column header text
