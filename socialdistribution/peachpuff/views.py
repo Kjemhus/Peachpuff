@@ -118,15 +118,17 @@ def profile(request, username):
     
     # Determine who is viewing the profile
     viewer = None
-    is_following = False
+    follow_status = None
     if request.user.is_authenticated:
         viewer = Author.objects.get(user=request.user)
-        # Check if viewer is following this author
-        is_following = Follow.objects.filter(
+        # Check the follow status
+        follow = Follow.objects.filter(
             follower=viewer, 
-            following=author, 
-            status='ACCEPTED'
-        ).exists()
+            following=author
+        ).first()
+        
+        if follow:
+            follow_status = follow.status
 
     # Determine which entries the viewer is allowed to see 
     if viewer == author:
@@ -169,7 +171,7 @@ def profile(request, username):
     return render(request, "profile.html", {
         "author": author,
         "entries": entries_with_metadata,
-        "is_following": is_following,
+        "follow_status": follow_status,
     })
     
     
@@ -194,6 +196,7 @@ def follow_author(request, author_id):
     
     return JsonResponse({
         'status': 'success',
+        'follow_status': follow.status,  # Return the actual status
         'is_following': follow.status == 'ACCEPTED'
     })
 

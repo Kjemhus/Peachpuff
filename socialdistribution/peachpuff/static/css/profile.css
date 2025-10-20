@@ -425,3 +425,8 @@
 .follow-btn.following {
     background-color: peachpuff;
 }
+
+.follow-btn.requested {
+    background-color: #ffefd5;
+    border-color: #ffb380;
+}

@@ -29,9 +29,13 @@
 
             <!-- Follow button (only show on other people's profiles) -->
             {% if user.is_authenticated and user.username != author.id %}
-            <button class="follow-btn" id="follow-btn" data-author-id="{{ author.id }}">
-                {% if is_following %}
+            <button class="follow-btn {% if follow_status == 'ACCEPTED' %}following{% elif follow_status == 'REQUESTED' %}requested{% endif %}" 
+                    id="follow-btn" 
+                    data-author-id="{{ author.id }}">
+                {% if follow_status == 'ACCEPTED' %}
                     Following
+                {% elif follow_status == 'REQUESTED' %}
+                    Requested
                 {% else %}
                     Follow
                 {% endif %}
@@ -181,9 +185,11 @@
                 if (followBtn) {
                     followBtn.addEventListener('click', (event) => {
                         const authorId = event.target.dataset.authorId;
-                        const isFollowing = event.target.classList.contains('following');
+                        const currentText = event.target.textContent.trim();
                         
-                        const url = isFollowing ? `/unfollow_author/${authorId}/` : `/follow_author/${authorId}/`;
+                        // If already following or requested, unfollow
+                        const isActive = currentText === 'Following' || currentText === 'Requested';
+                        const url = isActive ? `/unfollow_author/${authorId}/` : `/follow_author/${authorId}/`;
                         
                         fetch(url, {
                             method: 'POST',
@@ -195,12 +201,15 @@
                         .then(data => {
                             console.log('Success:', data);
                             
-                            if (data.is_following) {
+                            if (data.follow_status === 'ACCEPTED') {
                                 event.target.textContent = 'Following';
                                 event.target.classList.add('following');
+                            } else if (data.follow_status === 'REQUESTED') {
+                                event.target.textContent = 'Requested';
+                                event.target.classList.add('requested');
                             } else {
                                 event.target.textContent = 'Follow';
-                                event.target.classList.remove('following');
+                                event.target.classList.remove('following', 'requested');
                             }
                         });
                     });
