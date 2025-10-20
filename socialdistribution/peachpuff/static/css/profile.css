@@ -80,6 +80,8 @@
     color: #65676b;
 }
 
+/* BEGIN REQUEST HOVER CSS*/
+
 /* Sandra: The following written with completion assistance from Google, Gemini, 2025-10-18 */
 /* The main container for layout, positioning, and hover.*/
 .friend-requests-popover {
@@ -125,6 +127,57 @@
     opacity: 1;
     visibility: visible;
 }
+/* END REQUEST HOVER CSS*/
+
+/* BEGIN FOLLOWERS HOVER CSS*/
+.followers-popover {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    position: relative; /* This is the anchor for the hover box */
+    cursor: pointer;
+    font-family: sans-serif; /* Added for a cleaner look */
+}
+
+.followers-popover:hover {
+    color: #ffb380;
+}
+
+/* Sandra: The following written with completion assistance from Google, Gemini, 2025-10-18 */
+.followers-popover .hover-box {
+    gap: 10px;          
+    /* Hide the box by default */
+    opacity: 0;
+    visibility: hidden;
+    
+    /* Box Styles */
+    background-color: #333;
+    color: #fff;
+    /* text-align: center; is still good for fallback */
+    text-align: left; 
+    border-radius: 6px;
+    padding: 12px;
+    
+    /* Positioning */
+    position: absolute;
+    top: 100%;
+    margin-top: 10px;
+    z-index: 10;
+    
+    /* Smooth fade-in transition */
+    transition: opacity 0.3s ease, visibility 0.3s ease;
+}
+
+/* The trigger to show the box. When you hover the container, the box becomes visible. */
+.followers-popover:hover .hover-box {
+    opacity: 1;
+    visibility: visible;
+}
+/* END FOLLOWERS HOVER CSS*/
+
+
+
+
 
 /* Sandra: The following written with completion assistance from Google, Gemini, 2025-10-18 */
 /* Red bubble of Request Num */
@@ -160,7 +213,7 @@
 }
 
 /* Sandra: The following written with completion assistance from Google, Gemini, 2025-10-18 */
-.accept-btn, .reject-btn {
+.accept-btn, .reject-btn, .remove-btn-follow{
     padding: 4px 8px;
     border: none;
     border-radius: 4px;
@@ -172,7 +225,7 @@
     background-color: #28a745; /* Green */
 }
 
-.reject-btn {
+.reject-btn, .remove-btn-follow {
     background-color: #dc3545; /* Red */
 }
 

@@ -247,13 +247,50 @@ def accept_request(request, request_id):
 
     author = Author.objects.get(id=request.user)
 
+    # The following dictionary was written with completion assistance from Google, Gemini, 2025-10-18
+    # inorder to help me create a new element in the hover box of followers
+    # --- NEW ---
+    # Get info about the follower who was just accepted
+    new_follower_info = {
+        'id': follow_request.follower.id,
+        'name': follow_request.follower.id
+    }
+    # --- END NEW ---
+
     # User our getter methods we defined in models Author
     new_follower_count = author.follower_count()
     new_friend_count = author.friends_count()
     new_request_count = author.follow_requests_count()
     
     # Finally, we'll put these counts in the JsonResponse
-    return JsonResponse({'status': 'success', 'follower_count':new_follower_count, 'friend_count':new_friend_count, 'request_count':new_request_count}) 
+    return JsonResponse({'status': 'success', 'follower_count':new_follower_count, 'new_follower': new_follower_info, 'friend_count':new_friend_count, 'request_count':new_request_count}) 
+
+def reject_request(request, request_id):
+    # print(f"--- DEBUG: Inside reject_request view ---")
+    # print('IS THIS AN AUTHOR OBJECT', request)
+    # print(f"Logged-in user: {request.user}")
+    # print(f"Request ID from URL: {request_id}")
+
+    #Update the follow object
+    follow_request = Follow.objects.get(id=request_id)
+    follow_request.status = "DECLINED"
+    follow_request.save()
+
+    author = Author.objects.get(id=request.user)
+    new_request_count = author.follow_requests_count()
+    # Finally, we'll put these counts in the JsonResponse
+    return JsonResponse({'status': 'success', 'request_count':new_request_count}) 
+
+def remove_follower(request, request_id):
+    #Update the follow object
+    follow_request = Follow.objects.get(id=request_id)
+    follow_request.status = "DECLINED"
+    follow_request.save()
+
+    author = Author.objects.get(id=request.user)
+    new_follower_count = author.follower_count()
+    new_friend_count = author.friends_count()
+    return JsonResponse({'status': 'success', 'follower_count':new_follower_count, 'friend_count':new_friend_count}) 
 
 
 @login_required
