@@ -123,7 +123,7 @@ def profile(request, username):
         if request.user.is_authenticated:
             current_author = Author.objects.filter(user=request.user).first()
             if current_author:
-                liked = current_author.has_liked_object(entry)
+                liked = current_author.has_liked_object(entry.fqid)
                 
         # Count likes for this entry
         entry_content_type = ContentType.objects.get_for_model(Entry)
