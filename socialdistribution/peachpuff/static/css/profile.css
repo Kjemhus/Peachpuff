@@ -1,0 +1,452 @@
+.profile-container {
+    max-width: 680px;
+    margin: 0 auto;
+    padding: 20px 0;
+}
+
+.profile-card {
+    background: white;
+    border-radius: 12px;
+    padding: 24px;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+}
+
+.profile-card h2 {
+    margin: 0 0 24px 0;
+    font-size: 24px;
+    color: #333;
+}
+
+/* --- Flex layout to align profile title and edit button --- */
+.profile-card-header {
+    display:flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.profile-card-header h2 {
+    margin: 0 0 24px 0;
+    font-size: 24px;
+    color: #333;
+}
+
+.edit-profile-btn {
+    background: none;
+    border: none;
+    margin: 0 0 16px 0;
+    padding: 8px;
+    cursor: pointer;
+    color: #65676b;
+    border-radius: 50%;
+}
+
+.edit-profile-btn:hover {
+    background-color: #f0f2f5;
+}
+
+.profile-avatar-section {
+    text-align: center;
+    margin-bottom: 16px;
+    padding-bottom: 24px;
+    border-bottom: 1px solid #e4e6e9;
+}
+
+.profile-avatar-large {
+    width: 80px;
+    height: 80px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, peachpuff 0%, #ffb380 100%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 600;
+    font-size: 32px;
+    color: #333;
+    margin: 0 auto 16px;
+}
+
+.profile-avatar-section h3 {
+    margin: 0;
+    font-size: 20px;
+    color: #333;
+}
+
+/* --- Profile metadata: followers, following, GitHub --- */
+.profile-meta-row {
+    display: flex;
+    flex-flow: row warp;
+    justify-content: space-between;
+    padding: 12px 16px;
+    color: #65676b;
+}
+
+/* BEGIN REQUEST HOVER CSS*/
+
+/* Sandra: The following written with completion assistance from Google, Gemini, 2025-10-18 */
+/* The main container for layout, positioning, and hover.*/
+.friend-requests-popover {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    position: relative; /* This is the anchor for the hover box */
+    cursor: pointer;
+    font-family: sans-serif; /* Added for a cleaner look */
+}
+
+.friend-requests-popover:hover {
+    color: #ffb380;
+}
+
+/* Sandra: The following written with completion assistance from Google, Gemini, 2025-10-18 */
+.friend-requests-popover .hover-box {
+    gap: 10px;          
+    /* Hide the box by default */
+    opacity: 0;
+    visibility: hidden;
+    
+    /* Box Styles */
+    background-color: #333;
+    color: #fff;
+    /* text-align: center; is still good for fallback */
+    text-align: left; 
+    border-radius: 6px;
+    padding: 12px;
+    
+    /* Positioning */
+    position: absolute;
+    top: 100%;
+    margin-top: 10px;
+    z-index: 10;
+    
+    /* Smooth fade-in transition */
+    transition: opacity 0.3s ease, visibility 0.3s ease;
+}
+
+/* The trigger to show the box. When you hover the container, the box becomes visible. */
+.friend-requests-popover:hover .hover-box {
+    opacity: 1;
+    visibility: visible;
+}
+/* END REQUEST HOVER CSS*/
+
+/* BEGIN FOLLOWERS HOVER CSS*/
+.followers-popover {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    position: relative; /* This is the anchor for the hover box */
+    cursor: pointer;
+    font-family: sans-serif; /* Added for a cleaner look */
+}
+
+.followers-popover:hover {
+    color: #ffb380;
+}
+
+/* Sandra: The following written with completion assistance from Google, Gemini, 2025-10-18 */
+.followers-popover .hover-box {
+    gap: 10px;          
+    /* Hide the box by default */
+    opacity: 0;
+    visibility: hidden;
+    
+    /* Box Styles */
+    background-color: #333;
+    color: #fff;
+    /* text-align: center; is still good for fallback */
+    text-align: left; 
+    border-radius: 6px;
+    padding: 12px;
+    
+    /* Positioning */
+    position: absolute;
+    top: 100%;
+    margin-top: 10px;
+    z-index: 10;
+    
+    /* Smooth fade-in transition */
+    transition: opacity 0.3s ease, visibility 0.3s ease;
+}
+
+/* The trigger to show the box. When you hover the container, the box becomes visible. */
+.followers-popover:hover .hover-box {
+    opacity: 1;
+    visibility: visible;
+}
+/* END FOLLOWERS HOVER CSS*/
+
+
+
+
+
+/* Sandra: The following written with completion assistance from Google, Gemini, 2025-10-18 */
+/* Red bubble of Request Num */
+#requests_num {
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    padding: 3px 8px;
+    background-color: red;
+    border-radius: 12px;
+    color: white;
+    font-size: 14px;
+    font-weight: bold;
+}
+
+/* Sandra: The following written with completion assistance from Google, Gemini, 2025-10-18 */
+.request-row {
+    display: flex;
+    justify-content: space-between; /* Pushes name and buttons to opposite ends */
+    align-items: center;         /* Vertically centers them */
+    width: 100%;                   /* Ensures the row takes up the full width */
+    padding: 5px 0;                /* Adds some vertical spacing */
+}
+
+.request-actions {
+    display: flex;
+    gap: 5px; /* Space between buttons */
+}
+
+.request-name {
+    font-weight: bold;
+    margin: 10px
+}
+
+/* Sandra: The following written with completion assistance from Google, Gemini, 2025-10-18 */
+.accept-btn, .reject-btn, .remove-btn-follow{
+    padding: 4px 8px;
+    border: none;
+    border-radius: 4px;
+    color: white;
+    cursor: pointer;
+}
+
+.accept-btn {
+    background-color: #28a745; /* Green */
+}
+
+.reject-btn, .remove-btn-follow {
+    background-color: #dc3545; /* Red */
+}
+
+.profile-follow {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    color: #65676b;
+}
+
+.github-link {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: #65676b;
+}
+
+.github-link a {
+    display: flex;
+    align-items: center;
+    color: #333;
+    gap: 6px;
+    text-decoration: none;
+}
+
+.github-link a svg {
+    fill: currentColor;
+    width: 18px;
+    height: 18px;
+}
+
+.github-link a:hover {
+    color: #ffb380;
+}
+
+.profile-divider {
+    margin: 24px 0 20px;
+    padding-top: 10px;
+    border-top: 1px solid #e4e6e9;
+}
+
+.profile-divider h2 {
+    font-size: 20px;
+    font-weight: 600;
+    color: #333;
+    margin: 0;
+}
+
+.form-group {
+    margin-bottom: 20px;
+}
+
+.form-group label {
+    display: block;
+    margin-bottom: 8px;
+    font-weight: 500;
+    color: #333;
+}
+
+.form-group input {
+    width: 100%;
+    padding: 12px;
+    border: 1px solid #e4e6e9;
+    border-radius: 8px;
+    font-size: 15px;
+    font-family: inherit;
+}
+
+.form-group input:focus {
+    outline: none;
+    border-color: peachpuff;
+    box-shadow: 0 0 0 3px rgba(255, 218, 185, 0.2);
+}
+
+.submit-btn {
+    width: 100%;
+    padding: 12px;
+    background-color: peachpuff;
+    color: #333;
+    border: none;
+    border-radius: 8px;
+    font-size: 16px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.submit-btn:hover {
+    background-color: #ffb380;
+}
+
+.submit-btn:active {
+    transform: translateY(1px);
+}
+
+
+.following-popover {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    position: relative;
+    cursor: pointer;
+    font-family: sans-serif;
+}
+
+.following-popover:hover {
+    color: #ffb380;
+}
+
+.following-popover .hover-box {
+    gap: 10px;          
+    opacity: 0;
+    visibility: hidden;
+    background-color: #333;
+    color: #fff;
+    text-align: left; 
+    border-radius: 6px;
+    padding: 12px;
+    position: absolute;
+    top: 100%;
+    margin-top: 10px;
+    z-index: 10;
+    transition: opacity 0.3s ease, visibility 0.3s ease;
+}
+
+.following-popover:hover .hover-box {
+    opacity: 1;
+    visibility: visible;
+}
+
+
+.accept-btn, .reject-btn, .remove-btn-follow, .remove-btn-following{
+    padding: 4px 8px;
+    border: none;
+    border-radius: 4px;
+    color: white;
+    cursor: pointer;
+}
+
+.accept-btn {
+    background-color: #28a745; /* Green */
+}
+
+.reject-btn, .remove-btn-follow, .remove-btn-following {
+    background-color: #dc3545; /* Red */
+}
+
+
+.friends-popover {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    position: relative;
+    cursor: pointer;
+    font-family: sans-serif;
+}
+
+.friends-popover:hover {
+    color: #ffb380;
+}
+
+.friends-popover .hover-box {
+    gap: 10px;          
+    opacity: 0;
+    visibility: hidden;
+    background-color: #333;
+    color: #fff;
+    text-align: left; 
+    border-radius: 6px;
+    padding: 12px;
+    position: absolute;
+    top: 100%;
+    margin-top: 10px;
+    z-index: 10;
+    transition: opacity 0.3s ease, visibility 0.3s ease;
+}
+
+.friends-popover:hover .hover-box {
+    opacity: 1;
+    visibility: visible;
+}
+
+.follow-btn {
+    background: none;
+    border: 2px solid peachpuff;
+    padding: 8px 16px;
+    cursor: pointer;
+    color: #333;
+    border-radius: 8px;
+    font-weight: 600;
+    transition: all 0.2s ease;
+    position: relative;
+}
+
+.follow-btn:hover {
+    background-color: peachpuff;
+}
+
+.follow-btn.following {
+    background-color: peachpuff;
+}
+
+.follow-btn.requested {
+    background-color: #ffefd5;
+    border-color: #ffb380;
+}
+
+.follow-btn.following:hover {
+    color: transparent;
+}
+
+.follow-btn.following:hover::after {
+    content: 'Unfollow';
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background-color: peachpuff;
+    border-radius: 6px;
+    color: #333;
+}

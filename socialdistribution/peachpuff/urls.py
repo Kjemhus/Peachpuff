@@ -1,0 +1,66 @@
+from django.urls import path
+from . import views, apis
+
+urlpatterns = [
+    path('', views.stream, name='stream'),
+    path('create/', views.create, name='create'),
+    path('authors/<str:username>/', views.profile, name='profile'),
+    path('authors/<str:username>/edit/', views.edit_profile, name='edit_profile'),
+    path('login/', views.login_view, name='login'),
+    path('logout/', views.logout_view, name='logout'),
+    path('register/', views.register, name='register'),
+    path('entry/<path:fqid>/like', views.like_entry, name='like_entry'),
+    path('comment/<path:fqid>/like', views.like_comment, name='like_comment'),
+    path('entry/<path:fqid>/comment', views.comment_entry, name='comment_entry'),
+    path('entry/<path:fqid>/comments', views.entry_comments, name='comment_entry'),
+    path('entry/<int:entry_id>/edit/', views.edit_entry, name='edit_entry'),
+    path('entry/<int:entry_id>/delete/', views.delete_entry, name='delete_entry'),
+    path('authors/<str:author_id>/entries/<int:entry_id>/', views.entry_view, name='entry_view'),
+    
+    # APIs
+
+    #Followers
+    path('accept_request/<str:request_id>/', views.accept_request, name='accept_request'),
+    path('reject_request/<str:request_id>/', views.reject_request, name='reject_request'),
+    path('remove_follower/<str:request_id>/', views.remove_follower, name='remove_follower'),
+    path('unfollow/<str:request_id>/', views.unfollow, name='unfollow'),
+    path('follow_author/<str:author_id>/', views.follow_author, name='follow_author'),
+    path('unfollow_author/<str:author_id>/', views.unfollow_author, name='unfollow_author'),
+
+    # Followers APIs 
+    path('api/authors/<str:author_pk>/followers/', apis.follower_list, name='follower-list'),
+    path('api/authors/<str:author_pk>/followers/<path:foreign_author_fqid>', apis.specific_follower, name='specific-follower'),
+
+    # Inbox
+    path('api/authors/<str:author_serial>/inbox', apis.inbox, name='inbox'),
+
+    # Comments
+    path('api/authors/<str:author_serial>/entries/<int:entry_serial>/comments', apis.comments_serial, name='comments_serial'),
+    path('api/entries/<path:entry_fqid>/comments', apis.comments_fqid, name='comments_fqid'),
+    path('api/authors/<str:author_serial>/entries/<int:entry_serial>/comment/<path:comment_fqid>', apis.comment, name='comment'),
+    path('api/authors/<str:author_serial>/commented', apis.commented_author_serial, name='commented_author_serial'),
+    path('api/authors/<path:author_fqid>/commented', apis.commented_author_fqid, name='commented_author_fqid'),
+    path('api/authors/<str:author_serial>/commented/<int:comment_serial>', apis.commented_serial, name='commented_serial'),
+    path('api/commented/<path:comment_fqid>', apis.commented_fqid, name='commented_fqid'),
+
+    # Likes
+    path('api/authors/<str:author_serial>/entries/<int:entry_serial>/likes', apis.likes_entry_serial, name='like_entry_serial'),
+    path('api/entries/<path:entry_fqid>/likes', apis.likes_entry_fqid, name='like_entry_fqid'),
+    path('api/authors/<str:author_serial>/entries/<int:entry_serial>/comments/<path:comment_fqid>/likes', apis.likes_comment, name='likes_comment'),
+    path('api/authors/<str:author_serial>/liked', apis.liked_author_serial, name='liked_author_serial'),
+    path('api/authors/<path:author_fqid>/liked', apis.liked_author_fqid, name='liked_author_fqid'),
+    path('api/authors/<str:author_serial>/liked/<int:like_serial>', apis.like_serial, name='like_serial'),
+    path('api/liked/<path:like_fqid>', apis.like_fqid, name='like_fqid'),
+
+    # Entries
+    path('api/authors/<str:AUTHOR_SERIAL>/entries/<int:ENTRY_SERIAL>', apis.handle_author_entry, name='author_entry'),
+    path('api/entries/<path:ENTRY_FQID>', apis.handle_entry, name='entry'),
+    path('api/authors/<str:AUTHOR_SERIAL>/entries/', apis.handle_author_entries, name='author_entries'),
+    path('api/authors/<str:AUTHOR_SERIAL>/entries/<str:ENTRY_SERIAL>/image', apis.get_author_image_entry, name='author_image_entry'),
+    path('api/entries/<path:ENTRY_FQID>', apis.handle_entry, name='entry'),
+
+    # Profile
+    path('api/authors/', apis.author_list, name='author_list'),
+    path('api/authors/<str:author_serial>/', apis.author_serial, name='author_serial'),
+    path('api/authors/<path:author_fqid>/', apis.author_fqid, name='author_fqid'),
+]

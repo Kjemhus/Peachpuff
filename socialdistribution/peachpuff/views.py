@@ -1,3 +1,519 @@
-from django.shortcuts import render
+from django.shortcuts import render, redirect, get_object_or_404
+from django.contrib.auth import login
+from django.contrib.auth.forms import AuthenticationForm
+from django.contrib.auth.decorators import login_required
+from django.contrib.contenttypes.models import ContentType
+from django.db.models import Q
+from django.db.utils import IntegrityError
+from django.http import HttpResponse, JsonResponse
+from rest_framework import viewsets
+from .models import Author, Entry, Comment, Follow, Like
+from .serializers import AuthorSerializer
+from django.http import JsonResponse
+from functools import wraps
 
-# Create your views here.
+import base64
+
+class AuthorViewSet(viewsets.ModelViewSet):
+    queryset = Author.objects.all()
+    serializer_class = AuthorSerializer
+
+def login_required_401(view_func):
+    @wraps(view_func)
+    def wrapper(request, *args, **kwargs):
+        if not request.user.is_authenticated:
+            return HttpResponse("Unathorized", status=401)
+        return view_func(request, *args, **kwargs)
+    return wrapper
+
+@login_required
+def stream(request):
+    author = get_object_or_404(Author, user=request.user)
+    # entries & visibility logic:
+    # citation/source for the .filter(Q()...) part to allow any entries matching the different visibility filters to be shown in stream:
+    # https://stackoverflow.com/questions/5783588/django-filter-on-same-option-with-multiple-possibilities 
+    following = author.following.all()
+    author_friends = author.get_friends  # mutual friends: if user follows another user who follows them back, this is a friend-relationship
+    
+    entries = Entry.objects.filter(
+        Q(visibility='PUBLIC') |
+        Q(visibility='FRIENDS', author__in=author_friends, deleted=False) |
+        Q(visibility='UNLISTED', author__in=following, deleted=False), 
+    ).select_related('author').order_by('-updated_at') # order by attribute "updated_at" to see most recent edited version!
+    
+    # exclude author's own entries in their stream
+    entries = entries.exclude(author=author)
+
+    entries_with_likes = []
+    for entry in entries:
+        if entry.content_type.startswith("image") or entry.content_type.startswith("application"):
+            content_type = "image"
+        elif entry.content_type == "text/markdown":
+            content_type = "markdown"
+        else:
+            content_type = "text"
+        
+        entries_with_likes.append({
+            'entry': entry,
+            'like_count': Like.objects.filter(object=entry.fqid).count(),
+            'liked': author.has_liked_object(entry.fqid),
+            'comment_count': entry.comment_set.count(),
+            'content_type': content_type
+        })
+    
+    context = {
+        'entries': entries_with_likes
+    }
+    
+    return render(request, 'stream.html', context)
+
+@login_required
+def create(request):
+    if request.method == 'GET':
+        return render(request, 'create.html')
+    if request.method == 'POST':
+        author = get_object_or_404(Author, user=request.user)
+        request_content_type = request.POST["content-type"]
+        if request_content_type == "text":
+            content_type = "text/plain"
+            content = request.POST['text-content']
+        elif request_content_type == "markdown":
+            content = request.POST['text-content']
+            content_type = "text/markdown"
+        elif request_content_type == "image":
+            # https://docs.djangoproject.com/en/5.2/topics/http/file-uploads/ for file uploads (pictures)
+            # and https://stackoverflow.com/questions/4853581/django-get-uploaded-file-type-mimetype
+            # both accessed  october 18
+            uploaded_file = request.FILES["image-content"]
+            mime_type = uploaded_file.content_type
+            content_type = mime_type
+            if mime_type.endswith("jpeg") or mime_type.endswith("png"):
+                content_type += ";base64"
+            else:
+                content_type = "application/base64"
+            file_bytes = uploaded_file.read()
+            content = base64.b64encode(file_bytes).decode("utf-8")
+
+        else:
+            raise ValueError("content type not valid")
+        
+        entry = Entry(
+            author=author,
+            title=request.POST['title'],
+            description=request.POST['description'],
+            content=content,
+            content_type=content_type,
+            visibility=request.POST['visibility'],
+            deleted=False
+        )
+        entry.save(base_url=f'{request.scheme}://{request.get_host()}')
+        
+        return redirect('stream')
+    
+    
+def profile(request, username):
+    """Render the profile page for the given author."""
+    # Fetch the given author, or return 404 if not found
+    author = get_object_or_404(Author, id=username)
+    
+    # Determine who is viewing the profile
+    viewer = None
+    follow_status = None
+    if request.user.is_authenticated:
+        viewer = Author.objects.get(user=request.user)
+        # Check the follow status
+        follow = Follow.objects.filter(
+            follower=viewer, 
+            following=author
+        ).first()
+        
+        if follow:
+            follow_status = follow.status
+
+    # Determine which entries the viewer is allowed to see 
+    if viewer == author:
+        viewable_entries = ["PUBLIC", "UNLISTED", "FRIENDS"] # Viewing your own profile
+    elif viewer and (viewer in author.get_friends):
+        viewable_entries = ["PUBLIC", "FRIENDS"] # Viewing a friend's profile
+    else:
+        viewable_entries = ["PUBLIC"] # Default: only show public entries     
+    entries = Entry.objects.filter(author=author, deleted=False, visibility__in=viewable_entries).order_by("-published")
+
+    # Calculate like counts and other metadata for each entry
+    entries_with_metadata = []
+    for entry in entries:
+        if entry.content_type.startswith("image") or entry.content_type.startswith("application"):
+            content_type = "image"
+        elif entry.content_type == "text/markdown":
+            content_type = "markdown"
+        else:
+            content_type = "text"
+        
+        # Check if the current user has liked this entry (if logged in)
+        liked = False
+        if request.user.is_authenticated:
+            current_author = Author.objects.filter(user=request.user).first()
+            if current_author:
+                liked = current_author.has_liked_object(entry.fqid)
+                
+        # Count likes for this entry
+        entry_content_type = ContentType.objects.get_for_model(Entry)
+        like_count = Like.objects.filter(object_type=entry_content_type, object=entry.fqid).count()
+        
+        entries_with_metadata.append({
+            'entry': entry,
+            'like_count': like_count,
+            'liked': liked,
+            'comment_count': entry.comment_set.count(),
+            'content_type': content_type
+        })
+
+    return render(request, "profile.html", {
+        "author": author,
+        "entries": entries_with_metadata,
+        "follow_status": follow_status,
+    })
+    
+    
+@login_required
+def follow_author(request, author_id):
+    """Send a follow request to another author"""
+    if request.method != 'POST':
+        return HttpResponse(status=405)
+    
+    viewer = Author.objects.get(user=request.user)
+    author_to_follow = get_object_or_404(Author, id=author_id)
+    
+    # Create or update the follow request
+    follow, created = Follow.objects.get_or_create(
+        follower=viewer,
+        following=author_to_follow
+    )
+    
+    if not created and follow.status == 'DECLINED':
+        follow.status = 'REQUESTED'
+        follow.save()
+    
+    return JsonResponse({
+        'status': 'success',
+        'follow_status': follow.status,  # Return the actual status
+        'is_following': follow.status == 'ACCEPTED'
+    })
+
+@login_required
+def unfollow_author(request, author_id):
+    """Unfollow an author"""
+    if request.method != 'POST':
+        return HttpResponse(status=405)
+    
+    viewer = Author.objects.get(user=request.user)
+    author_to_unfollow = get_object_or_404(Author, id=author_id)
+    
+    follow = get_object_or_404(Follow, follower=viewer, following=author_to_unfollow)
+    follow.status = 'DECLINED'
+    follow.save()
+    
+    return JsonResponse({
+        'status': 'success',
+        'is_following': False
+    })
+    
+    
+def entry_view(request, author_id, entry_id):
+    """View a single entry."""
+    entry = get_object_or_404(Entry, id=entry_id, author__id=author_id)
+    
+    # Check if entry is deleted
+    if entry.visibility == 'DELETED':
+        return HttpResponse(status=404)
+    
+    # Check visibility permissions
+    if entry.visibility == 'FRIENDS':
+        if not request.user.is_authenticated:
+            return redirect('login')
+        author = get_object_or_404(Author, user=request.user)
+        if entry.author not in author.get_friends and entry.author != author:
+            return HttpResponse(status=403)
+    
+    # Determine content type for rendering
+    if entry.content_type.startswith("image") or entry.content_type.startswith("application"):
+        content_type = "image"
+    elif entry.content_type == "text/markdown":
+        content_type = "markdown"
+    else:
+        content_type = "text"
+    
+    # Get current author if logged in
+    liked = False
+    if request.user.is_authenticated:
+        author = Author.objects.filter(user=request.user).first()
+        if author:
+            liked = author.has_liked_object(entry.fqid)
+    
+    # Count likes for this entry
+    entry_content_type = ContentType.objects.get_for_model(Entry)
+    like_count = Like.objects.filter(object_type=entry_content_type, object=entry.fqid).count()
+    
+    item = {
+        'entry': entry,
+        'like_count': like_count,
+        'liked': liked,
+        'comment_count': entry.comment_set.count(),
+        'content_type': content_type
+    }
+    
+    return render(request, 'entry_view.html', {'item': item})
+
+
+@login_required
+def edit_profile(request, username):
+    """Render and process the profile editing form for the given author."""
+    # Fetch the given author, or return 404 if not found
+    author = get_object_or_404(Author, id=username)
+
+    # Handle form submissions for updating the author's profile fields
+    if request.method == 'POST':
+        author.display_name = request.POST.get("display_name")
+        author.github_url = request.POST.get("github_url")
+        author.profile_image = request.POST.get("profile_image")
+        author.save()
+        return redirect("profile", username=username)
+    
+    return render(request, "edit_profile.html", {
+        "author": author,
+    })
+
+@login_required_401
+def like_entry(request, fqid: str):
+    if request.method != 'POST':
+        return HttpResponse(status=405)
+
+    entry = get_object_or_404(Entry, fqid=fqid)
+    author = get_object_or_404(Author, user=request.user)
+    action_like = request.POST.get('like') == 'true'
+    if action_like:
+        like = Like(author=author, object=entry.fqid, object_type=ContentType.objects.get_for_model(Entry))
+        try:
+            like.save(base_url=f'{request.scheme}://{request.get_host()}')
+        except IntegrityError: # already liked
+            return HttpResponse(status=409)
+    else:
+        Like.objects.filter(author=author, object=entry.fqid).delete()
+
+    return JsonResponse({
+        'like_count': Like.objects.filter(object=entry.fqid).count()
+    }, status=200)
+
+def get_comments_info(author, entry):
+    comments = []
+    for comment_obj in entry.comment_set.all().order_by('-published'):
+        comments.append({
+            'comment': comment_obj,
+            'like_count': Like.objects.filter(object=comment_obj.fqid).count(),
+            'liked': False if author is None else author.has_liked_object(comment_obj.fqid)
+        })
+    return comments
+
+def entry_comments(request, fqid: str):
+    if request.method != 'GET':
+        return HttpResponse(status=405)
+    
+    entry = get_object_or_404(Entry, fqid=fqid)
+
+    if not request.user.is_authenticated and entry.visibility != "PUBLIC":
+        return HttpResponse(status=401)
+
+    author = get_object_or_404(Author, user=request.user) if request.user.is_authenticated else None
+
+    return render(request, 'comments.html', {
+        'comments': get_comments_info(author, entry)
+    })
+
+@login_required_401
+def comment_entry(request, fqid: str):
+    if request.method != 'POST':
+        return HttpResponse(status=405)
+    entry = get_object_or_404(Entry, fqid=fqid)
+    author = get_object_or_404(Author, user=request.user)
+
+    comment = Comment(author=author, entry=entry, content_type=request.POST.get('content_type'), content=request.POST.get('content'))
+    comment.save(base_url=f'{request.scheme}://{request.get_host()}')
+
+    comments = get_comments_info(author, entry)
+    return JsonResponse({
+        'html': render(request, 'comments.html', { 'comments': comments }).content.decode('utf-8'),
+        'comment_count': len(comments)
+    }, status=200)
+    
+
+@login_required_401
+def like_comment(request, fqid: str):
+    if request.method != 'POST':
+        return HttpResponse(status=405)
+
+    comment = get_object_or_404(Comment, fqid=fqid)
+    author = get_object_or_404(Author, user=request.user)
+    action_like = request.POST.get('like') == 'true'
+    if action_like:
+        like = Like(author=author, object=comment.fqid, object_type=ContentType.objects.get_for_model(Comment))
+        try:
+            like.save(base_url=f'{request.scheme}://{request.get_host()}')
+        except IntegrityError: # already liked
+            return HttpResponse(status=409)
+    else:
+        Like.objects.filter(author=author, object=comment.fqid).delete()
+
+    return JsonResponse({
+        'like_count': Like.objects.filter(object=comment.fqid).count()
+    }, status=200)
+
+def login_view(request):
+    if request.method == 'POST':
+        form = AuthenticationForm(request, data=request.POST)
+        if form.is_valid():
+            user = form.get_user()
+            login(request, user)
+            return redirect('stream')
+    else:
+        form = AuthenticationForm()
+    return render(request, 'login.html', {'form': form})
+
+
+def logout_view(request):
+    return render(request, 'navbar.html')
+
+
+def register(request):
+    return render(request, 'navbar.html')
+
+def accept_request(request, request_id):
+    # print(f"--- DEBUG: Inside accept_request view ---")
+    # print('IS THIS AN AUTHOR OBJECT', request)
+    # print(f"Logged-in user: {request.user}")
+    # print(f"Request ID from URL: {request_id}")
+   
+    #Update the follow object
+    follow_request = Follow.objects.get(id=request_id)
+    follow_request.status = "ACCEPTED"
+    follow_request.save() 
+
+    author = Author.objects.get(id=request.user)
+
+    # The following dictionary was written with completion assistance from Google, Gemini, 2025-10-18
+    # inorder to help me create a new element in the hover box of followers
+    # --- NEW ---
+    # Get info about the follower who was just accepted
+    new_follower_info = {
+        'id': follow_request.follower.id,
+        'name': follow_request.follower.id
+    }
+    # --- END NEW ---
+
+    # User our getter methods we defined in models Author
+    new_follower_count = author.follower_count()
+    new_friend_count = author.friends_count()
+    new_request_count = author.follow_requests_count()
+    
+    # Finally, we'll put these counts in the JsonResponse
+    return JsonResponse({'status': 'success', 'follower_count':new_follower_count, 'new_follower': new_follower_info, 'friend_count':new_friend_count, 'request_count':new_request_count}) 
+
+def reject_request(request, request_id):
+    # print(f"--- DEBUG: Inside reject_request view ---")
+    # print('IS THIS AN AUTHOR OBJECT', request)
+    # print(f"Logged-in user: {request.user}")
+    # print(f"Request ID from URL: {request_id}")
+
+    #Update the follow object
+    follow_request = Follow.objects.get(id=request_id)
+    follow_request.status = "DECLINED"
+    follow_request.save()
+
+    author = Author.objects.get(id=request.user)
+    new_request_count = author.follow_requests_count()
+    # Finally, we'll put these counts in the JsonResponse
+    return JsonResponse({'status': 'success', 'request_count':new_request_count}) 
+
+def remove_follower(request, request_id):
+    #Update the follow object
+    follow_request = Follow.objects.get(id=request_id)
+    follow_request.status = "DECLINED"
+    follow_request.save()
+
+    author = Author.objects.get(id=request.user)
+    new_follower_count = author.follower_count()
+    new_friend_count = author.friends_count()
+    return JsonResponse({'status': 'success', 'follower_count':new_follower_count, 'friend_count':new_friend_count}) 
+
+
+@login_required
+def edit_entry(request, entry_id):
+    """
+    GET -> render edit form populated w/ entry fields
+    POST -> update entry (only if request.user is entry author)
+    """
+    entry = get_object_or_404(Entry, id=entry_id, author__user=request.user)
+    # make sure other authors can't edit an entry
+    # GET:
+    if request.method == "POST":
+        # update other fields
+        entry.title = request.POST.get("title", entry.title)
+        entry.description = request.POST.get("description", entry.description)
+        entry.visibility = request.POST.get("visibility", entry.visibility)
+        
+        content_type = request.POST.get("content-type")
+        entry.content_type = content_type
+        if content_type == "text":
+            entry.content = request.POST.get("text-content", entry.content)
+        elif content_type == "markdown":
+            entry.content = request.POST.get("text-content", entry.content)
+        elif content_type == "image":
+            uploaded_file = request.FILES.get("image-content")
+            if uploaded_file:
+                mime_type = uploaded_file.content_type or "application/octet-stream"
+                if mime_type.startswith("image/"):
+                    entry.content_type = f"{mime_type};base64"
+                else:
+                    entry.content_type = "application/base64"
+                file_bytes = uploaded_file.read()
+                entry.content = base64.b64encode(file_bytes).decode("utf-8")
+            # if no file provided, leave existing image content as-is
+        
+        # updated_at entry attribute auto-updates on save because of auto_now=True
+        entry.save()
+        return redirect("profile", username=entry.author.id)
+    
+    return render(request, "edit_entry.html", {"entry": entry})
+
+
+@login_required
+def delete_entry(request, entry_id):
+    """
+    Sets deleted=True and visibility='DELETED')
+    Only the entry author can delete. Accepts POST only
+    """
+    entry = get_object_or_404(Entry, pk=entry_id)
+    if request.method != "POST":
+        return redirect('stream')
+    
+    entry.deleted = True
+    entry.visibility = "DELETED"
+    entry.save()
+
+    return redirect("profile", username=entry.author.id)
+
+
+def unfollow(request, request_id):
+    """Unfollow someone by changing status to DECLINED"""
+    follow_request = Follow.objects.get(id=request_id)
+    follow_request.status = "DECLINED"
+    follow_request.save()
+
+    author = Author.objects.get(id=request.user)
+    new_following_count = author.following_count()
+    new_friend_count = author.friends_count()
+    
+    return JsonResponse({
+        'status': 'success', 
+        'following_count': new_following_count, 
+        'friend_count': new_friend_count
+    })

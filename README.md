@@ -8,6 +8,30 @@ See [the web page](https://uofa-cmput404.github.io/general/project.html) for a d
 
 Make a distributed social network!
 
+## instructions to build
+1. setup dev environment with npm and python
+2. run ```npm install``` to install the required packages
+3. run ```pip install -r requirements.txt```
+4. run ```npx esbuild ./webapp/markdown-renderer.js --bundle --minify --sourcemap --outfile=./socialdistribution/peachpuff/static/markdown-renderer.min.js```
+5. go into the socialdistribution directory
+6. run ```python manage.py collectstatic```
+7. run ```python manage.py migrate```
+8. to set test defaults in the database run:
+```python manage.py shell < generate_test_data.py```
+9. run ```python manage.py runserver``` to start the server
+
+> if the test data was generated, you can you the following to log in:
+> username: user1
+> password: password 1
+
+## our API documentation is in the wiki
+[link](https://github.com/uofa-cmput404/f25-project-peachpuff/wiki)
+
+## Testing
+
+To run automated API tests, activate venv, go into the `socialdistribution` directory and run this command:
+```python manage.py test peachpuff```
+
 ## Members
 
 * Nathan Correia - ncorreia
