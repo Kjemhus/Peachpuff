@@ -72,24 +72,45 @@ class ImageHandler {
             );
             if (fileItems.length > 0) {
                 e.preventDefault();
-                if (!dropZone.contains(e.target)) {
+                if (!this.drop_zone.contains(e.target)) {
                     e.dataTransfer.dropEffect = "none";
                 }
             }
         });
 
         this.file_input.addEventListener("change", (e) => {
+            if (this.is_image) {
+                if (this.preview.querySelector("img")) {
+                    alert("You can only upload one image. Clear it first.");
+                    this.file_input.value = "";
+                    return;
+                }
+                if (e.target.files.length > 1) {
+                    alert("Only select one image");
+                    return;
+                }
+            }
             this.display_images(e.target.files);
         });
 
         this.clear_button.addEventListener("click", () => {
-            for (const img of preview.querySelectorAll("img")) {
+            for (const img of this.preview.querySelectorAll("img")) {
                 URL.revokeObjectURL(img.src);
             }
             this.preview.textContent = "";
             this.file_input.value = "";
         });
+    }
 
+    markdown_selected() {
+        this.is_markdown = true;
+        this.is_image = false;
+
+    }
+
+    image_selected() {
+        this.is_markdown = false;
+        this.is_image = true;
     }
 
     display_images(files) {
@@ -101,7 +122,7 @@ class ImageHandler {
                 img.alt = file.name;
                 li.appendChild(img);
                 li.appendChild(document.createTextNode(file.name));
-                preview.appendChild(li);
+                this.preview.appendChild(li);
             }
         }
     }
@@ -114,7 +135,7 @@ class ImageHandler {
         this.display_images(files);
         const dataTransfer = new DataTransfer();
         dataTransfer.items.add(files[0]);
-        file_input.files = dataTransfer.files;
+        this.file_input.files = dataTransfer.files;
     }
 }
 
@@ -130,9 +151,11 @@ function main() {
             }
             else if (selected_value === "markdown") {
                 content_handler.markdown_selected();
+                image_handler.markdown_selected();
             }
             else if (selected_value === "image") {
                 content_handler.image_selected();
+                image_handler.image_selected();
             }
             else {
                 console.log("user selected invalid item in selector somehow");
