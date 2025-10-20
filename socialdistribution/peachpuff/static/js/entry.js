@@ -33,7 +33,7 @@ function initLikeButtons(selector, csrfToken, type, likesElementGetter, likesEle
 }
 
 async function loadComments(entryFqid, csrfToken) {
-    const url = `entry/${entryFqid}/comments`
+    const url = `/entry/${encodeURIComponent(entryFqid)}/comments`
 
     return await fetch(url, {
         method: 'GET',
@@ -50,7 +50,7 @@ async function initCommentSection(entryEl, entryFqid, csrfToken) {
     commentPostBtn.addEventListener('click', async () => {
         if (commentInput.value.trim().length === 0)
             return;
-        const url = `/entry/${entryFqid}/comment`
+        const url = `/entry/${encodeURIComponent(entryFqid)}/comment`
         const response = await fetch(url, {
             method: 'POST',
             headers: {
@@ -77,7 +77,7 @@ function main() {
     initLikeButtons('.entry-like-btn', csrfToken, 'entry', (btn) => btn.closest('.post-card').querySelector('.likes'), (count) => `👍 ${count}`);
 
     document.querySelectorAll('.comment-btn').forEach(commentBtn => {
-        const entryFqid = encodeURIComponent(commentBtn.dataset.fqid);
+        const entryFqid = commentBtn.dataset.fqid;
         const entryEl = commentBtn.closest('.post-card');
         commentBtn.addEventListener('click', async () => {
             const placeholder = entryEl.querySelector('.comment-placeholder')
