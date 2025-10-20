@@ -33,6 +33,9 @@ def stream(request):
         Q(visibility='UNLISTED', author__in=following, deleted=False), 
     ).select_related('author').order_by('-updated_at') # order by attribute "updated_at" to see most recent edited version!
     
+    # exclude author's own entries in their stream
+    entries = entries.exclude(author=author)
+
     entries_with_likes = []
     for entry in entries:
         if entry.content_type.startswith("image") or entry.content_type.startswith("application"):
@@ -100,14 +103,13 @@ def create(request):
         return redirect('stream')
     
 
-@login_required
 def profile(request, username):
     """Render the profile page for the given author."""
     # Fetch the given author and their entries, or return 404 if not found
     author = get_object_or_404(Author, id=username)
-    entries = Entry.objects.filter(author=author, visibility="PUBLIC").order_by("-published")
-
-    
+    # entries = Entry.objects.filter(author=author, visibility="PUBLIC").order_by("-published")
+    # can be ANY of their entries that are shown in their profile 
+    entries = Entry.objects.filter(author=author, deleted=False).order_by("-published")
 
     return render(request, "profile.html", {
         "author": author,
@@ -246,12 +248,104 @@ def accept_request(request, request_id):
 
     author = Author.objects.get(id=request.user)
 
+    # The following dictionary was written with completion assistance from Google, Gemini, 2025-10-18
+    # inorder to help me create a new element in the hover box of followers
+    # --- NEW ---
+    # Get info about the follower who was just accepted
+    new_follower_info = {
+        'id': follow_request.follower.id,
+        'name': follow_request.follower.id
+    }
+    # --- END NEW ---
+
     # User our getter methods we defined in models Author
     new_follower_count = author.follower_count()
     new_friend_count = author.friends_count()
     new_request_count = author.follow_requests_count()
     
     # Finally, we'll put these counts in the JsonResponse
-    return JsonResponse({'status': 'success', 'follower_count':new_follower_count, 'friend_count':new_friend_count, 'request_count':new_request_count}) 
+    return JsonResponse({'status': 'success', 'follower_count':new_follower_count, 'new_follower': new_follower_info, 'friend_count':new_friend_count, 'request_count':new_request_count}) 
 
+def reject_request(request, request_id):
+    # print(f"--- DEBUG: Inside reject_request view ---")
+    # print('IS THIS AN AUTHOR OBJECT', request)
+    # print(f"Logged-in user: {request.user}")
+    # print(f"Request ID from URL: {request_id}")
+
+    #Update the follow object
+    follow_request = Follow.objects.get(id=request_id)
+    follow_request.status = "DECLINED"
+    follow_request.save()
+
+    author = Author.objects.get(id=request.user)
+    new_request_count = author.follow_requests_count()
+    # Finally, we'll put these counts in the JsonResponse
+    return JsonResponse({'status': 'success', 'request_count':new_request_count}) 
+
+def remove_follower(request, request_id):
+    #Update the follow object
+    follow_request = Follow.objects.get(id=request_id)
+    follow_request.status = "DECLINED"
+    follow_request.save()
+
+    author = Author.objects.get(id=request.user)
+    new_follower_count = author.follower_count()
+    new_friend_count = author.friends_count()
+    return JsonResponse({'status': 'success', 'follower_count':new_follower_count, 'friend_count':new_friend_count}) 
+
+
+@login_required
+def edit_entry(request, entry_id):
+    """
+    GET -> render edit form populated w/ entry fields
+    POST -> update entry (only if request.user is entry author)
+    """
+    entry = get_object_or_404(Entry, id=entry_id, author__user=request.user)
+    # make sure other authors can't edit an entry
+    # GET:
+    if request.method == "POST":
+        # update other fields
+        entry.title = request.POST.get("title", entry.title)
+        entry.description = request.POST.get("description", entry.description)
+        entry.visibility = request.POST.get("visibility", entry.visibility)
+        
+        content_type = request.POST.get("content-type")
+        entry.content_type = content_type
+        if content_type == "text":
+            entry.content = request.POST.get("text-content", entry.content)
+        elif content_type == "markdown":
+            entry.content = request.POST.get("text-content", entry.content)
+        elif content_type == "image":
+            uploaded_file = request.FILES.get("image-content")
+            if uploaded_file:
+                mime_type = uploaded_file.content_type or "application/octet-stream"
+                if mime_type.startswith("image/"):
+                    entry.content_type = f"{mime_type};base64"
+                else:
+                    entry.content_type = "application/base64"
+                file_bytes = uploaded_file.read()
+                entry.content = base64.b64encode(file_bytes).decode("utf-8")
+            # if no file provided, leave existing image content as-is
+        
+        # updated_at entry attribute auto-updates on save because of auto_now=True
+        entry.save()
+        return redirect("profile", username=entry.author.id)
     
+    return render(request, "edit_entry.html", {"entry": entry})
+
+
+@login_required
+def delete_entry(request, entry_id):
+    """
+    Sets deleted=True and visibility='DELETED')
+    Only the entry author can delete. Accepts POST only
+    """
+    entry = get_object_or_404(Entry, pk=entry_id)
+    if request.method != "POST":
+        return redirect('stream')
+    
+    entry.deleted = True
+    entry.visibility = "DELETED"
+    entry.save()
+
+    return redirect("profile", username=entry.author.id)

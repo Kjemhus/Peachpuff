@@ -33,7 +33,7 @@
             </div>
         
             {% if item.content_type == "image" %}
-            <img src="data:{{ item.entry.content_type }},{{ item.entry.content }}" alt="Image Post" style="display:block; margin:0px auto; max-width:100%; height:auto;" />
+            <img src="data:{{ item.entry.content_type }},{{ item.entry.content }}" alt="Image Post" />
             {% elif item.content_type == "markdown" %}
             <div class="markdown-content"> {{ item.entry.content|escape }} </div>
             {% else %}

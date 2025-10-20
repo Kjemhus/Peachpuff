@@ -46,6 +46,9 @@ class Author(BaseObjectModel):
 
     followers = models.ManyToManyField("self", symmetrical=False, through="Follow", related_name="following")
 
+    def get_followers(self):
+        return Follow.objects.filter(following=self, status="ACCEPTED")
+
     def follower_count(self):
         #ONLY Shows "ACCEPTED" follows, not "REQUESTED"
         return Follow.objects.filter(following=self, status="ACCEPTED").count()
