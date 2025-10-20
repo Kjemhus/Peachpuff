@@ -6,7 +6,7 @@ from django.db.models import Q
 from django.db.utils import IntegrityError
 from django.http import HttpResponse, JsonResponse
 from rest_framework import viewsets
-from .models import Author, Entry, EntryLike, Comment, Follow
+from .models import Author, Entry, EntryLike, Comment, CommentLike, Follow
 from .serializers import AuthorSerializer
 from django.http import JsonResponse
 
@@ -44,8 +44,7 @@ def stream(request):
         entries_with_likes.append({
             'entry': entry,
             'like_count': entry.entrylike_set.count(),
-            'liked': author.has_liked(entry),
-            'comments': entry.comment_set.all(), # TODO: pagination for comments
+            'liked': author.has_liked_entry(entry),
             'comment_count': entry.comment_set.count(),
             'content_type': content_type
         })
@@ -135,6 +134,9 @@ def edit_profile(request, username):
 
 @login_required
 def like_entry(request, fqid: str):
+    if request.method != 'POST':
+        return HttpResponse(status=405)
+
     entry = get_object_or_404(Entry, fqid=fqid)
     author = get_object_or_404(Author, user=request.user)
     action_like = request.POST.get('like') == 'true'
@@ -151,21 +153,65 @@ def like_entry(request, fqid: str):
         'like_count': EntryLike.objects.filter(entry=entry).count()
     }, status=200)
 
+def get_comments_info(author, entry):
+    comments = []
+    for comment_obj in entry.comment_set.all().order_by('-published'):
+        comments.append({
+            'comment': comment_obj,
+            'like_count': comment_obj.commentlike_set.count(),
+            'liked': author.has_liked_comment(comment_obj)
+        })
+    return comments
+
+@login_required
+def entry_comments(request, fqid: str):
+    if request.method != 'GET':
+        return HttpResponse(status=405)
+    
+    entry = get_object_or_404(Entry, fqid=fqid)
+    author = get_object_or_404(Author, user=request.user)
+
+    return render(request, 'comments.html', {
+        'comments': get_comments_info(author, entry)
+    })
+
 @login_required
 def comment_entry(request, fqid: str):
+    if request.method != 'POST':
+        return HttpResponse(status=405)
     entry = get_object_or_404(Entry, fqid=fqid)
     author = get_object_or_404(Author, user=request.user)
 
     comment = Comment(author=author, entry=entry, content_type=request.POST.get('content_type'), content=request.POST.get('content'))
     comment.save(base_url=f'{request.scheme}://{request.get_host()}')
 
+    comments = get_comments_info(author, entry)
     return JsonResponse({
-        'comments': list(Comment.objects.filter(entry=entry).all())
+        'html': render(request, 'comments.html', { 'comments': comments }).content.decode('utf-8'),
+        'comment_count': len(comments)
     }, status=200)
+    
 
 @login_required
 def like_comment(request, fqid: str):
-    pass
+    if request.method != 'POST':
+        return HttpResponse(status=405)
+
+    comment = get_object_or_404(Comment, fqid=fqid)
+    author = get_object_or_404(Author, user=request.user)
+    action_like = request.POST.get('like') == 'true'
+    if action_like:
+        like = CommentLike(author=author, comment=comment)
+        try:
+            like.save(base_url=f'{request.scheme}://{request.get_host()}')
+        except IntegrityError: # already liked
+            return HttpResponse(status=409)
+    else:
+        CommentLike.objects.filter(author=author, comment=comment).delete()
+
+    return JsonResponse({
+        'like_count': CommentLike.objects.filter(comment=comment).count()
+    }, status=200)
 
 def login_view(request):
     if request.method == 'POST':
