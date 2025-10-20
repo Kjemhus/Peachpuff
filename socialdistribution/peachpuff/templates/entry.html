@@ -28,7 +28,7 @@
                     </li>
                 {% elif menu_type == "stream" %}
                     <li><a href="{% url 'profile' entry.author.id %}">👤 View this user</a></li>
-                    <li><a href="#">📄 View this post</a></li>
+                    <li><a href="{% url 'entry_view' entry.author.id entry.id %}">📄 View this post</a></li>
                 {% endif %}
             </ul>
         </details>
