@@ -190,14 +190,20 @@
     font-size: 13px;
     background: transparent;
     color: #65676b;
+    fill: none;
 }
 
 .comment-like-btn:hover {
-    background: #e4e6e9;
+    fill: #e4e6e9;
 }
 
 .comment-actions {
     text-align: center;
+    font-size: small;
+    color: #65676b;
+}
+
+.comment-time {
     font-size: small;
     color: #65676b;
 }

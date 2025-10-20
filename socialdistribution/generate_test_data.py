@@ -86,7 +86,7 @@ for entry in entries[:10]:
             entry=entry,
             content=f'Comment {j+1} on {entry.title}',
             content_type='text/plain',
-            published=entry.published + timedelta(minutes=minutes_after)
+            published=entry.published - timedelta(minutes=minutes_after)
         )
         comment_serial += 1
         print(f"Created comment by {commenter.display_name}")
