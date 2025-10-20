@@ -15,7 +15,25 @@ FOLLOW_STATUS_CHOICES = [
     ("DECLINED", "Declined"),
 ]
 
-class Author(models.Model):
+class BaseObjectModel(models.Model):
+    fqid = models.URLField(unique=True)
+
+    class Meta:
+        abstract = True
+
+    def build_fqid(self, base_url):
+        raise NotImplementedError("Subclasses must override build_fqid()")
+
+    def save(self, *args, base_url=None, **kwargs):
+        creating = self.pk is None
+        super().save(*args, **kwargs)
+        if creating and not self.fqid:
+            if not base_url:
+                raise TypeError("Base URL must be provided")
+            self.fqid = self.build_fqid(base_url)
+            super().save(update_fields=["fqid"])
+
+class Author(BaseObjectModel):
     user = models.OneToOneField(User, on_delete=models.CASCADE)
     id = models.CharField(primary_key=True, max_length = 200) # username
     display_name = models.CharField(max_length=200) # display name must not be blank/empty
@@ -23,28 +41,58 @@ class Author(models.Model):
     password = models.CharField(max_length=128) # max_length=128: safe margin for hashing schemes
     profile_image = models.ImageField(blank=True) # can be empty - set blank=True later on?
     is_admin = models.BooleanField(default=False)
+
     followers = models.ManyToManyField("self", symmetrical=False, through="Follow", related_name="following")
 
     def follower_count(self):
+        #ONLY Shows "ACCEPTED" follows, not "REQUESTED"
         return Follow.objects.filter(following=self, status="ACCEPTED").count()
     
     def following_count(self):
         return Follow.objects.filter(follower=self, status="ACCEPTED").count()
+    
+    def has_liked(self, entry):
+        return EntryLike.objects.filter(author=self, entry=entry).exists()
+    
+    def build_fqid(self, base_url):
+        return f'{base_url}/api/authors/{self.id}'
 
+    # In Python, a "decorator" is a special tool that makes a method behave like a simple attribute.
+    # So, this "@property" is calculated on the fly, but I also want to add it to the admin panel
     @property
-    def friends(self):
+    def get_friends(self):
         """returns mutual followers (friends)"""
-        mutual_friends = self.followers.filter(id__in=self.following.values_list("id", flat=True))
+        follower_ids = Follow.objects.filter(following=self, status="ACCEPTED").values_list('follower_id', flat=True)
+        following_ids = Follow.objects.filter(follower=self, status="ACCEPTED").values_list('following_id', flat=True)
+        mutual_friends = Author.objects.filter(id__in=follower_ids).filter(id__in=following_ids)
         return mutual_friends # returns list (flat=True) of mutual friends of this author by ID
     
+    def friends_count(self):
+        follower_ids = Follow.objects.filter(following=self, status="ACCEPTED").values_list('follower_id', flat=True)
+        following_ids = Follow.objects.filter(follower=self, status="ACCEPTED").values_list('following_id', flat=True)
+        mutual_friends = Author.objects.filter(id__in=follower_ids).filter(id__in=following_ids)
+        return len(mutual_friends)
+
+    def get_follow_requests(self):
+        #follower_ids_req = Follow.objects.filter(following=self, status="REQUESTED").values_list('follower_id', flat=True)
+        return Follow.objects.filter(following=self,status="REQUESTED")
+
+    def follow_requests_count(self):
+        follower_ids_req = Follow.objects.filter(following=self, status="REQUESTED").values_list('follower_id', flat=True)
+        return len(follower_ids_req)
+
+    def accept_request(self, follow_request):
+        follow_request.status = "ACCEPTED"
+        follow_request.save()
+
 class Follow(models.Model):
     follower = models.ForeignKey(Author, related_name="follows", on_delete=models.CASCADE)
     following = models.ForeignKey(Author, related_name="followed_by", on_delete=models.CASCADE)
     status = models.CharField(choices=FOLLOW_STATUS_CHOICES, default="REQUESTED")
     published = models.DateTimeField(auto_now_add=True)
 
-class Entry(models.Model):
-    author = models.ForeignKey(Author, on_delete=models.CASCADE)
+class Entry(BaseObjectModel):
+    author = models.ForeignKey(Author, on_delete=models.CASCADE, to_field='fqid')
     title = models.CharField(max_length=255) # do we want title to be mandatory?
     description = models.CharField(max_length=500) # do we want description to be mandatory, & how many chars?
     content_type = models.CharField(max_length=100)
@@ -54,19 +102,37 @@ class Entry(models.Model):
     published = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
-class Comment(models.Model):
-    author = models.ForeignKey(Author, on_delete=models.CASCADE)
-    entry = models.ForeignKey(Entry, on_delete=models.CASCADE)
+    def build_fqid(self, base_url):
+        return f'{base_url}/api/authors/{self.author.id}/entries/{self.id}'
+
+class Comment(BaseObjectModel):
+    author = models.ForeignKey(Author, on_delete=models.CASCADE, to_field='fqid')
+    entry = models.ForeignKey(Entry, on_delete=models.CASCADE, to_field='fqid')
     published = models.DateTimeField(default=datetime.now)
     content_type = models.CharField()
     content = models.TextField()
 
-class Like(models.Model):
-    author = models.ForeignKey(Author, on_delete=models.CASCADE)
+    def build_fqid(self, base_url):
+        return f'{base_url}/api/authors/{self.author.id}/commented/{self.id}'
+
+class Like(BaseObjectModel):
+    author = models.ForeignKey(Author, on_delete=models.CASCADE, to_field='fqid')
     published = models.DateTimeField(default=datetime.now)
 
+    def build_fqid(self, base_url):
+        return f'{base_url}/api/authors/{self.author.id}/liked/{self.id}'
+
+    class Meta:
+        abstract = True
+
 class CommentLike(Like):
-    comment = models.ForeignKey(Comment, on_delete=models.CASCADE)
+    comment = models.ForeignKey(Comment, on_delete=models.CASCADE, to_field='fqid')
+
+    class Meta:
+        unique_together = ('author', 'comment') # prevent authors from liking a comment twice
 
 class EntryLike(Like):
-    entry = models.ForeignKey(Entry, on_delete=models.CASCADE)
+    entry = models.ForeignKey(Entry, on_delete=models.CASCADE, to_field='fqid')
+
+    class Meta:
+        unique_together = ('author', 'entry') # prevent authors from liking an entry twice

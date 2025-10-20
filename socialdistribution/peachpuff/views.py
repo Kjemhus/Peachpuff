@@ -3,9 +3,12 @@ from django.contrib.auth import login
 from django.contrib.auth.forms import AuthenticationForm
 from django.contrib.auth.decorators import login_required
 from django.db.models import Q
+from django.db.utils import IntegrityError
+from django.http import HttpResponse, JsonResponse
 from rest_framework import viewsets
-from .models import Author, Entry
+from .models import Author, Entry, EntryLike, Comment, Follow
 from .serializers import AuthorSerializer
+from django.http import JsonResponse
 
 import base64
 
@@ -21,7 +24,7 @@ def stream(request):
     # citation/source for the .filter(Q()...) part to allow any entries matching the different visibility filters to be shown in stream:
     # https://stackoverflow.com/questions/5783588/django-filter-on-same-option-with-multiple-possibilities 
     following = author.following.all()
-    author_friends = author.friends  # mutual friends: if user follows another user who follows them back, this is a friend-relationship
+    author_friends = author.get_friends  # mutual friends: if user follows another user who follows them back, this is a friend-relationship
     
     entries = Entry.objects.filter(
         Q(visibility='PUBLIC') |
@@ -41,6 +44,9 @@ def stream(request):
         entries_with_likes.append({
             'entry': entry,
             'like_count': entry.entrylike_set.count(),
+            'liked': author.has_liked(entry),
+            'comments': entry.comment_set.all(), # TODO: pagination for comments
+            'comment_count': entry.comment_set.count(),
             'content_type': content_type
         })
     
@@ -80,7 +86,7 @@ def create(request):
         else:
             raise ValueError("content type not valid")
         
-        Entry.objects.create(
+        entry = Entry(
             author=author,
             title=request.POST['title'],
             description=request.POST['description'],
@@ -89,6 +95,7 @@ def create(request):
             visibility=request.POST['visibility'],
             deleted=False
         )
+        entry.save(base_url=f'{request.scheme}://{request.get_host()}')
         
         return redirect('stream')
     
@@ -111,6 +118,8 @@ def profile(request, username):
     else:
         viewable_entries = ["PUBLIC"] # Default: only show public entries     
     entries = Entry.objects.filter(author=author, visibility__in=viewable_entries).order_by("-published")
+
+    
 
     return render(request, "profile.html", {
         "author": author,
@@ -136,6 +145,39 @@ def edit_profile(request, username):
         "author": author,
     })
 
+@login_required
+def like_entry(request, fqid: str):
+    entry = get_object_or_404(Entry, fqid=fqid)
+    author = get_object_or_404(Author, user=request.user)
+    action_like = request.POST.get('like') == 'true'
+    if action_like:
+        like = EntryLike(author=author, entry=entry)
+        try:
+            like.save(base_url=f'{request.scheme}://{request.get_host()}')
+        except IntegrityError: # already liked
+            return HttpResponse(status=409)
+    else:
+        EntryLike.objects.filter(author=author, entry=entry).delete()
+
+    return JsonResponse({
+        'like_count': EntryLike.objects.filter(entry=entry).count()
+    }, status=200)
+
+@login_required
+def comment_entry(request, fqid: str):
+    entry = get_object_or_404(Entry, fqid=fqid)
+    author = get_object_or_404(Author, user=request.user)
+
+    comment = Comment(author=author, entry=entry, content_type=request.POST.get('content_type'), content=request.POST.get('content'))
+    comment.save(base_url=f'{request.scheme}://{request.get_host()}')
+
+    return JsonResponse({
+        'comments': list(Comment.objects.filter(entry=entry).all())
+    }, status=200)
+
+@login_required
+def like_comment(request, fqid: str):
+    pass
 
 def login_view(request):
     if request.method == 'POST':
@@ -155,3 +197,26 @@ def logout_view(request):
 
 def register(request):
     return render(request, 'navbar.html')
+
+def accept_request(request, request_id):
+    # print(f"--- DEBUG: Inside accept_request view ---")
+    # print('IS THIS AN AUTHOR OBJECT', request)
+    # print(f"Logged-in user: {request.user}")
+    # print(f"Request ID from URL: {request_id}")
+   
+    #Update the follow object
+    follow_request = Follow.objects.get(id=request_id)
+    follow_request.status = "ACCEPTED"
+    follow_request.save() 
+
+    author = Author.objects.get(id=request.user)
+
+    # User our getter methods we defined in models Author
+    new_follower_count = author.follower_count()
+    new_friend_count = author.friends_count()
+    new_request_count = author.follow_requests_count()
+    
+    # Finally, we'll put these counts in the JsonResponse
+    return JsonResponse({'status': 'success', 'follower_count':new_follower_count, 'friend_count':new_friend_count, 'request_count':new_request_count}) 
+
+    
