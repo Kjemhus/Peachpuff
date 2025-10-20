@@ -1,7 +1,8 @@
 from rest_framework import serializers
 from rest_framework.response import Response
 from rest_framework.pagination import PageNumberPagination
-from .models import Author, Entry, Like
+from .models import Author, Entry, Like, Comment
+from django.contrib.contenttypes.models import ContentType
 
 class StandardResultsSetPagination(PageNumberPagination):
     page_query_param = 'page'
@@ -19,13 +20,32 @@ class StandardResultsSetPagination(PageNumberPagination):
         })
     
 class AuthorSerializer(serializers.ModelSerializer):
-    id = serializers.URLField(source='fqid')
+    type = serializers.CharField(default="author")
+    id = serializers.URLField(source="fqid")
+    host = serializers.SerializerMethodField()
+    displayName = serializers.CharField(source="display_name")
+    github = serializers.CharField(source="github_url")
+    profileImage = serializers.ImageField(source="profile_image", allow_null=True, required=False)
+    web = serializers.SerializerMethodField()
 
     class Meta:
         model = Author
-        fields = ['id', 'display_name', 'github_url', 'profile_image', 'is_admin']
-
-        # TODO: should username should be read only (not changeable)?
+        fields = ['type', 'id', 'host', 'displayName', 'github', 'profileImage', 'web']
+        read_only_fields = ['type', 'id', 'web', 'user', 'is_admin']
+    
+    # Return the full API URL for the author's node
+    # Format: "http://<node>/api/"
+    def get_host(self, author_obj):
+        request = self.context.get("request")
+        base_url = request.build_absolute_uri("/").rstrip("/")
+        return f"{base_url}/api/"
+    
+    # Return the full URL to author's HTML profile page
+    # Format: "http://<node>/authors/<id>"
+    def get_web(self, author_obj):
+        request = self.context.get("request")
+        base_url = request.build_absolute_uri("/").rstrip("/")
+        return f"{base_url}/profile/{author_obj.id}/"
 
 class LikeSerializer(serializers.ModelSerializer):
     type = serializers.CharField(default='like')

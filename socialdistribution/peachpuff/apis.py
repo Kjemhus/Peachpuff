@@ -6,8 +6,9 @@ from django.contrib.contenttypes.models import ContentType
 from rest_framework.authentication import SessionAuthentication, BasicAuthentication
 from rest_framework.permissions import IsAuthenticated
 from rest_framework import status
-from .models import Author, Like, Entry, Comment
-from .serializers import EntrySerializer, LikeSerializer, StandardResultsSetPagination
+from .models import Author, Like, Entry, Comment, Follow
+from .serializers import EntrySerializer, LikeSerializer, StandardResultsSetPagination, AuthorSerializer
+from urllib.parse import unquote
 
 
 @api_view(['GET', 'DELETE', 'PUT'])
@@ -196,3 +197,65 @@ def like_fqid(request: Request, like_fqid: str):
     like = get_object_or_404(Like, fqid=like_fqid)
 
     return Response(LikeSerializer(like).data)
+
+# Followers API
+# The following follower_list() was written with completion assistance from Google, Gemini, 2025-10-20
+# This view is for public consumption and does not need authentication
+@api_view(['GET'])    
+def follower_list(request: Request, author_pk: str):
+    """
+    Handles GET for the followers list.
+    """
+    author = get_object_or_404(Author, pk=author_pk)
+    
+    followers = Author.objects.filter(
+        follows__following=author, 
+        follows__status='ACCEPTED'
+    )
+    
+    serializer = AuthorSerializer(followers, many=True, context={'request': request})
+    return Response({"type": "followers", "followers": serializer.data})
+
+#Followers API
+# The following specific_follower() was written with completion assistance from Google, Gemini, 2025-10-20
+# This view handles actions that require authentication
+@api_view(['GET', 'PUT', 'DELETE'])
+@authentication_classes([SessionAuthentication, BasicAuthentication])
+@permission_classes([IsAuthenticated])
+def specific_follower(request: Request, author_pk: str, foreign_author_fqid: str):
+    """
+    Handles GET, PUT, and DELETE for a specific follower relationship.
+    """
+    author = get_object_or_404(Author, pk=author_pk)
+    foreign_author_id = unquote(foreign_author_fqid)
+    foreign_author = get_object_or_404(Author, fqid=foreign_author_id)
+
+    if request.method == 'GET':
+        #if FOREIGN_AUTHOR_FQID is a follower of AUTHOR_SERIAL
+        try:
+            # Check if an accepted follow relationship exists by trying to get it
+            Follow.objects.get(
+                following=author,
+                follower=foreign_author,
+                status='ACCEPTED'
+            )
+            # If it exists, serialize the FOREIGN author (the follower)
+            serializer = AuthorSerializer(foreign_author, context={'request': request})
+            return Response(serializer.data, status=status.HTTP_200_OK)
+
+        except Follow.DoesNotExist:
+            # If the relationship does not exist, return 404
+            return Response(status=status.HTTP_404_NOT_FOUND)
+     
+    if request.method == 'PUT':
+        #Add FOREIGN_AUTHOR_FQID as a follower of AUTHOR_SERIAL (must be authenticated)
+        follow, created = Follow.objects.get_or_create(follower=foreign_author, following=author)
+        follow.status = 'ACCEPTED'
+        follow.save()
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+    elif request.method == 'DELETE':
+        #remove FOREIGN_AUTHOR_FQID as a follower of AUTHOR_SERIAL
+        follow_rel = get_object_or_404(Follow, following=author, follower=foreign_author)
+        follow_rel.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
