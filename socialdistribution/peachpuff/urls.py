@@ -16,6 +16,8 @@ urlpatterns = [
     path('entry/<int:entry_id>/edit/', views.edit_entry, name='edit_entry'),
     path('entry/<int:entry_id>/delete/', views.delete_entry, name='delete_entry'),
     path('authors/<str:author_id>/entries/<int:entry_id>/', views.entry_view, name='entry_view'),
+    
+    # APIs
 
     #Followers
     path('accept_request/<str:request_id>/', views.accept_request, name='accept_request'),
@@ -26,8 +28,6 @@ urlpatterns = [
     path('api/authors/<str:author_pk>/followers/', apis.follower_list, name='follower-list'),
     path('api/authors/<str:author_pk>/followers/<path:foreign_author_fqid>', apis.specific_follower, name='specific-follower'),
     
-    # APIs
-
     # Profile
     path('api/authors/', apis.author_list, name='author_list'),
     path('api/authors/<str:author_serial>/', apis.author_serial, name='author_serial'),
@@ -35,14 +35,6 @@ urlpatterns = [
 
     # Inbox
     path('api/authors/<str:author_serial>/inbox', apis.inbox, name='inbox'),
-
-    # Entries
-    path('api/authors/<str:AUTHOR_SERIAL>/entries/<int:ENTRY_SERIAL>', apis.handle_author_entry, name='author_entry'),
-    path('api/entries/<path:ENTRY_FQID>', apis.handle_entry, name='entry'),
-    path('api/authors/<str:AUTHOR_SERIAL>/entries/', apis.handle_author_entries, name='author_entries'),
-    path('api/authors/<str:AUTHOR_SERIAL>/entries/<str:ENTRY_SERIAL>/image', apis.get_author_image_entry, name='author_image_entry'),
-    path('api/authors/<str:AUTHOR_SERIAL>/entries/<str:ENTRY_SERIAL>/image', apis.get_image_entry, name='image_entry'),
-
 
     # Comments
     path('api/authors/<str:author_serial>/entries/<int:entry_serial>/comments', apis.comments_serial, name='comments_serial'),
@@ -60,5 +52,12 @@ urlpatterns = [
     path('api/authors/<str:author_serial>/liked', apis.liked_author_serial, name='liked_author_serial'),
     path('api/authors/<path:author_fqid>/liked', apis.liked_author_fqid, name='liked_author_fqid'),
     path('api/authors/<str:author_serial>/liked/<int:like_serial>', apis.like_serial, name='like_serial'),
-    path('api/liked/<path:like_fqid>', apis.like_fqid, name='like_fqid')
+    path('api/liked/<path:like_fqid>', apis.like_fqid, name='like_fqid'),
+
+    # Entries
+    path('api/authors/<str:AUTHOR_SERIAL>/entries/<int:ENTRY_SERIAL>', apis.handle_author_entry, name='author_entry'),
+    path('api/entries/<path:ENTRY_FQID>', apis.handle_entry, name='entry'),
+    path('api/authors/<str:AUTHOR_SERIAL>/entries/', apis.handle_author_entries, name='author_entries'),
+    path('api/authors/<str:AUTHOR_SERIAL>/entries/<str:ENTRY_SERIAL>/image', apis.get_author_image_entry, name='author_image_entry'),
+    path('api/authors/<str:AUTHOR_SERIAL>/entries/<str:ENTRY_SERIAL>/image', apis.get_image_entry, name='image_entry'),
 ]
