@@ -204,7 +204,7 @@ def get_image_entry(request, ENTRY_FQID):
     # service/api/entries/{ENTRY_FQID}/image
     entry = get_object_or_404(Entry, fqid=ENTRY_FQID)
     author = entry.author
-    if not entry.content_type.startswith("image/") or not entry.content_type.startswith("application/"):
+    if not (entry.content_type.startswith("image/") or entry.content_type.startswith("application/")):
         return Response({"status": "not an image"}, status=status.HTTP_404_NOT_FOUND)
   
     if entry.visibility == "FRIENDS" or entry.visibility == "Friends":
@@ -212,9 +212,6 @@ def get_image_entry(request, ENTRY_FQID):
             return Response({'error': 'Permission denied — Friends only'}, status=403)
     if entry.visibility == "DELETED" or entry.visibility == "Deleted":
         return Response(status=status.HTTP_400_BAD_REQUEST)
-
-    if entry.content_type.startswith("image/") or entry.content_type.startswith("application/"):
-        return Response({"status": "not an image"}, status=status.HTTP_404_NOT_FOUND)
 
     if not entry.content:
         return Response({"status": "bad content"}, status=status.HTTP_404_NOT_FOUND)
