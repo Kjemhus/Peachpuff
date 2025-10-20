@@ -95,6 +95,29 @@
                         {% endfor %}
                     </div>      
             </div>
+
+
+            <script>
+                // Define csrftoken globally so all scripts can use it
+                function getCookie(name) {
+                    let cookieValue = null;
+                    if (document.cookie && document.cookie !== '') {
+                        const cookies = document.cookie.split(';');
+                        for (let i = 0; i < cookies.length; i++) {
+                            const cookie = cookies[i].trim();
+                            if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                                cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                                break;
+                            }
+                        }
+                    }
+                    return cookieValue;
+                }
+                const csrftoken = getCookie('csrftoken');
+            </script>
+
+
+            
             <script>
                 //Handel REMOVE button
                 const removeButtonFollow = document.querySelectorAll('.remove-btn-follow');
@@ -153,6 +176,37 @@
                 });
             </script>
 
+            <script>
+                const followBtn = document.getElementById('follow-btn');
+                if (followBtn) {
+                    followBtn.addEventListener('click', (event) => {
+                        const authorId = event.target.dataset.authorId;
+                        const isFollowing = event.target.classList.contains('following');
+                        
+                        const url = isFollowing ? `/unfollow_author/${authorId}/` : `/follow_author/${authorId}/`;
+                        
+                        fetch(url, {
+                            method: 'POST',
+                            headers: {
+                                'X-CSRFToken': csrftoken,
+                                'Content-Type': 'application/json'
+                            }
+                        }).then(response => response.json())
+                        .then(data => {
+                            console.log('Success:', data);
+                            
+                            if (data.is_following) {
+                                event.target.textContent = 'Following';
+                                event.target.classList.add('following');
+                            } else {
+                                event.target.textContent = 'Follow';
+                                event.target.classList.remove('following');
+                            }
+                        });
+                    });
+                }
+            </script>
+
 
             <!-- TODO: we must go over this as a team -->
             <!--{{ request.user.username }}-->
@@ -183,32 +237,12 @@
             </div>
 
             <script>
-                // Script to handel the action of request button being accepted or rejected
+                // Script to handle the action of request button being accepted or rejected
 
                 const acceptButtons = document.querySelectorAll('.accept-btn');
                 const rejectButtons = document.querySelectorAll('.reject-btn');
 
-                // Helper function to get the CSRF token from cookies
-                //The following geCookie() was written with completion assistance from Google, Gemini, 2025-10-18
-                // getCookie is needed for CSRFT token to ensure ensure secure api call is sent
-                function getCookie(name) {
-                    let cookieValue = null;
-                    if (document.cookie && document.cookie !== '') {
-                        const cookies = document.cookie.split(';');
-                        for (let i = 0; i < cookies.length; i++) {
-                            const cookie = cookies[i].trim();
-                            if (cookie.substring(0, name.length + 1) === (name + '=')) {
-                                cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
-                                break;
-                            }
-                        }
-                    }
-                    return cookieValue;
-                }
-                
-                const csrftoken = getCookie('csrftoken');
-
-                // Handels the ACCEPT BUTTON
+                // Handles the ACCEPT BUTTON
                 acceptButtons.forEach(button => {
                     button.addEventListener('click', (event) => {
                         // Get the ID from the data attribute of the clicked button
@@ -325,40 +359,6 @@
                     });
                 });
             </script>
-
-            <script>
-                const followBtn = document.getElementById('follow-btn');
-                if (followBtn) {
-                    followBtn.addEventListener('click', (event) => {
-                        const authorId = event.target.dataset.authorId;
-                        const isFollowing = event.target.classList.contains('following');
-                        
-                        const url = isFollowing ? `/unfollow_author/${authorId}/` : `/follow_author/${authorId}/`;
-                        
-                        fetch(url, {
-                            method: 'POST',
-                            headers: {
-                                'X-CSRFToken': csrftoken,
-                                'Content-Type': 'application/json'
-                            }
-                        }).then(response => response.json())
-                        .then(data => {
-                            console.log('Success:', data);
-                            
-                            if (data.is_following) {
-                                event.target.textContent = 'Following';
-                                event.target.classList.add('following');
-                            } else {
-                                event.target.textContent = 'Follow';
-                                event.target.classList.remove('following');
-                            }
-                        });
-                    });
-                }
-            </script>
-
-
-
 
 
             <!-- End of IF statement for the Request property. Only show if user is logged in and on their page -->

@@ -118,8 +118,15 @@ def profile(request, username):
     
     # Determine who is viewing the profile
     viewer = None
+    is_following = False
     if request.user.is_authenticated:
         viewer = Author.objects.get(user=request.user)
+        # Check if viewer is following this author
+        is_following = Follow.objects.filter(
+            follower=viewer, 
+            following=author, 
+            status='ACCEPTED'
+        ).exists()
 
     # Determine which entries the viewer is allowed to see 
     if viewer == author:
@@ -129,8 +136,6 @@ def profile(request, username):
     else:
         viewable_entries = ["PUBLIC"] # Default: only show public entries     
     entries = Entry.objects.filter(author=author, deleted=False, visibility__in=viewable_entries).order_by("-published")
-
-    
 
     # Calculate like counts and other metadata for each entry
     entries_with_metadata = []
@@ -164,6 +169,50 @@ def profile(request, username):
     return render(request, "profile.html", {
         "author": author,
         "entries": entries_with_metadata,
+        "is_following": is_following,
+    })
+    
+    
+@login_required
+def follow_author(request, author_id):
+    """Send a follow request to another author"""
+    if request.method != 'POST':
+        return HttpResponse(status=405)
+    
+    viewer = Author.objects.get(user=request.user)
+    author_to_follow = get_object_or_404(Author, id=author_id)
+    
+    # Create or update the follow request
+    follow, created = Follow.objects.get_or_create(
+        follower=viewer,
+        following=author_to_follow
+    )
+    
+    if not created and follow.status == 'DECLINED':
+        follow.status = 'REQUESTED'
+        follow.save()
+    
+    return JsonResponse({
+        'status': 'success',
+        'is_following': follow.status == 'ACCEPTED'
+    })
+
+@login_required
+def unfollow_author(request, author_id):
+    """Unfollow an author"""
+    if request.method != 'POST':
+        return HttpResponse(status=405)
+    
+    viewer = Author.objects.get(user=request.user)
+    author_to_unfollow = get_object_or_404(Author, id=author_id)
+    
+    follow = get_object_or_404(Follow, follower=viewer, following=author_to_unfollow)
+    follow.status = 'DECLINED'
+    follow.save()
+    
+    return JsonResponse({
+        'status': 'success',
+        'is_following': False
     })
     
     
