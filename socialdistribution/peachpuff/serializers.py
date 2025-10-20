@@ -57,7 +57,7 @@ class CommentSerializer(serializers.ModelSerializer):
         likes_qs = Like.objects.filter(
             object=obj.fqid,
             object_type=ContentType.objects.get_for_model(Comment)
-        ).all()
+        ).order_by('-published').all()
         page = paginator.paginate_queryset(likes_qs, request)
 
         author_fqid = obj.author.fqid

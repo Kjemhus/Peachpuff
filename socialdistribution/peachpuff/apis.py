@@ -107,7 +107,7 @@ def comments_fqid(request: Request, entry_fqid: str):
     author = get_object_or_404(Author, author=entry.author)
     paginator = StandardResultsSetPagination()
     page = paginator.paginate_queryset(
-        Comment.objects.filter(entry=entry).all(),
+        Comment.objects.filter(entry=entry).order_by('-published').all(),
         request)
     
     return paginator.get_paginated_response(
@@ -134,7 +134,7 @@ def commented_author_serial(request: Request, author_serial: str):
     if request.method == "GET":
         paginator = StandardResultsSetPagination()
         page = paginator.paginate_queryset(
-            Comment.objects.filter(author=author).all(),
+            Comment.objects.filter(author=author).order_by('-published').all(),
             request)
         
         return paginator.get_paginated_response(
@@ -154,15 +154,18 @@ def commented_author_serial(request: Request, author_serial: str):
                 status=status.HTTP_400_BAD_REQUEST
             )
         entry = get_object_or_404(Entry, fqid=entry_fqid)
-        comment = Comment(
-            author=author,
-            entry=entry,
-            content_type=content_type,
-            content=comment_text
-        )
-        comment.save(base_url=f'{request.scheme}://{request.get_host()}')
-        serializer = CommentSerializer(comment, context={'request': request})
-        return Response(serializer.data, status=status.HTTP_201_CREATED)
+        if request.user == author.user:
+            comment = Comment(
+                author=author,
+                entry=entry,
+                content_type=content_type,
+                content=comment_text
+            )
+            comment.save(base_url=f'{request.scheme}://{request.get_host()}')
+            serializer = CommentSerializer(comment, context={'request': request})
+            return Response(serializer.data, status=status.HTTP_201_CREATED)
+        else:
+            return Response({'error': 'Permission denied — cannot post as another author'}, status=403)
 
 
 @api_view(["GET"])
@@ -207,7 +210,7 @@ def likes_entry_serial(request: Request, author_serial: int, entry_serial: int):
     author = get_object_or_404(Author, pk=author_serial)
     entry = get_object_or_404(Entry, pk=entry_serial, author=author)
     paginator = StandardResultsSetPagination()
-    page = paginator.paginate_queryset(Like.objects.filter(object=entry.fqid, object_type=ContentType.objects.get_for_model(Entry)).all(), request)
+    page = paginator.paginate_queryset(Like.objects.filter(object=entry.fqid, object_type=ContentType.objects.get_for_model(Entry)).order_by('-published').all(), request)
     return paginator.get_paginated_response(LikeSerializer(page, many=True).data, 'likes', f'{entry.fqid}/likes', entry.fqid.replace('/api/', '/', 1))
 
 @api_view(["GET"])
@@ -216,7 +219,7 @@ def likes_entry_serial(request: Request, author_serial: int, entry_serial: int):
 def likes_entry_fqid(request: Request, entry_fqid: str):
     entry = get_object_or_404(Entry, fqid=entry_fqid)
     paginator = StandardResultsSetPagination()
-    page = paginator.paginate_queryset(Like.objects.filter(object=entry.fqid, object_type=ContentType.objects.get_for_model(Entry)).all(), request)
+    page = paginator.paginate_queryset(Like.objects.filter(object=entry.fqid, object_type=ContentType.objects.get_for_model(Entry)).order_by('-published').all(), request)
     return paginator.get_paginated_response(LikeSerializer(page, many=True).data, 'likes', f'{entry.fqid}/likes', entry.fqid.replace('/api/', '/', 1))
 
 @api_view(["GET"])
@@ -227,7 +230,7 @@ def likes_comment(request: Request, author_serial: int, entry_serial: int, comme
     entry = get_object_or_404(Entry, pk=entry_serial, author=author)
     comment = get_object_or_404(Comment, fqid=comment_fqid, entry=entry)
     paginator = StandardResultsSetPagination()
-    page = paginator.paginate_queryset(Like.objects.filter(object=comment_fqid, object_type=ContentType.objects.get_for_model(Comment)).all(), request)
+    page = paginator.paginate_queryset(Like.objects.filter(object=comment_fqid, object_type=ContentType.objects.get_for_model(Comment)).order_by('-published').all(), request)
     return paginator.get_paginated_response(LikeSerializer(page, many=True).data, 'likes', f'{author.fqid}/liked', author.fqid.replace('/api/', '/', 1))
 
 @api_view(["GET"])
@@ -236,7 +239,7 @@ def likes_comment(request: Request, author_serial: int, entry_serial: int, comme
 def liked_author_serial(request: Request, author_serial: int):
     author = get_object_or_404(Author, pk=author_serial)
     paginator = StandardResultsSetPagination()
-    page = paginator.paginate_queryset(Like.objects.filter(author=author).all(), request)
+    page = paginator.paginate_queryset(Like.objects.filter(author=author).order_by('-published').all(), request)
     return paginator.get_paginated_response(LikeSerializer(page, many=True).data, 'likes', f'{author.fqid}/liked', author.fqid.replace('/api/', '/', 1))
 
 
@@ -246,7 +249,7 @@ def liked_author_serial(request: Request, author_serial: int):
 def liked_author_fqid(request: Request, author_fqid: str):
     author = get_object_or_404(Author, fqid=author_fqid)
     paginator = StandardResultsSetPagination()
-    page = paginator.paginate_queryset(Like.objects.filter(author=author.fqid).all(), request)
+    page = paginator.paginate_queryset(Like.objects.filter(author=author.fqid).order_by('-published').all(), request)
     return paginator.get_paginated_response(LikeSerializer(page, many=True).data, 'likes', f'{author.fqid}/liked', author.fqid.replace('/api/', '/', 1))
 
 @api_view(["GET"])
