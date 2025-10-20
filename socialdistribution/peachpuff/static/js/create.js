@@ -1,57 +1,98 @@
+class ContentHandler {
+    // class with methods to handle hiding and showing the input section based on what is selected
+    constructor() {
+        this.text_content = document.getElementById("text-input");
+        this.image_content = document.getElementById("image-input-container");
+        this.file_input = document.getElementById("file-input");
+    }
+    
+    text_selected() {
+        this.file_input.required = false;
+        this.text_content.required = true;
+        this.image_content.style.display = "none";
+        this.text_content.style.display = "block";
+    }
+
+    markdown_selected() {
+        this.file_input.required = false;
+        this.text_content.required = true;
+        this.image_content.style.display = "none";
+        this.text_content.style.display = "block";
+    }
+
+    image_selected() {
+        this.file_input.required = true;
+        this.text_content.required = false;
+        this.image_content.style.display = "block";
+        this.text_content.style.display = "none";
+    }
+}
+
+
 /*
     * image drag and drop functionality heavily inspired by:
     * https://developer.mozilla.org/en-US/docs/Web/API/HTML_Drag_and_Drop_API/File_drag_and_drop#declaring_the_drop_target
     * accessed on october 18 2025
 */
 
-window.addEventListener('load', main);
 
-function main() {
-    const select_type = document.getElementById("content-type");
-    const text_content = document.getElementById("text-input");
-    const image_content = document.getElementById("image-input-container");
-    const file_input = document.getElementById("file-input");
+class ImageHandler {
+    // class to handle image drag and drop
+    constructor() {
+        this.preview = document.getElementById("preview");
+        this.drop_zone= document.getElementById("drop-zone");
+        this.clear_button = document.getElementById("clear-btn");
+        this.file_input = document.getElementById("file-input");
 
+        this.drop_zone.addEventListener("drop", this.drop_handler.bind(this));
 
-    select_type.addEventListener("change", (event) => {
-        const selected_value = event.target.value;
-        // console.log(selected_value);
-        if (selected_value === "text") {
-            file_input.required = false;
-            text_content.required = true;
-            image_content.style.display = "none";
-            text_content.style.display = "block";
-        }
-        else if (selected_value === "markdown") {
-            file_input.required = false;
-            text_content.required = true;
-            image_content.style.display = "none";
-            text_content.style.display = "block";
-        }
-        else if (selected_value === "image") {
-            file_input.required = true;
-            text_content.required = false;
-            image_content.style.display = "block";
-            text_content.style.display = "none";
-        }
-        else {
-            console.log("user selected invalid item in selector somehow");
-        }
-    });
+        window.addEventListener("drop", (e) => {
+            if ([...e.dataTransfer.items].some((item) => item.kind === "file")) {
+                e.preventDefault();
+            }
+        });
 
-    setupImageContent(file_input); // initializes everything for drag and drop etc
-}
+        this.drop_zone.addEventListener("dragover", (e) => {
+            const fileItems = [...e.dataTransfer.items].filter(
+                (item) => item.kind === "file",
+            );
+            if (fileItems.length > 0) {
+                e.preventDefault();
+                if (fileItems.some((item) => item.type.startsWith("image/"))) {
+                    e.dataTransfer.dropEffect = "copy";
+                } else {
+                    e.dataTransfer.dropEffect = "none";
+                }
+            }
+        });
 
+        window.addEventListener("dragover", (e) => {
+            const fileItems = [...e.dataTransfer.items].filter(
+                (item) => item.kind === "file",
+            );
+            if (fileItems.length > 0) {
+                e.preventDefault();
+                if (!dropZone.contains(e.target)) {
+                    e.dataTransfer.dropEffect = "none";
+                }
+            }
+        });
 
+        this.file_input.addEventListener("change", (e) => {
+            this.display_images(e.target.files);
+        });
 
-function setupImageContent(file_input) {
-    const preview = document.getElementById("preview");
-    const dropZone = document.getElementById("drop-zone");
-    const clearBtn = document.getElementById("clear-btn");
+        this.clear_button.addEventListener("click", () => {
+            for (const img of preview.querySelectorAll("img")) {
+                URL.revokeObjectURL(img.src);
+            }
+            this.preview.textContent = "";
+            this.file_input.value = "";
+        });
 
-    dropZone.addEventListener("drop", dropHandler);
+    }
 
-    function displayImages(files) {
+    display_images(files) {
         for (const file of files) {
             if (file.type.startsWith("image/")) {
                 const li = document.createElement("li");
@@ -65,57 +106,41 @@ function setupImageContent(file_input) {
         }
     }
 
-    function dropHandler(ev) {
+    drop_handler(ev) {
         ev.preventDefault();
         const files = [...ev.dataTransfer.items]
         .map((item) => item.getAsFile())
         .filter((file) => file);
-        displayImages(files);
+        this.display_images(files);
         const dataTransfer = new DataTransfer();
         dataTransfer.items.add(files[0]);
         file_input.files = dataTransfer.files;
     }
-
-    window.addEventListener("drop", (e) => {
-        if ([...e.dataTransfer.items].some((item) => item.kind === "file")) {
-            e.preventDefault();
-        }
-    });
-    dropZone.addEventListener("dragover", (e) => {
-        const fileItems = [...e.dataTransfer.items].filter(
-            (item) => item.kind === "file",
-        );
-        if (fileItems.length > 0) {
-            e.preventDefault();
-            if (fileItems.some((item) => item.type.startsWith("image/"))) {
-                e.dataTransfer.dropEffect = "copy";
-            } else {
-                e.dataTransfer.dropEffect = "none";
-            }
-        }
-    });
-
-    window.addEventListener("dragover", (e) => {
-        const fileItems = [...e.dataTransfer.items].filter(
-            (item) => item.kind === "file",
-        );
-        if (fileItems.length > 0) {
-            e.preventDefault();
-            if (!dropZone.contains(e.target)) {
-                e.dataTransfer.dropEffect = "none";
-            }
-        }
-    });
-
-    file_input.addEventListener("change", (e) => {
-        displayImages(e.target.files);
-    });
-
-    clearBtn.addEventListener("click", () => {
-        for (const img of preview.querySelectorAll("img")) {
-            URL.revokeObjectURL(img.src);
-        }
-        preview.textContent = "";
-        file_input.value = "";
-    });
 }
+
+function main() {
+    const content_handler = new ContentHandler;
+    const image_handler = new ImageHandler;
+    
+    select_type = document.getElementById("content-type");
+        this.select_type.addEventListener("change", (event) => {
+            const selected_value = event.target.value;
+            if (selected_value === "text") {
+                content_handler.text_selected();
+            }
+            else if (selected_value === "markdown") {
+                content_handler.markdown_selected();
+            }
+            else if (selected_value === "image") {
+                content_handler.image_selected();
+            }
+            else {
+                console.log("user selected invalid item in selector somehow");
+            }
+        });
+
+}
+
+
+
+window.addEventListener('load', main);
