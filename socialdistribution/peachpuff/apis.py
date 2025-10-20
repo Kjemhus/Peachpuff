@@ -135,20 +135,26 @@ def commented_fqid(request: Request, comment_fqid: str):
 @authentication_classes([SessionAuthentication, BasicAuthentication])
 @permission_classes([IsAuthenticated])
 def likes_entry_serial(request: Request, author_serial: int, entry_serial: int):
-    raise NotImplementedError()
+    author = get_object_or_404(Author, pk=author_serial)
+    entry = get_object_or_404(Entry, pk=entry_serial, author=author)
+    paginator = StandardResultsSetPagination()
+    page = paginator.paginate_queryset(Like.objects.filter(object=entry.fqid, object_type=ContentType.objects.get_for_model(Entry)).all(), request)
+    return paginator.get_paginated_response(LikeSerializer(page, many=True).data, 'likes', f'{entry.fqid}/likes', entry.fqid.replace('/api/', '/', 1))
 
 @api_view(["GET"])
-@authentication_classes([SessionAuthentication, BasicAuthentication])
+@authentication_classes([SessionAuthentication])
 @permission_classes([IsAuthenticated])
 def likes_entry_fqid(request: Request, entry_fqid: str):
-    raise NotImplementedError()
+    paginator = StandardResultsSetPagination()
+    page = paginator.paginate_queryset(Like.objects.filter(object=entry_fqid, object_type=ContentType.objects.get_for_model(Entry)).all(), request)
+    return paginator.get_paginated_response(LikeSerializer(page, many=True).data, 'likes', f'{entry_fqid}/likes', entry_fqid.replace('/api/', '/', 1))
 
 @api_view(["GET"])
 @authentication_classes([SessionAuthentication, BasicAuthentication])
 @permission_classes([IsAuthenticated])
 def likes_comment(request: Request, author_serial: int, entry_serial: int, comment_fqid: str):
     author = get_object_or_404(Author, pk=author_serial)
-    entry = get_object_or_404(Entry, pk=author_serial, author=author)
+    entry = get_object_or_404(Entry, pk=entry_serial, author=author)
     comment = get_object_or_404(Comment, fqid=comment_fqid, entry=entry)
     paginator = StandardResultsSetPagination()
     page = paginator.paginate_queryset(Like.objects.filter(object=comment_fqid, object_type=ContentType.objects.get_for_model(Comment)).all(), request)
