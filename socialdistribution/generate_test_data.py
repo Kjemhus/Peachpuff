@@ -2,8 +2,9 @@ import os
 import django
 from datetime import datetime, timedelta
 import random
-from peachpuff.models import Author, Follow, Entry, Comment, EntryLike, CommentLike
+from peachpuff.models import Author, Follow, Entry, Comment, Like
 from django.contrib.auth.models import User
+from django.contrib.contenttypes.models import ContentType
 
 
 # to run this file and generate test data run python manage.py shell < generate_test_data.py
@@ -14,8 +15,7 @@ from django.contrib.auth.models import User
 #    |
 #    v
 
-CommentLike.objects.all().delete()
-EntryLike.objects.all().delete()
+Like.objects.all().delete()
 Comment.objects.all().delete()
 Entry.objects.all().delete()
 Author.objects.all().delete()
@@ -100,13 +100,15 @@ for entry in entries:
     likers = random.sample(authors, min(num_likes, len(authors)))
     
     for liker in likers:
-        EntryLike.objects.create(
+        Like.objects.create(
             author=liker,
             fqid=f'http://localhost:8000/api/authors/{liker.id}/liked/{like_serial}',
-            entry=entry,
+            object_type=ContentType.objects.get_for_model(Entry),
+            object=entry.fqid,
             published=entry.published - timedelta(minutes=random.randint(5, 300))
         )
         like_serial += 1
+    print(entry.likes.count())
     print(f"Created {len(likers)} likes for {entry.title}")
 
 for comment in comments:
@@ -114,10 +116,11 @@ for comment in comments:
     likers = random.sample(authors, min(num_likes, len(authors)))
     
     for liker in likers:
-        CommentLike.objects.create(
+        Like.objects.create(
             author=liker,
             fqid=f'http://localhost:8000/api/authors/{liker.id}/liked/{like_serial}',
-            comment=comment,
+            object_type=ContentType.objects.get_for_model(Comment),
+            object=comment.fqid,
             published=comment.published - timedelta(minutes=random.randint(5, 300))
         )
         like_serial += 1
@@ -128,4 +131,4 @@ print(f"Created {Author.objects.count()} authors")
 print(f"Created {follows_created} follow relationships")
 print(f"Created {Entry.objects.count()} entries")
 print(f"Created {Comment.objects.count()} comments")
-print(f"Created {EntryLike.objects.count()} entry likes")
+print(f"Created {Like.objects.count()} likes")
