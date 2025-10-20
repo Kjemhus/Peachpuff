@@ -6,7 +6,7 @@ from django.contrib.contenttypes.models import ContentType
 from rest_framework.authentication import SessionAuthentication, BasicAuthentication
 from rest_framework.permissions import IsAuthenticated
 from rest_framework import status
-from .models import Author, Like, Entry, Comment
+from .models import Author, Like, Entry, Comment, Follow
 from .serializers import AuthorSerializer, EntrySerializer, LikeSerializer, StandardResultsSetPagination, CommentSerializer
 from django.contrib.auth.models import User
 from urllib.parse import unquote

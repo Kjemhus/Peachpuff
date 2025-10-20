@@ -27,11 +27,6 @@ urlpatterns = [
     # Followers APIs 
     path('api/authors/<str:author_pk>/followers/', apis.follower_list, name='follower-list'),
     path('api/authors/<str:author_pk>/followers/<path:foreign_author_fqid>', apis.specific_follower, name='specific-follower'),
-    
-    # Profile
-    path('api/authors/', apis.author_list, name='author_list'),
-    path('api/authors/<str:author_serial>/', apis.author_serial, name='author_serial'),
-    path('api/authors/<path:author_fqid>/', apis.author_fqid, name='author_fqid'),
 
     # Inbox
     path('api/authors/<str:author_serial>/inbox', apis.inbox, name='inbox'),
@@ -60,4 +55,9 @@ urlpatterns = [
     path('api/authors/<str:AUTHOR_SERIAL>/entries/', apis.handle_author_entries, name='author_entries'),
     path('api/authors/<str:AUTHOR_SERIAL>/entries/<str:ENTRY_SERIAL>/image', apis.get_author_image_entry, name='author_image_entry'),
     path('api/authors/<str:AUTHOR_SERIAL>/entries/<str:ENTRY_SERIAL>/image', apis.get_image_entry, name='image_entry'),
+
+    # Profile
+    path('api/authors/', apis.author_list, name='author_list'),
+    path('api/authors/<str:author_serial>/', apis.author_serial, name='author_serial'),
+    path('api/authors/<path:author_fqid>/', apis.author_fqid, name='author_fqid'),
 ]
