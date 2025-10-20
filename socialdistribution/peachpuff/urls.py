@@ -57,7 +57,7 @@ urlpatterns = [
     path('api/entries/<path:ENTRY_FQID>', apis.handle_entry, name='entry'),
     path('api/authors/<str:AUTHOR_SERIAL>/entries/', apis.handle_author_entries, name='author_entries'),
     path('api/authors/<str:AUTHOR_SERIAL>/entries/<str:ENTRY_SERIAL>/image', apis.get_author_image_entry, name='author_image_entry'),
-    path('api/authors/<str:AUTHOR_SERIAL>/entries/<str:ENTRY_SERIAL>/image', apis.get_image_entry, name='image_entry'),
+    path('api/entries/<path:ENTRY_FQID>', apis.handle_entry, name='entry'),
 
     # Profile
     path('api/authors/', apis.author_list, name='author_list'),
