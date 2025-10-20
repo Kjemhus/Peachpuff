@@ -11,6 +11,7 @@ urlpatterns = [
     path('register/', views.register, name='register'),
     path('entry/<path:fqid>/like', views.like_entry, name='like_entry'),
     path('entry/<path:fqid>/comment', views.comment_entry, name='comment_entry'),
+    path('entry/<path:fqid>/comments', views.entry_comments, name='comment_entry'),
 
     # APIs
     

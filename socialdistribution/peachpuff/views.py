@@ -44,7 +44,6 @@ def stream(request):
             'entry': entry,
             'like_count': entry.entrylike_set.count(),
             'liked': author.has_liked(entry),
-            'comments': entry.comment_set.all(), # TODO: pagination for comments
             'comment_count': entry.comment_set.count(),
             'content_type': content_type
         })
@@ -132,6 +131,9 @@ def edit_profile(request, username):
 
 @login_required
 def like_entry(request, fqid: str):
+    if request.method != 'POST':
+        return HttpResponse(status=405)
+
     entry = get_object_or_404(Entry, fqid=fqid)
     author = get_object_or_404(Author, user=request.user)
     action_like = request.POST.get('like') == 'true'
@@ -148,17 +150,39 @@ def like_entry(request, fqid: str):
         'like_count': EntryLike.objects.filter(entry=entry).count()
     }, status=200)
 
+def get_comments_info(entry):
+    comments = []
+    for comment_obj in entry.comment_set.all().order_by('-published'):
+        comments.append({
+            'comment': comment_obj,
+            'like_count': comment_obj.commentlike_set.count()
+        })
+    return comments
+
+@login_required
+def entry_comments(request, fqid: str):
+    if request.method != 'GET':
+        return HttpResponse(status=405)
+    
+    entry = get_object_or_404(Entry, fqid=fqid)
+
+    return render(request, 'comments.html', {
+        'comments': get_comments_info(entry)
+    })
+
 @login_required
 def comment_entry(request, fqid: str):
+    if request.method != 'POST':
+        return HttpResponse(status=405)
     entry = get_object_or_404(Entry, fqid=fqid)
     author = get_object_or_404(Author, user=request.user)
 
     comment = Comment(author=author, entry=entry, content_type=request.POST.get('content_type'), content=request.POST.get('content'))
     comment.save(base_url=f'{request.scheme}://{request.get_host()}')
-
-    return JsonResponse({
-        'comments': list(Comment.objects.filter(entry=entry).all())
-    }, status=200)
+    return render(request, 'comments.html', {
+        'comments': get_comments_info(entry)
+    })
+    
 
 @login_required
 def like_comment(request, fqid: str):

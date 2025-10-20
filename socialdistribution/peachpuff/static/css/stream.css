@@ -195,3 +195,9 @@
 .comment-like-btn:hover {
     background: #e4e6e9;
 }
+
+.comment-actions {
+    text-align: center;
+    font-size: small;
+    color: #65676b;
+}
