@@ -82,62 +82,92 @@ def get_image_entry(request, ENTRY_FQID):
 
 # Inbox
 @api_view(["POST"])
+@authentication_classes([SessionAuthentication, BasicAuthentication])
+@permission_classes([IsAuthenticated])
 def inbox(request: Request, author_serial: int):
     raise NotImplementedError()
 
 # Comments
 @api_view(["GET"])
+@authentication_classes([SessionAuthentication, BasicAuthentication])
+@permission_classes([IsAuthenticated])
 def comments_serial(request: Request, author_serial: int, entry_serial: int):
     raise NotImplementedError()
 
 @api_view(["GET"])
+@authentication_classes([SessionAuthentication, BasicAuthentication])
+@permission_classes([IsAuthenticated])
 def comments_fqid(request: Request, entry_fqid: str):
     raise NotImplementedError()
 
 @api_view(["GET"])
+@authentication_classes([SessionAuthentication, BasicAuthentication])
+@permission_classes([IsAuthenticated])
 def comment(request: Request, author_serial: int, entry_serial: int, comment_fqid: str):
     raise NotImplementedError()
 
 @api_view(["GET", "POST"])
+@authentication_classes([SessionAuthentication, BasicAuthentication])
+@permission_classes([IsAuthenticated])
 def commented_author_serial(request: Request, author_serial: int):
     raise NotImplementedError()
 
 @api_view(["GET"])
+@authentication_classes([SessionAuthentication, BasicAuthentication])
+@permission_classes([IsAuthenticated])
 def commented_author_fqid(request: Request, author_fqid: str):
     raise NotImplementedError()
 
 @api_view(["GET"])
+@authentication_classes([SessionAuthentication, BasicAuthentication])
+@permission_classes([IsAuthenticated])
 def commented_serial(request: Request, author_serial: int, comment_serial: int):
     raise NotImplementedError()
 
 @api_view(["GET"])
+@authentication_classes([SessionAuthentication, BasicAuthentication])
+@permission_classes([IsAuthenticated])
 def commented_fqid(request: Request, comment_fqid: str):
     raise NotImplementedError()
 
 @api_view(["GET"])
+@authentication_classes([SessionAuthentication, BasicAuthentication])
+@permission_classes([IsAuthenticated])
 def likes_entry_serial(request: Request, author_serial: int, entry_serial: int):
     raise NotImplementedError()
 
 @api_view(["GET"])
+@authentication_classes([SessionAuthentication, BasicAuthentication])
+@permission_classes([IsAuthenticated])
 def likes_entry_fqid(request: Request, entry_fqid: str):
     raise NotImplementedError()
 
 @api_view(["GET"])
+@authentication_classes([SessionAuthentication, BasicAuthentication])
+@permission_classes([IsAuthenticated])
 def likes_comment(request: Request, author_serial: int, entry_serial: int, comment_fqid: str):
     raise NotImplementedError()
 
 @api_view(["GET"])
+@authentication_classes([SessionAuthentication, BasicAuthentication])
+@permission_classes([IsAuthenticated])
 def liked_author_serial(request: Request, author_serial: int):
     raise NotImplementedError()
 
 @api_view(["GET"])
+@authentication_classes([SessionAuthentication, BasicAuthentication])
+@permission_classes([IsAuthenticated])
 def liked_author_fqid(reuqest: Request, author_fqid: str):
     raise NotImplementedError()
 
 @api_view(["GET"])
+@authentication_classes([SessionAuthentication, BasicAuthentication])
+@permission_classes([IsAuthenticated])
 def like_serial(request: Request, author_serial: int, like_serial: int):
     raise NotImplementedError()
 
 @api_view(["GET"])
+@authentication_classes([SessionAuthentication, BasicAuthentication])
+@permission_classes([IsAuthenticated])
 def like_fqid(request: Request, like_fqid: str):
     raise NotImplementedError()
