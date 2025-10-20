@@ -1,5 +1,37 @@
 window.addEventListener('load', main);
 
+function initLikeButtons(selector, csrfToken, type, likesElementGetter, likesElementFormatter) {
+    document.querySelectorAll(selector).forEach(btn => {
+        const liked = btn.dataset.liked === "True";
+        if (liked) btn.classList.add('liked');
+
+        btn.addEventListener('click', async () => {
+            const fqid = encodeURIComponent(btn.dataset.fqid);
+            const url = `/${type}/${fqid}/like`;
+
+            const response = await fetch(url, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/x-www-form-urlencoded',
+                    'X-CSRFToken': csrfToken
+                },
+                body: new URLSearchParams({ 'like': !btn.classList.contains('liked') }).toString()
+            });
+
+            if (!response.ok) return;
+
+            const json = await response.json();
+            btn.classList.toggle('liked');
+
+            // Find and update the like count element
+            const likesEl = likesElementGetter(btn);
+            if (likesEl) {
+                likesEl.textContent = likesElementFormatter(json['like_count']);
+            }
+        });
+    });
+}
+
 async function loadComments(entryFqid, csrfToken) {
     const url = `entry/${entryFqid}/comments`
 
@@ -34,46 +66,14 @@ async function initCommentSection(entryEl, entryFqid, csrfToken) {
             initCommentSection(entryEl, entryFqid, csrfToken);
         }
     });
+
+    initLikeButtons('.comment-like-btn', csrfToken, 'comment', (btn) => btn.closest('.comment-actions').querySelector('.comment-likes'), (count) => `${count}`);
 }
 
 function main() {
     const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]').value;
 
-    document.querySelectorAll('.entry-like-btn').forEach(likeBtn => {
-        const liked = likeBtn.dataset.liked === "True";
-        if (liked) {
-            likeBtn.classList.add('liked');
-        }
-        likeBtn.addEventListener('click', async () => {
-            const entryFqid = encodeURIComponent(likeBtn.dataset.fqid);
-
-            const url = `/entry/${entryFqid}/like`
-            const response = await fetch(url, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/x-www-form-urlencoded',
-                    'X-CSRFToken': csrfToken
-                },
-                body: new URLSearchParams({ 'like': !likeBtn.classList.contains('liked') }).toString()
-            });
-
-            if (response.ok) {
-                const json = await response.json();
-
-                if (likeBtn.classList.contains('liked')) {
-                    likeBtn.classList.remove('liked');
-                }
-                else {
-                    likeBtn.classList.add('liked');
-                }
-
-                const likesEl = likeBtn.closest('.post-card').querySelector('.likes');
-                if (likesEl) {
-                    likesEl.textContent = `👍 ${json['like_count']}`;
-                }
-            }
-        });
-    });
+    initLikeButtons('.entry-like-btn', csrfToken, 'entry', (btn) => btn.closest('.post-card').querySelector('.likes'), (count) => `👍 ${count}`);
 
     document.querySelectorAll('.comment-btn').forEach(commentBtn => {
         const entryFqid = encodeURIComponent(commentBtn.dataset.fqid);
