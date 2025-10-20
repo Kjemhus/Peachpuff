@@ -2,11 +2,12 @@ from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth import login
 from django.contrib.auth.forms import AuthenticationForm
 from django.contrib.auth.decorators import login_required
+from django.contrib.contenttypes.models import ContentType
 from django.db.models import Q
 from django.db.utils import IntegrityError
 from django.http import HttpResponse, JsonResponse
 from rest_framework import viewsets
-from .models import Author, Entry, EntryLike, Comment, CommentLike, Follow
+from .models import Author, Entry, Comment, Follow, Like
 from .serializers import AuthorSerializer
 from django.http import JsonResponse
 
@@ -30,7 +31,7 @@ def stream(request):
         Q(visibility='PUBLIC') |
         Q(visibility='FRIENDS', author__in=author_friends, deleted=False) |
         Q(visibility='UNLISTED', author__in=following, deleted=False), 
-    ).select_related('author').prefetch_related('entrylike_set').order_by('-updated_at') # order by attribute "updated_at" to see most recent edited version!
+    ).select_related('author').order_by('-updated_at') # order by attribute "updated_at" to see most recent edited version!
     
     # exclude author's own entries in their stream
     entries = entries.exclude(author=author)
@@ -46,8 +47,8 @@ def stream(request):
         
         entries_with_likes.append({
             'entry': entry,
-            'like_count': entry.entrylike_set.count(),
-            'liked': author.has_liked_entry(entry),
+            'like_count': Like.objects.filter(object=entry.fqid).count(),
+            'liked': author.has_liked_object(entry.fqid),
             'comment_count': entry.comment_set.count(),
             'content_type': content_type
         })
@@ -77,7 +78,7 @@ def create(request):
             # both accessed  october 18
             uploaded_file = request.FILES["image-content"]
             mime_type = uploaded_file.content_type
-            content_type = mime_type;
+            content_type = mime_type
             if mime_type.endswith("jpeg") or mime_type.endswith("png"):
                 content_type += ";base64"
             else:
@@ -143,16 +144,16 @@ def like_entry(request, fqid: str):
     author = get_object_or_404(Author, user=request.user)
     action_like = request.POST.get('like') == 'true'
     if action_like:
-        like = EntryLike(author=author, entry=entry)
+        like = Like(author=author, object=entry.fqid, object_type=ContentType.objects.get_for_model(Entry))
         try:
             like.save(base_url=f'{request.scheme}://{request.get_host()}')
         except IntegrityError: # already liked
             return HttpResponse(status=409)
     else:
-        EntryLike.objects.filter(author=author, entry=entry).delete()
+        Like.objects.filter(author=author, object=entry.fqid).delete()
 
     return JsonResponse({
-        'like_count': EntryLike.objects.filter(entry=entry).count()
+        'like_count': Like.objects.filter(object=entry.fqid).count()
     }, status=200)
 
 def get_comments_info(author, entry):
@@ -160,8 +161,8 @@ def get_comments_info(author, entry):
     for comment_obj in entry.comment_set.all().order_by('-published'):
         comments.append({
             'comment': comment_obj,
-            'like_count': comment_obj.commentlike_set.count(),
-            'liked': author.has_liked_comment(comment_obj)
+            'like_count': Like.objects.filter(object=comment_obj.fqid).count(),
+            'liked': author.has_liked_object(comment_obj.fqid)
         })
     return comments
 
@@ -203,16 +204,16 @@ def like_comment(request, fqid: str):
     author = get_object_or_404(Author, user=request.user)
     action_like = request.POST.get('like') == 'true'
     if action_like:
-        like = CommentLike(author=author, comment=comment)
+        like = Like(author=author, object=comment.fqid, object_type=ContentType.objects.get_for_model(Comment))
         try:
             like.save(base_url=f'{request.scheme}://{request.get_host()}')
         except IntegrityError: # already liked
             return HttpResponse(status=409)
     else:
-        CommentLike.objects.filter(author=author, comment=comment).delete()
+        Like.objects.filter(author=author, object=comment.fqid).delete()
 
     return JsonResponse({
-        'like_count': CommentLike.objects.filter(comment=comment).count()
+        'like_count': Like.objects.filter(object=comment.fqid).count()
     }, status=200)
 
 def login_view(request):
