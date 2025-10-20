@@ -26,8 +26,12 @@
                 <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-ellipsis-vertical-icon lucide-ellipsis-vertical"><circle cx="12" cy="12" r="1"/><circle cx="12" cy="5" r="1"/><circle cx="12" cy="19" r="1"/></svg>
             </button>
         </div>
-        
         <div class="post-content">
+            <div class="post-content-header">
+                <h1> {{ item.entry.title }} </h1>
+                <p> {{ item.entry.description }} </p>
+            </div>
+        
             {% if item.content_type == "image" %}
             <img src="data:{{ item.entry.content_type }},{{ item.entry.content }}" alt="Image Post" style="display:block; margin:0px auto; max-width:100%; height:auto;" />
             {% elif item.content_type == "markdown" %}

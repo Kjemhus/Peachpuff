@@ -61,6 +61,21 @@
     background-color: #f0f2f5;
 }
 
+.post-content-header {
+    padding: 10px 0px;
+    margin-bottom: 10px;
+    border-bottom: 1px solid #e4e6e9;
+}
+
+.post-content-header h1 {
+    font-size: 20px;
+    font-weight: 600;
+}
+
+.post-content-header p {
+
+}
+
 .post-content {
     padding: 0 16px 16px;
 }
