@@ -38,10 +38,71 @@ class LikeSerializer(serializers.ModelSerializer):
         model = Like
         fields = ['type', 'author', 'published', 'id', 'object']
 
-class EntrySerializer(serializers.Serializer):
+class EntrySerializer(serializers.ModelSerializer):
+    type = serializers.CharField(default='entry')
+    id = serializers.URLField(source='fqid')
+    web = serializers.SerializerMethodField()
+    contentType = serializers.CharField(source='content_type')
+    author = AuthorSerializer(read_only=True)
+    comments = serializers.SerializerMethodField()
+    likes = serializers.SerializerMethodField()
+
+    def get_likes(self, obj):
+        request = self.context.get('request')
+        paginator = StandardResultsSetPagination()
+        likes_qs = Like.objects.filter(
+            object=obj.fqid,
+            object_type=ContentType.objects.get_for_model(Comment)
+        ).order_by('-published').all()
+        page = paginator.paginate_queryset(likes_qs, request)
+
+        author_fqid = obj.author.fqid
+        web_url = author_fqid.replace('/api/', '/', 1)
+        response = paginator.get_paginated_response(
+            LikeSerializer(page, many=True, context=self.context).data,
+            'likes',
+            f'{author_fqid}/liked',
+            web_url
+        )
+        return response.data
+    
+    def get_comments(self, obj):
+        request = self.context.get('request')
+        paginator = StandardResultsSetPagination()
+        comments_qs = Comment.objects.filter(
+            entry=obj,
+        ).order_by('-published').all()
+        page = paginator.paginate_queryset(comments_qs, request)
+
+        author_fqid = obj.author.fqid
+        web_url = author_fqid.replace('/api/', '/', 1)
+        response = paginator.get_paginated_response(
+            CommentSerializer(page, many=True, context=self.context).data,
+            'comments',
+            f'{author_fqid}/liked',
+            web_url
+        )
+        return response.data
+
+    def get_web(self, obj):
+        web_url = obj.fqid.replace('/api/', '/', 1)
+        return web_url
+
     class Meta:
         model = Entry
-        fields = ['author', 'title', 'description', 'content_type', 'visibility']
+        fields = ['type',
+                  'title',
+                  'id',
+                  'web',
+                  'description',
+                  'contentType',
+                  'content',
+                  'author',
+                  'comments',
+                  'likes',
+                  'published',
+                  'visibility'
+                  ]
 
 
 class CommentSerializer(serializers.ModelSerializer):
