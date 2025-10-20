@@ -58,7 +58,7 @@
                         <span class="request-name">{{ request.follower.id }}</span>
                         <div class="request-actions">
                             <button class="accept-btn" data-request-id="{{ request.id }}" >Accept</button>
-                            <button class="reject-btn" data-follower-id="{{ request }}" >Reject</button>
+                            <button class="reject-btn" data-request-id="{{ request.id }}" >Reject</button>
                         </div>
                     </div>
                 {% empty %}
@@ -71,7 +71,7 @@
                 // Script to handel the action of request button being accepted or rejected
 
                 const acceptButtons = document.querySelectorAll('.accept-btn');
-                const regectButtons = document.querySelectorAll('.reject-btn');
+                const rejectButtons = document.querySelectorAll('.reject-btn');
 
                 // Helper function to get the CSRF token from cookies
                 //The following geCookie() was written with completion assistance from Google, Gemini, 2025-10-18
@@ -131,14 +131,40 @@
                     });
                 });
 
-                //TODO: FINISH Handeling of REJECT button
-                regectButtons.forEach(button => {
-                    button.addEventListener('click', (event) => {    
-                        const followerId = event.target.dataset.followerId;
-                        const row = event.target.closest('.request-row');
-                        console.log('Regect button clicked for follower ID:', followerId);
+                //Handels the REJECT BUTTON
+                rejectButtons.forEach(button => {
+                    button.addEventListener('click', (event) => {   
+
+                        // Get the ID from the data attribute of the clicked button
+                        let followerId = event.target.dataset.requestId;
+
+                        console.log('Reject button clicked for follower ID:', followerId)
+
+                        // Determine the url of the view we want to go to
+                        const url = `/reject_request/${followerId}/`;
+                        
+                        //The following fetch() api call was written with completion assistance from Google, Gemini, 2025-10-18
+                        fetch(url, {
+                            method: 'POST', // Use POST for actions that change data
+                            headers: {
+                                'X-CSRFToken': csrftoken, // Add the security token
+                                'Content-Type': 'application/json'
+                            }
+                        }).then(response => response.json())
+                        .then(data => {
+                                console.log('Success:', data);
+                                // The following closet() was written with completion assistance from Google, Gemini, 2025-10-18
+                                // use closet() inorder to hide the row in hover box after a successful response
+                                event.target.closest('.request-row').style.display = 'none';
+
+                                // Update out on-screen elements after we get a response for rejecting a follow request
+                                const request_num = document.getElementById('requests_num');
+
+                                request_num.textContent = `${data.request_count} `;
+                            });
                     });
                 });
+                
             </script>
             <!-- End of IF statement for the Request property. Only show if user is logged in and on their page -->
             {% endif %}

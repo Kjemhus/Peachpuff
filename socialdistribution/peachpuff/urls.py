@@ -4,7 +4,6 @@ from . import views, apis
 urlpatterns = [
     path('', views.stream, name='stream'),
     path('create/', views.create, name='create'),
-    path('accept_request/<str:request_id>/', views.accept_request, name='accept_request'),
     path('profile/<str:username>/', views.profile, name='profile'),
     path('profile/<str:username>/edit/', views.edit_profile, name='edit_profile'),
     path('login/', views.login_view, name='login'),
@@ -12,6 +11,10 @@ urlpatterns = [
     path('register/', views.register, name='register'),
     path('entry/<path:fqid>/like', views.like_entry, name='like_entry'),
     path('entry/<path:fqid>/comment', views.comment_entry, name='comment_entry'),
+
+    #Followers
+    path('accept_request/<str:request_id>/', views.accept_request, name='accept_request'),
+    path('reject_request/<str:request_id>/', views.reject_request, name='reject_request'),
 
     # APIs
     
