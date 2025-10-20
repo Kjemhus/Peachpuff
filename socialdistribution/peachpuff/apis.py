@@ -6,6 +6,9 @@ from django.contrib.contenttypes.models import ContentType
 from rest_framework.authentication import SessionAuthentication, BasicAuthentication
 from rest_framework.permissions import IsAuthenticated
 from rest_framework import status
+from django.http import FileResponse
+from io import BytesIO
+import base64
 from .models import Author, Like, Entry, Comment
 from .serializers import AuthorSerializer, EntrySerializer, LikeSerializer, StandardResultsSetPagination, CommentSerializer
 from django.contrib.auth.models import User
@@ -106,7 +109,7 @@ def handle_author_entry(request, AUTHOR_SERIAL, ENTRY_SERIAL):
             data = request.data
             serializer = EntrySerializer(entry, data=data, partial=True, context={'request': request})
             if serializer.is_valid():
-                serializer.save()
+                serializer.save(base_url=f'{request.scheme}://{request.get_host()}')
                 return Response(serializer.data, status=status.HTTP_200_OK)
             else:
                 return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
@@ -171,35 +174,27 @@ def get_author_image_entry(request, AUTHOR_SERIAL, ENTRY_SERIAL):
     # service/api/authors/{AUTHOR_SERIAL}/entries/{ENTRY_SERIAL}/image
     author = get_object_or_404(Author, pk=AUTHOR_SERIAL)
     entry = get_object_or_404(Entry, pk=ENTRY_SERIAL)
-
-  
-    if request.method == 'GET':
-        if entry.visibility == "FRIENDS" or entry.visibility == "Friends":
-            if request.user != author.user:
-                return Response({'error': 'Permission denied — Friends only'}, status=403)
-        if entry.visibility == "DELETED" or entry.visibility == "Deleted":
-            return Response(status=status.HTTP_400_BAD_REQUEST)
-
-        return Response(EntrySerializer(entry, context={'request': request}).data)
-
-    else:
-       # we don't want the author to post or edit if not the correct user
+    if not (entry.content_type.startswith("image/") or entry.content_type.startswith("application/")):
+        return Response({"status": "not an image"}, status=status.HTTP_404_NOT_FOUND)
+    if entry.visibility == "FRIENDS" or entry.visibility == "Friends":
         if request.user != author.user:
-            return Response({'error': 'Permission denied — Wrong user'}, status=403)
+            return Response({'error': 'Permission denied — Friends only'}, status=403)
+    if entry.visibility == "DELETED" or entry.visibility == "Deleted":
+        return Response(status=status.HTTP_400_BAD_REQUEST)
 
-        if request.method == 'DELETE':
-            entry.deleted = True
-            entry.save(update_fields=['deleted'])
-            return Response({'message': 'Entry successfully deleted'}, status=status.HTTP_204_NO_CONTENT)
+    if not entry.content:
+        return Response({"status": "bad content"}, status=status.HTTP_404_NOT_FOUND)
 
-        elif request.method == 'PUT':
-            data = request.data
-            serializer = EntrySerializer(entry, data=data, partial=True, context={'request': request})
-            if serializer.is_valid():
-                serializer.save()
-                return Response(serializer.data, status=status.HTTP_200_OK)
-            else:
-                return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+    content_str = entry.content.strip()
+    # ensure padding is good, it should be, but might as well check
+    missing_padding = len(content_str) % 4
+    if missing_padding:
+        content_str += '=' * (4 - missing_padding)
+    try:
+        image_bytes = base64.b64decode(content_str)
+        return FileResponse(BytesIO(image_bytes), content_type=entry.content_type)
+    except Exception:
+        return Response({"status": "invalid image data"}, status=status.HTTP_400_BAD_REQUEST)
 
 
 @api_view(['GET'])
@@ -207,7 +202,33 @@ def get_author_image_entry(request, AUTHOR_SERIAL, ENTRY_SERIAL):
 @permission_classes([IsAuthenticated])
 def get_image_entry(request, ENTRY_FQID):
     # service/api/entries/{ENTRY_FQID}/image
-    pass
+    entry = get_object_or_404(Entry, fqid=ENTRY_FQID)
+    author = entry.author
+    if not entry.content_type.startswith("image/") or not entry.content_type.startswith("application/"):
+        return Response({"status": "not an image"}, status=status.HTTP_404_NOT_FOUND)
+  
+    if entry.visibility == "FRIENDS" or entry.visibility == "Friends":
+        if request.user != author.user:
+            return Response({'error': 'Permission denied — Friends only'}, status=403)
+    if entry.visibility == "DELETED" or entry.visibility == "Deleted":
+        return Response(status=status.HTTP_400_BAD_REQUEST)
+
+    if entry.content_type.startswith("image/") or entry.content_type.startswith("application/"):
+        return Response({"status": "not an image"}, status=status.HTTP_404_NOT_FOUND)
+
+    if not entry.content:
+        return Response({"status": "bad content"}, status=status.HTTP_404_NOT_FOUND)
+    
+    content_str = entry.content.strip()
+    # ensure padding is good, it should be, but might as well check
+    missing_padding = len(content_str) % 4
+    if missing_padding:
+        content_str += '=' * (4 - missing_padding)
+    try:
+        image_bytes = base64.b64decode(content_str)
+        return FileResponse(BytesIO(image_bytes), content_type=entry.content_type)
+    except Exception:
+        return Response({"status": "invalid image data"}, status=status.HTTP_400_BAD_REQUEST)
 
 
 # Inbox
