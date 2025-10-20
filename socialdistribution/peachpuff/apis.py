@@ -80,14 +80,35 @@ def handle_author_entry(request, AUTHOR_SERIAL, ENTRY_SERIAL):
     # DElETE: (local) removes a local entry, must be authenticated locally
     # PUT: (local) update an entry, local entries must be authenticated locally
     author = get_object_or_404(Author, pk=AUTHOR_SERIAL)
-    if request.user != author.user:
-            return Response({'error': 'Permission denied — cannot post as another author'}, status=403)
+    entry = get_object_or_404(Entry, pk=ENTRY_SERIAL)
+
     if request.method == 'GET':
-        pass
-    elif request.method == 'DELETE':
-        pass
-    elif request.method == 'PUT':
-        pass
+        if entry.visibility == "FRIENDS" or entry.visibility == "Friends":
+            if request.user != author.user:
+                return Response({'error': 'Permission denied — Friends only'}, status=403)
+        if entry.visibility == "DELETED" or entry.visibility == "Deleted":
+            return Response(status=status.HTTP_400_BAD_REQUEST)
+
+        return Response(EntrySerializer(entry, context={'request': request}).data)
+
+    else:
+       # we don't want the author to post or edit if not the correct user
+        if request.user != author.user:
+            return Response({'error': 'Permission denied — Wrong user'}, status=403)
+
+        if request.method == 'DELETE':
+            entry.deleted = True
+            entry.save(update_fields=['deleted'])
+            return Response({'message': 'Entry successfully deleted'}, status=status.HTTP_204_NO_CONTENT)
+
+        elif request.method == 'PUT':
+            data = request.data
+            serializer = EntrySerializer(entry, data=data, partial=True, context={'request': request})
+            if serializer.is_valid():
+                serializer.save()
+                return Response(serializer.data, status=status.HTTP_200_OK)
+            else:
+                return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
 
 @api_view(['GET'])
@@ -97,7 +118,14 @@ def handle_entry(request, ENTRY_FQID):
     # service/api/entries/{ENTRY_FQID}
     # GET: (local and remote) get public entry  whos URL is ENTRY_FQID
     # friends only must be authenticated
-    pass
+    entry = get_object_or_404(Entry, fqid=ENTRY_FQID)
+    if entry.visibility == "FRIENDS" or entry.visibility == "Friends":
+        author = entry.author
+        if request.user != author.user:
+            return Response({'error': 'Permission denied — Friends only'}, status=403)
+
+    return Response(EntrySerializer(entry, context={'request': request}).data)
+        
 
 
 @api_view(['GET', 'POST'])
@@ -108,7 +136,16 @@ def handle_author_entries(request, AUTHOR_SERIAL):
     # GET: (local and remote) gets all entries from author (paginated)
     # POST: (local) creates a new entry
     if request.method == 'GET':
-        pass
+        author = get_object_or_404(Author, pk=AUTHOR_SERIAL)
+        paginator = StandardResultsSetPagination()
+        page = paginator.paginate_queryset(
+            Entry.objects.filter(author=author).order_by('-published').all(),
+            request)
+
+        return paginator.get_paginated_response(
+            EntrySerializer(page, many=True, context={'request': request}).data,
+            type='entries',
+        )
     elif request.method == 'POST': # where we create an entry
         author = get_object_or_404(Author, pk=AUTHOR_SERIAL)
         if request.user != author.user:
@@ -131,7 +168,38 @@ def handle_author_entries(request, AUTHOR_SERIAL):
 @permission_classes([IsAuthenticated])
 def get_author_image_entry(request, AUTHOR_SERIAL, ENTRY_SERIAL):
     # service/api/authors/{AUTHOR_SERIAL}/entries/{ENTRY_SERIAL}/image
-    pass
+    author = get_object_or_404(Author, pk=AUTHOR_SERIAL)
+    entry = get_object_or_404(Entry, pk=ENTRY_SERIAL)
+
+  
+    if request.method == 'GET':
+        if entry.visibility == "FRIENDS" or entry.visibility == "Friends":
+            if request.user != author.user:
+                return Response({'error': 'Permission denied — Friends only'}, status=403)
+        if entry.visibility == "DELETED" or entry.visibility == "Deleted":
+            return Response(status=status.HTTP_400_BAD_REQUEST)
+
+        return Response(EntrySerializer(entry, context={'request': request}).data)
+
+    else:
+       # we don't want the author to post or edit if not the correct user
+        if request.user != author.user:
+            return Response({'error': 'Permission denied — Wrong user'}, status=403)
+
+        if request.method == 'DELETE':
+            entry.deleted = True
+            entry.save(update_fields=['deleted'])
+            return Response({'message': 'Entry successfully deleted'}, status=status.HTTP_204_NO_CONTENT)
+
+        elif request.method == 'PUT':
+            data = request.data
+            serializer = EntrySerializer(entry, data=data, partial=True, context={'request': request})
+            if serializer.is_valid():
+                serializer.save()
+                return Response(serializer.data, status=status.HTTP_200_OK)
+            else:
+                return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
 
 @api_view(['GET'])
 @authentication_classes([SessionAuthentication, BasicAuthentication])
