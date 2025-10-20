@@ -71,6 +71,17 @@ async function initCommentSection(entryEl, entryFqid, csrfToken) {
     initLikeButtons('.comment-like-btn', csrfToken, 'comment', (btn) => btn.closest('.comment-actions').querySelector('.comment-likes'), (count) => `${count}`);
 }
 
+function initPostMenus() {
+    // Close post menus when clicking outside
+    document.addEventListener('click', (e) => {
+        document.querySelectorAll('.post-menu[open]').forEach(menu => {
+            if (!menu.contains(e.target)) {
+                menu.removeAttribute('open');
+            }
+        });
+    });
+}
+
 function main() {
     const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]').value;
 
@@ -93,4 +104,6 @@ function main() {
             }
         });
     });
+
+    initPostMenus();
 }
