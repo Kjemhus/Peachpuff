@@ -197,7 +197,7 @@ def accept_request(request, request_id):
     follow_request.status = "ACCEPTED"
     follow_request.save() 
 
-    author = Author.objects.get(display_name=request.user)
+    author = Author.objects.get(id=request.user)
 
     # User our getter methods we defined in models Author
     new_follower_count = author.follower_count()
