@@ -4,6 +4,8 @@ from . import views, apis
 urlpatterns = [
     path('', views.stream, name='stream'),
     path('create/', views.create, name='create'),
+    path('entry/<int:entry_id>/edit/', views.edit_entry, name='edit_entry'),
+    path('entry/<int:entry_id>/delete/', views.delete_entry, name='delete_entry'),
     path('accept_request/<str:request_id>/', views.accept_request, name='accept_request'),
     path('profile/<str:username>/', views.profile, name='profile'),
     path('profile/<str:username>/edit/', views.edit_profile, name='edit_profile'),

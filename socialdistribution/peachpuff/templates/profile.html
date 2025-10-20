@@ -171,9 +171,22 @@
                         <span class="post-time">{{ entry.published|timesince }} ago</span>
                     </div>
                 </div>
-                <button class="post-menu">
+                <!-- Edit/Delete menu for owner -->
+                <details class="post-menu">
+                  <summary>                    
                     <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-ellipsis-vertical-icon lucide-ellipsis-vertical"><circle cx="12" cy="12" r="1"/><circle cx="12" cy="5" r="1"/><circle cx="12" cy="19" r="1"/></svg>
-                </button>
+                </svg>
+                  </summary>
+                  <ul class="post-menu-list">
+                    <li><a href="{% url 'edit_entry' entry.id %}">✏️ Edit</a></li>
+                    <li>
+                      <form method="post" action="{% url 'delete_entry' entry.id %}" style="display:inline;">
+                        {% csrf_token %}
+                        <button type="submit" onclick="return confirm('Delete this post?');" class="link-like-button">🗑️ Delete</button>
+                      </form>
+                    </li>
+                  </ul>
+                </details>
             </div>
 
             <div class="post-content">
