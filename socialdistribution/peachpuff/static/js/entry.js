@@ -40,7 +40,14 @@ async function loadComments(entryFqid, csrfToken) {
         headers: {
             'X-CSRFToken': csrfToken
         },
-    }).then(response => response.text());
+    }).then(response => { 
+        if(response.ok) { 
+            return response.text();
+        } 
+        else {
+            return null;
+        }
+    });
 }
 
 async function initCommentSection(entryEl, entryFqid, csrfToken) {
@@ -59,8 +66,8 @@ async function initCommentSection(entryEl, entryFqid, csrfToken) {
             },
             body: new URLSearchParams({ 'content_type': 'text/plain', 'content': commentInput.value.trim()}).toString()
         });
-        commentInput.value = '';
         if (response.ok) {
+            commentInput.value = '';
             const json = await response.json();
             commentList.outerHTML = json['html'];
             entryEl.querySelector('.comments-shares').innerText = `${json['comment_count']} comments`;
@@ -93,8 +100,11 @@ function main() {
         commentBtn.addEventListener('click', async () => {
             const placeholder = entryEl.querySelector('.comment-placeholder')
             if (placeholder) {
-                placeholder.outerHTML = await loadComments(entryFqid, csrfToken);
-                initCommentSection(entryEl, entryFqid, csrfToken);
+                const comments = await loadComments(entryFqid, csrfToken);
+                if(comments) {
+                    placeholder.outerHTML = comments;
+                    initCommentSection(entryEl, entryFqid, csrfToken);
+                }
             }
             else {
                 const commentList = entryEl.querySelector('.comment-list');

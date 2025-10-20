@@ -26,6 +26,13 @@ urlpatterns = [
     path('api/authors/<str:author_pk>/followers/', apis.follower_list, name='follower-list'),
     path('api/authors/<str:author_pk>/followers/<path:foreign_author_fqid>', apis.specific_follower, name='specific-follower'),
     
+    # APIs
+
+    # Profile
+    path('api/authors/', apis.author_list, name='author_list'),
+    path('api/authors/<str:author_serial>/', apis.author_serial, name='author_serial'),
+    path('api/authors/<path:author_fqid>/', apis.author_fqid, name='author_fqid'),
+
     # Inbox
     path('api/authors/<str:author_serial>/inbox', apis.inbox, name='inbox'),
 
