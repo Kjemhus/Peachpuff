@@ -1,7 +1,9 @@
 from rest_framework import serializers
 from rest_framework.response import Response
 from rest_framework.pagination import PageNumberPagination
-from .models import Author, Entry, Like
+from .models import Author, Entry, Like, Comment
+
+from django.contrib.contenttypes.models import ContentType
 
 class StandardResultsSetPagination(PageNumberPagination):
     page_query_param = 'page'
@@ -40,3 +42,40 @@ class EntrySerializer(serializers.Serializer):
     class Meta:
         model = Entry
         fields = ['author', 'title', 'description', 'content_type', 'visibility']
+
+
+class CommentSerializer(serializers.ModelSerializer):
+    type = serializers.CharField(default='comment')
+    id = serializers.URLField(source='fqid')
+    author = AuthorSerializer(read_only=True)
+    comment = serializers.CharField(source='content')
+    likes = serializers.SerializerMethodField();
+
+    def get_likes(self, obj):
+        request = self.context.get('request')
+        paginator = StandardResultsSetPagination()
+        likes_qs = Like.objects.filter(
+            object=obj.fqid,
+            object_type=ContentType.objects.get_for_model(Comment)
+        ).all()
+        page = paginator.paginate_queryset(likes_qs, request)
+
+        author_fqid = obj.author.fqid
+        web_url = author_fqid.replace('/api/', '/', 1)
+        response = paginator.get_paginated_response(
+            LikeSerializer(page, many=True, context=self.context).data,
+            'likes',
+            f'{author_fqid}/liked',
+            web_url
+        )
+        return response.data
+
+    class Meta:
+        model = Comment
+        fields = ['type', 'author', 'comment', 'content_type', 'published', 'id', 'entry', 'likes']
+
+"""
+paginator = StandardResultsSetPagination()
+    page = paginator.paginate_queryset(Like.objects.filter(object=comment_fqid, object_type=ContentType.objects.get_for_model(Comment)).all(), request)
+    return paginator.get_paginated_response(likeserializer(page, many=true).data, 'likes', f'{author.fqid}/liked', author.fqid.replace('/api/', '/', 1))
+"""
