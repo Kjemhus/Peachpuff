@@ -1,9 +1,8 @@
-from django.test import TestCase, RequestFactory
+from django.test import RequestFactory
 from rest_framework.test import APITestCase
 from peachpuff.models import Author
 from django.contrib.auth.models import User
-from peachpuff.models import Entry, Comment, Like
-from peachpuff.models import Follow
+from peachpuff.models import Entry, Comment, Like, Follow
 from django.contrib.contenttypes.models import ContentType
 import urllib.parse
 
