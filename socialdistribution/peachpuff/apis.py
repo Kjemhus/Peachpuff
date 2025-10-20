@@ -11,6 +11,8 @@ from django.contrib.auth.models import User
 from .serializers import AuthorSerializer, EntrySerializer
 
 @api_view(['GET', 'PUT'])
+@authentication_classes([SessionAuthentication, BasicAuthentication])
+@permission_classes([IsAuthenticated])
 def handle_author_profile(request, AUTHOR_SERIAL):
     """
     GET: Return public JSON representation of an author's profile.
@@ -39,6 +41,8 @@ def handle_author_profile(request, AUTHOR_SERIAL):
     
 
 @api_view(['GET'])
+@authentication_classes([SessionAuthentication, BasicAuthentication])
+@permission_classes([IsAuthenticated])
 def handle_author_list(request):
     """
     GET: Return a paginated list of authors hosted on this node.

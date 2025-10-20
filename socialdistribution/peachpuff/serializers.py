@@ -3,7 +3,7 @@ from .models import Author, Entry
 
 class AuthorSerializer(serializers.ModelSerializer):
     type = serializers.CharField(default="author")
-    id = serializers.SerializerMethodField()
+    id = serializers.URLField(source="fqid")
     host = serializers.SerializerMethodField()
     displayName = serializers.CharField(source="display_name")
     github = serializers.CharField(source="github_url")
@@ -14,13 +14,6 @@ class AuthorSerializer(serializers.ModelSerializer):
         model = Author
         fields = ['type', 'id', 'host', 'displayName', 'github', 'profileImage', 'web']
         read_only_fields = ['type', 'id', 'web', 'user', 'is_admin']
-
-    # Return the full API URL for the author
-    # Format: "http://<node>/api/authors/<id>"
-    def get_id(self, author_obj):
-        request = self.context.get("request")
-        base_url = request.build_absolute_uri("/").rstrip("/")
-        return f"{base_url}/api/authors/{author_obj.id}/"
     
     # Return the full API URL for the author's node
     # Format: "http://<node>/api/"

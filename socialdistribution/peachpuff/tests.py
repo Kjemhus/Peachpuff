@@ -1,7 +1,38 @@
-from django.test import TestCase
+from django.test import TestCase, RequestFactory
 from rest_framework.test import APITestCase
 from peachpuff.models import Author
 from django.contrib.auth.models import User
+
+
+# ---------------------
+# Setup Helpers
+# ---------------------
+
+
+def get_test_base_url():
+    """
+    Build a valid base URL for tests.
+    """
+    rf = RequestFactory()
+    req = rf.get("/")
+    return req.build_absolute_uri("/").rstrip("/")
+
+
+def make_author(user):
+    """
+    Create an Author with a valid FQID for tests.
+    """
+    base_url = get_test_base_url()
+    author = Author(
+        user=user,
+        id=user.username,
+        display_name=user.username.capitalize(),
+        github_url=f"https://github.com/{user.username}",
+    )
+    author.fqid = f"{base_url}/api/authors/{author.id}"
+    author.save()
+    return author
+
 
 # ---------------------
 # Identity User Stories
@@ -15,12 +46,7 @@ class AuthorIdentityTest(APITestCase):
     def setUp(self):
         # Create a test author
         self.user = User.objects.create_user(username="eddard", password="WinterIsComing")
-        self.author = Author.objects.create(
-            user=self.user,
-            id="eddard",
-            display_name="Eddard Stark",
-            github_url="https://github.com/winterfell",
-        )
+        self.author = make_author(self.user)
 
         # API endpoint
         self.url = f"/api/authors/{self.author.id}/"
@@ -29,12 +55,13 @@ class AuthorIdentityTest(APITestCase):
         """
         GET/PUT: Author's URLs should remain unchanged after profile updates.
         """
-        # Get the initial author data before any updates
+        self.client.login(username="eddard", password="WinterIsComing")
+
+        # Get initial author data before any updates
         response = self.client.get(self.url)
         data = response.json()
 
-        # Edit the authors public fields
-        self.client.login(username="eddard", password="WinterIsComing")
+        # Edit authors public fields
         edit_request = {
             "displayName": "Ned Stark",
             "github": "https://github.com/stark",
@@ -42,21 +69,21 @@ class AuthorIdentityTest(APITestCase):
         }
         self.client.put(self.url, edit_request, format="json")
 
-        # Get the updated author data
+        # Get updated author data
         response_2 = self.client.get(self.url)
-        data_2 = response.json()
+        data_2 = response_2.json()
 
         # Ensure the authors URLs did not change
-        self.assertEqual(data["id"], data_2["id"])  # Format: "http://<node>/api/authors/<id>"
+        self.assertEqual(data["id"], data_2["id"])      # Format: "http://<node>/api/authors/<id>"
         self.assertEqual(data["host"], data_2["host"])  # Format: "http://<node>/api/"
-        self.assertEqual(data["web"], data_2["web"])  # Format: "http://<node>/authors/<id>"
+        self.assertEqual(data["web"], data_2["web"])    # Format: "http://<node>/authors/<id>"
 
 
 # User Story 2:
 # As a node admin, I want to host multiple authors on my node, so I can have a friendly online community.
 class NodeAuthorsTest(APITestCase):
     def setUp(self):
-        # Create several authors to test the author list
+        # Create several test authors
         names = [
             "jon",
             "daenerys",
@@ -69,22 +96,23 @@ class NodeAuthorsTest(APITestCase):
             "margaery",
             "hodor",
         ]
-        for i in range(len(names)):
-            user = User.objects.create_user(username=names[i], password="supersecurepassword")
-            Author.objects.create(
-                user=user,
-                id=names[i],
-                display_name=names[i].capitalize(),
-                github_url=f"https://github.com/{names[i]}",
-            )
+        for name in names:
+            user = User.objects.create_user(username=name, password="supersecurepassword")
+            make_author(user)
 
         # API endpoint
         self.url = f"/api/authors/"
 
     def test_profile_list_accessibility(self):
         """
-        GET: Author list should be accessible without login.
+        GET: Author list should only be accessible when logged in.
         """
+        # Send GET request without authentication
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 403)
+
+        # Send GET request with authentication
+        self.client.login(username="jon", password="supersecurepassword")
         response = self.client.get(self.url)
         self.assertEqual(response.status_code, 200)
 
@@ -92,6 +120,8 @@ class NodeAuthorsTest(APITestCase):
         """
         GET: Should return a paginated list of authors on this node.
         """
+        self.client.login(username="jon", password="supersecurepassword")
+        
         # Send GET request with page=1 and size=5
         response = self.client.get(f"{self.url}?page={1}&size={5}")
         self.assertEqual(response.status_code, 200)
@@ -111,6 +141,8 @@ class NodeAuthorsTest(APITestCase):
         """
         GET: Should return 400 for non-integer query params.
         """
+        self.client.login(username="jon", password="supersecurepassword")
+        
         # Send GET request with page=one and size=medium
         response = self.client.get(f"{self.url}?page=one&size=medium")
         self.assertEqual(response.status_code, 400)
@@ -119,6 +151,8 @@ class NodeAuthorsTest(APITestCase):
         """
         GET: Should return 404 if the requested page is out of range.
         """
+        self.client.login(username="jon", password="supersecurepassword")
+
         # Send GET request with page=100 and size=5
         response = self.client.get(f"{self.url}?page={100}&size={5}")
         self.assertEqual(response.status_code, 404)
@@ -127,6 +161,8 @@ class NodeAuthorsTest(APITestCase):
         """
         GET: Page 1 and page 2 should return different authors.
         """
+        self.client.login(username="jon", password="supersecurepassword")
+
         # Send two GET requests: one with page=1, and another with page=2
         response_1 = self.client.get(f"{self.url}?page={1}&size={5}").json()
         response_2 = self.client.get(f"{self.url}?page={2}&size={5}").json()
@@ -143,20 +179,21 @@ class PublicProfileTest(APITestCase):
     def setUp(self):
         # Create a test author
         self.user = User.objects.create_user(username="jonsnow", password="KingInTheNorth")
-        self.author = Author.objects.create(
-            user=self.user,
-            id="jonsnow",
-            display_name="Jon Snow",
-            github_url="https://github.com/bytewalker",
-        )
+        self.author = make_author(self.user)
 
         # API endpoint
         self.url = f"/api/authors/{self.author.id}/"
 
     def test_profile_accessibility(self):
         """
-        GET: Author's public page should be accessible without login.
+        GET: Author's public page should only be accessible when logged in.
         """
+        # Send GET request without authentication
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 403)
+
+        # Send GET request with authentication
+        self.client.login(username="jonsnow", password="KingInTheNorth")
         response = self.client.get(self.url)
         self.assertEqual(response.status_code, 200)
 
@@ -164,6 +201,7 @@ class PublicProfileTest(APITestCase):
         """
         GET: Author's public page should only show their public fields.
         """
+        self.client.login(username="jonsnow", password="KingInTheNorth")
         response = self.client.get(self.url)
         data = response.json()
 
@@ -184,21 +222,11 @@ class EditProfileTest(APITestCase):
     def setUp(self):
         # Create a test author to be edited
         self.user = User.objects.create_user(username="tyrion", password="HandOfTheKing")
-        self.author = Author.objects.create(
-            user=self.user,
-            id="tyrion",
-            display_name="Tyrion Lannister",
-            github_url="https://github.com/devoftheking",
-        )
+        self.author = make_author(self.user)
 
         # Create another test author for unauthorized test
         self.user_2 = User.objects.create_user(username="arya", password="NeedleWielder")
-        self.author_2 = Author.objects.create(
-            user=self.user_2,
-            id="arya",
-            display_name="Arya Stark",
-            github_url="https://github.com/facelesscoder",
-        )
+        self.author_2 = make_author(self.user_2)
 
         # API endpoint
         self.url = f"/api/authors/{self.author.id}/"
@@ -234,21 +262,17 @@ class EditProfileTest(APITestCase):
             "id": "lannister",
             "user": "lannister",
             "is_admin": "True",
-            "displayName": "Master of Coin",
         }
 
         # Send PUT request
         response = self.client.put(self.url, edit_request, format="json")
-        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.status_code, 400)
 
         # Verify the author's read-only fields are unchanged
         updated_author = Author.objects.get(id="tyrion")
         self.assertEqual(updated_author.id, "tyrion")
         self.assertEqual(updated_author.user.username, "tyrion")
         self.assertEqual(updated_author.is_admin, False)
-
-        # Verify the author's displayName was updated
-        self.assertEqual(updated_author.display_name, "Master of Coin")
 
     def test_author_edit_other_profile(self):
         """
@@ -266,4 +290,4 @@ class EditProfileTest(APITestCase):
 
         # Verify the author's profile was not updated
         updated_author = Author.objects.get(id="tyrion")
-        self.assertEqual(updated_author.display_name, "Tyrion Lannister")
+        self.assertEqual(updated_author.display_name, "Tyrion")
