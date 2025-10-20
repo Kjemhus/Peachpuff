@@ -54,9 +54,12 @@ class Author(BaseObjectModel):
     def following_count(self):
         return Follow.objects.filter(follower=self, status="ACCEPTED").count()
     
-    def has_liked(self, entry):
+    def has_liked_entry(self, entry):
         return EntryLike.objects.filter(author=self, entry=entry).exists()
     
+    def has_liked_comment(self, comment):
+        return CommentLike.objects.filter(author=self, comment=comment).exists()
+
     def build_fqid(self, base_url):
         return f'{base_url}/api/authors/{self.id}'
 

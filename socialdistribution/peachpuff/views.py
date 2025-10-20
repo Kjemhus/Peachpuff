@@ -6,7 +6,7 @@ from django.db.models import Q
 from django.db.utils import IntegrityError
 from django.http import HttpResponse, JsonResponse
 from rest_framework import viewsets
-from .models import Author, Entry, EntryLike, Comment, Follow
+from .models import Author, Entry, EntryLike, Comment, CommentLike, Follow
 from .serializers import AuthorSerializer
 from django.http import JsonResponse
 
@@ -32,6 +32,9 @@ def stream(request):
         Q(visibility='UNLISTED', author__in=following, deleted=False), 
     ).select_related('author').prefetch_related('entrylike_set').order_by('-updated_at') # order by attribute "updated_at" to see most recent edited version!
     
+    # exclude author's own entries in their stream
+    entries = entries.exclude(author=author)
+
     entries_with_likes = []
     for entry in entries:
         if entry.content_type.startswith("image") or entry.content_type.startswith("application"):
@@ -44,8 +47,7 @@ def stream(request):
         entries_with_likes.append({
             'entry': entry,
             'like_count': entry.entrylike_set.count(),
-            'liked': author.has_liked(entry),
-            'comments': entry.comment_set.all(), # TODO: pagination for comments
+            'liked': author.has_liked_entry(entry),
             'comment_count': entry.comment_set.count(),
             'content_type': content_type
         })
@@ -100,14 +102,13 @@ def create(request):
         return redirect('stream')
     
 
-@login_required
 def profile(request, username):
     """Render the profile page for the given author."""
     # Fetch the given author and their entries, or return 404 if not found
     author = get_object_or_404(Author, id=username)
-    entries = Entry.objects.filter(author=author, visibility="PUBLIC").order_by("-published")
-
-    
+    # entries = Entry.objects.filter(author=author, visibility="PUBLIC").order_by("-published")
+    # can be ANY of their entries that are shown in their profile 
+    entries = Entry.objects.filter(author=author, deleted=False).order_by("-published")
 
     return render(request, "profile.html", {
         "author": author,
@@ -135,6 +136,9 @@ def edit_profile(request, username):
 
 @login_required
 def like_entry(request, fqid: str):
+    if request.method != 'POST':
+        return HttpResponse(status=405)
+
     entry = get_object_or_404(Entry, fqid=fqid)
     author = get_object_or_404(Author, user=request.user)
     action_like = request.POST.get('like') == 'true'
@@ -151,21 +155,65 @@ def like_entry(request, fqid: str):
         'like_count': EntryLike.objects.filter(entry=entry).count()
     }, status=200)
 
+def get_comments_info(author, entry):
+    comments = []
+    for comment_obj in entry.comment_set.all().order_by('-published'):
+        comments.append({
+            'comment': comment_obj,
+            'like_count': comment_obj.commentlike_set.count(),
+            'liked': author.has_liked_comment(comment_obj)
+        })
+    return comments
+
+@login_required
+def entry_comments(request, fqid: str):
+    if request.method != 'GET':
+        return HttpResponse(status=405)
+    
+    entry = get_object_or_404(Entry, fqid=fqid)
+    author = get_object_or_404(Author, user=request.user)
+
+    return render(request, 'comments.html', {
+        'comments': get_comments_info(author, entry)
+    })
+
 @login_required
 def comment_entry(request, fqid: str):
+    if request.method != 'POST':
+        return HttpResponse(status=405)
     entry = get_object_or_404(Entry, fqid=fqid)
     author = get_object_or_404(Author, user=request.user)
 
     comment = Comment(author=author, entry=entry, content_type=request.POST.get('content_type'), content=request.POST.get('content'))
     comment.save(base_url=f'{request.scheme}://{request.get_host()}')
 
+    comments = get_comments_info(author, entry)
     return JsonResponse({
-        'comments': list(Comment.objects.filter(entry=entry).all())
+        'html': render(request, 'comments.html', { 'comments': comments }).content.decode('utf-8'),
+        'comment_count': len(comments)
     }, status=200)
+    
 
 @login_required
 def like_comment(request, fqid: str):
-    pass
+    if request.method != 'POST':
+        return HttpResponse(status=405)
+
+    comment = get_object_or_404(Comment, fqid=fqid)
+    author = get_object_or_404(Author, user=request.user)
+    action_like = request.POST.get('like') == 'true'
+    if action_like:
+        like = CommentLike(author=author, comment=comment)
+        try:
+            like.save(base_url=f'{request.scheme}://{request.get_host()}')
+        except IntegrityError: # already liked
+            return HttpResponse(status=409)
+    else:
+        CommentLike.objects.filter(author=author, comment=comment).delete()
+
+    return JsonResponse({
+        'like_count': CommentLike.objects.filter(comment=comment).count()
+    }, status=200)
 
 def login_view(request):
     if request.method == 'POST':
@@ -245,3 +293,58 @@ def remove_follower(request, request_id):
     return JsonResponse({'status': 'success', 'follower_count':new_follower_count, 'friend_count':new_friend_count}) 
 
 
+@login_required
+def edit_entry(request, entry_id):
+    """
+    GET -> render edit form populated w/ entry fields
+    POST -> update entry (only if request.user is entry author)
+    """
+    entry = get_object_or_404(Entry, id=entry_id, author__user=request.user)
+    # make sure other authors can't edit an entry
+    # GET:
+    if request.method == "POST":
+        # update other fields
+        entry.title = request.POST.get("title", entry.title)
+        entry.description = request.POST.get("description", entry.description)
+        entry.visibility = request.POST.get("visibility", entry.visibility)
+        
+        content_type = request.POST.get("content-type")
+        entry.content_type = content_type
+        if content_type == "text":
+            entry.content = request.POST.get("text-content", entry.content)
+        elif content_type == "markdown":
+            entry.content = request.POST.get("text-content", entry.content)
+        elif content_type == "image":
+            uploaded_file = request.FILES.get("image-content")
+            if uploaded_file:
+                mime_type = uploaded_file.content_type or "application/octet-stream"
+                if mime_type.startswith("image/"):
+                    entry.content_type = f"{mime_type};base64"
+                else:
+                    entry.content_type = "application/base64"
+                file_bytes = uploaded_file.read()
+                entry.content = base64.b64encode(file_bytes).decode("utf-8")
+            # if no file provided, leave existing image content as-is
+        
+        # updated_at entry attribute auto-updates on save because of auto_now=True
+        entry.save()
+        return redirect("profile", username=entry.author.id)
+    
+    return render(request, "edit_entry.html", {"entry": entry})
+
+
+@login_required
+def delete_entry(request, entry_id):
+    """
+    Sets deleted=True and visibility='DELETED')
+    Only the entry author can delete. Accepts POST only
+    """
+    entry = get_object_or_404(Entry, pk=entry_id)
+    if request.method != "POST":
+        return redirect('stream')
+    
+    entry.deleted = True
+    entry.visibility = "DELETED"
+    entry.save()
+
+    return redirect("profile", username=entry.author.id)
