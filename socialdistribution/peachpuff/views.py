@@ -102,7 +102,6 @@ def create(request):
         return redirect('stream')
     
 
-@login_required
 def profile(request, username):
     """Render the profile page for the given author."""
     # Fetch the given author and their entries, or return 404 if not found
