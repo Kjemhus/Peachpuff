@@ -1,7 +1,7 @@
 from django.db import models
 from django.contrib.auth.models import User
 from django.contrib.contenttypes.models import ContentType
-from django.contrib.contenttypes.fields import GenericForeignKey, GenericRelation
+from django.contrib.contenttypes.fields import GenericForeignKey
 from datetime import datetime
 
 VISIBILITY_CHOICES = [
@@ -53,7 +53,7 @@ class Author(BaseObjectModel):
     def following_count(self):
         return Follow.objects.filter(follower=self, status="ACCEPTED").count()
 
-    def has_like_object(self, fqid):
+    def has_liked_object(self, fqid):
         return Like.objects.filter(author=self, object=fqid).exists()
 
     def build_fqid(self, base_url):
@@ -117,7 +117,6 @@ class Entry(BaseObjectModel):
     deleted = models.BooleanField(default=False)
     published = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
-    likes = GenericRelation(Like, content_type_field='object_type', object_id_field='object')
 
     def build_fqid(self, base_url):
         return f'{base_url}/api/authors/{self.author.id}/entries/{self.id}'
@@ -128,30 +127,7 @@ class Comment(BaseObjectModel):
     published = models.DateTimeField(default=datetime.now)
     content_type = models.CharField()
     content = models.TextField()
-    likes = GenericRelation(Like, content_type_field='object_type', object_id_field='object')
 
     def build_fqid(self, base_url):
         return f'{base_url}/api/authors/{self.author.id}/commented/{self.id}'
-
-# class Like(BaseObjectModel):
-#     author = models.ForeignKey(Author, on_delete=models.CASCADE, to_field='fqid')
-#     published = models.DateTimeField(default=datetime.now)
-
-#     def build_fqid(self, base_url):
-#         return f'{base_url}/api/authors/{self.author.id}/liked/{self.id}'
-
-#     class Meta:
-#         abstract = True
-
-# class CommentLike(Like):
-#     comment = models.ForeignKey(Comment, on_delete=models.CASCADE, to_field='fqid')
-
-#     class Meta:
-#         unique_together = ('author', 'comment') # prevent authors from liking a comment twice
-
-# class EntryLike(Like):
-#     entry = models.ForeignKey(Entry, on_delete=models.CASCADE, to_field='fqid')
-
-#     class Meta:
-#         unique_together = ('author', 'entry') # prevent authors from liking an entry twice
 

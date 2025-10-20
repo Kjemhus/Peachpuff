@@ -31,7 +31,7 @@ def stream(request):
         Q(visibility='PUBLIC') |
         Q(visibility='FRIENDS', author__in=author_friends, deleted=False) |
         Q(visibility='UNLISTED', author__in=following, deleted=False), 
-    ).select_related('author').prefetch_related('likes').order_by('-updated_at') # order by attribute "updated_at" to see most recent edited version!
+    ).select_related('author').order_by('-updated_at') # order by attribute "updated_at" to see most recent edited version!
     
     entries_with_likes = []
     for entry in entries:
@@ -44,12 +44,11 @@ def stream(request):
         
         entries_with_likes.append({
             'entry': entry,
-            'like_count': Like.objects.filter(object=entry.fqid).count(),#entry.likes.count(),
-            'liked': author.has_like_object(entry.fqid),
+            'like_count': Like.objects.filter(object=entry.fqid).count(),
+            'liked': author.has_liked_object(entry.fqid),
             'comment_count': entry.comment_set.count(),
             'content_type': content_type
         })
-        print(entry.likes.count())
     
     context = {
         'entries': entries_with_likes
@@ -160,7 +159,7 @@ def get_comments_info(author, entry):
     for comment_obj in entry.comment_set.all().order_by('-published'):
         comments.append({
             'comment': comment_obj,
-            'like_count': comment_obj.likes.count(),
+            'like_count': Like.objects.filter(object=comment_obj.fqid).count(),
             'liked': author.has_liked_object(comment_obj.fqid)
         })
     return comments
@@ -209,7 +208,7 @@ def like_comment(request, fqid: str):
         except IntegrityError: # already liked
             return HttpResponse(status=409)
     else:
-        Like.objects.filter(author=author, comment=comment).delete()
+        Like.objects.filter(author=author, object=comment.fqid).delete()
 
     return JsonResponse({
         'like_count': Like.objects.filter(object=comment.fqid).count()
