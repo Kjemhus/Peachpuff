@@ -319,3 +319,38 @@
 .submit-btn:active {
     transform: translateY(1px);
 }
+
+
+.following-popover {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    position: relative;
+    cursor: pointer;
+    font-family: sans-serif;
+}
+
+.following-popover:hover {
+    color: #ffb380;
+}
+
+.following-popover .hover-box {
+    gap: 10px;          
+    opacity: 0;
+    visibility: hidden;
+    background-color: #333;
+    color: #fff;
+    text-align: left; 
+    border-radius: 6px;
+    padding: 12px;
+    position: absolute;
+    top: 100%;
+    margin-top: 10px;
+    z-index: 10;
+    transition: opacity 0.3s ease, visibility 0.3s ease;
+}
+
+.following-popover:hover .hover-box {
+    opacity: 1;
+    visibility: visible;
+}

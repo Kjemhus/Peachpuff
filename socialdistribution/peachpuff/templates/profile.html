@@ -38,10 +38,26 @@
         <!-- Followers, Following, GitHub -->
         <div class="profile-meta-row">
             
-            <div class="profile-follow">
+        <div class="profile-follow">
+            <div class="following-popover">
                 <span id="following">{{ author.following_count }} Followings</span>
-                <span id="friends">{{ author.friends_count }} Friends</span>
+                <div class="hover-box">   
+                    {% for follow in author.follows.all %}
+                        {% if follow.status == "ACCEPTED" %}
+                        <div class="request-row">
+                            <span class="request-name">{{ follow.following.id }}</span>
+                            {% if user.username == author.id %}
+                            <div class="request-actions">
+                                <button class="remove-btn-following" data-request-id="{{ follow.id }}">Unfollow</button> 
+                            </div>
+                            {% endif %}
+                        </div>
+                        {% endif %}
+                    {% endfor %}
+                </div>      
             </div>
+            <span id="friends">{{ author.friends_count }} Friends</span>
+        </div>
 
             <div class="followers-popover">
                 <span id="followers">{{ author.follower_count }}   Followers</span>
