@@ -10,6 +10,7 @@ from rest_framework import viewsets
 from .models import Author, Entry, Comment, Follow, Like
 from .serializers import AuthorSerializer
 from django.http import JsonResponse
+from functools import wraps
 
 import base64
 
@@ -17,6 +18,13 @@ class AuthorViewSet(viewsets.ModelViewSet):
     queryset = Author.objects.all()
     serializer_class = AuthorSerializer
 
+def login_required_401(view_func):
+    @wraps(view_func)
+    def wrapper(request, *args, **kwargs):
+        if not request.user.is_authenticated:
+            return HttpResponse("Unathorized", status=401)
+        return view_func(request, *args, **kwargs)
+    return wrapper
 
 @login_required
 def stream(request):
@@ -223,7 +231,7 @@ def edit_profile(request, username):
         "author": author,
     })
 
-@login_required
+@login_required_401
 def like_entry(request, fqid: str):
     if request.method != 'POST':
         return HttpResponse(status=405)
@@ -250,23 +258,26 @@ def get_comments_info(author, entry):
         comments.append({
             'comment': comment_obj,
             'like_count': Like.objects.filter(object=comment_obj.fqid).count(),
-            'liked': author.has_liked_object(comment_obj.fqid)
+            'liked': False if author is None else author.has_liked_object(comment_obj.fqid)
         })
     return comments
 
-@login_required
 def entry_comments(request, fqid: str):
     if request.method != 'GET':
         return HttpResponse(status=405)
     
     entry = get_object_or_404(Entry, fqid=fqid)
-    author = get_object_or_404(Author, user=request.user)
+
+    if not request.user.is_authenticated and entry.visibility != "PUBLIC":
+        return HttpResponse(status=401)
+
+    author = get_object_or_404(Author, user=request.user) if request.user.is_authenticated else None
 
     return render(request, 'comments.html', {
         'comments': get_comments_info(author, entry)
     })
 
-@login_required
+@login_required_401
 def comment_entry(request, fqid: str):
     if request.method != 'POST':
         return HttpResponse(status=405)
@@ -283,7 +294,7 @@ def comment_entry(request, fqid: str):
     }, status=200)
     
 
-@login_required
+@login_required_401
 def like_comment(request, fqid: str):
     if request.method != 'POST':
         return HttpResponse(status=405)
