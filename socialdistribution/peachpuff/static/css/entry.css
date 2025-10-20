@@ -1,3 +1,5 @@
+/* socialdistribution/peachpuff/static/css/entry.css */
+
 .post-menu {
     position: relative;
 }
@@ -5,8 +7,17 @@
 .post-menu summary {
     list-style: none;
     cursor: pointer;
-    padding: 8px;
+    padding: 0;
     border-radius: 50%;
+    width: 24px;
+    height: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.post-menu summary svg {
+    flex-shrink: 0;
 }
 
 .post-menu summary:hover {
