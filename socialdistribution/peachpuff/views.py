@@ -104,15 +104,37 @@ def create(request):
 
 def profile(request, username):
     """Render the profile page for the given author."""
-    # Fetch the given author and their entries, or return 404 if not found
     author = get_object_or_404(Author, id=username)
-    # entries = Entry.objects.filter(author=author, visibility="PUBLIC").order_by("-published")
-    # can be ANY of their entries that are shown in their profile 
     entries = Entry.objects.filter(author=author, deleted=False).order_by("-published")
+
+    # Calculate like counts and other metadata for each entry
+    entries_with_metadata = []
+    for entry in entries:
+        if entry.content_type.startswith("image") or entry.content_type.startswith("application"):
+            content_type = "image"
+        elif entry.content_type == "text/markdown":
+            content_type = "markdown"
+        else:
+            content_type = "text"
+        
+        # Check if the current user has liked this entry (if logged in)
+        liked = False
+        if request.user.is_authenticated:
+            current_author = Author.objects.filter(user=request.user).first()
+            if current_author:
+                liked = current_author.has_liked_entry(entry)
+        
+        entries_with_metadata.append({
+            'entry': entry,
+            'like_count': entry.entrylike_set.count(),
+            'liked': liked,
+            'comment_count': entry.comment_set.count(),
+            'content_type': content_type
+        })
 
     return render(request, "profile.html", {
         "author": author,
-        "entries": entries,
+        "entries": entries_with_metadata,
     })
 
 
