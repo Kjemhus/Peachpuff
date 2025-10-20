@@ -132,6 +132,17 @@ class ImageHandler {
         const files = [...ev.dataTransfer.items]
         .map((item) => item.getAsFile())
         .filter((file) => file);
+
+        if (this.preview.querySelector("img")) {
+            alert("You can only upload one image. Clear it first.");
+            return;
+        }
+
+        if (files.length > 1) {
+            alert("You can only upload one image at a time.");
+            return;
+        }
+
         this.display_images(files);
         const dataTransfer = new DataTransfer();
         dataTransfer.items.add(files[0]);
