@@ -2,7 +2,6 @@ from django.db import models
 from django.contrib.auth.models import User
 from django.contrib.contenttypes.models import ContentType
 from django.contrib.contenttypes.fields import GenericForeignKey
-from datetime import datetime
 
 VISIBILITY_CHOICES = [
     ("PUBLIC", "Public"),
@@ -98,7 +97,7 @@ class Follow(models.Model):
 
 class Like (BaseObjectModel):
     author = models.ForeignKey(Author, on_delete=models.CASCADE, to_field='fqid')
-    published = models.DateTimeField(default=datetime.now)
+    published = models.DateTimeField(auto_now_add=True)
 
     object_type = models.ForeignKey(ContentType, on_delete=models.CASCADE)
     object = models.URLField()
@@ -127,7 +126,7 @@ class Entry(BaseObjectModel):
 class Comment(BaseObjectModel):
     author = models.ForeignKey(Author, on_delete=models.CASCADE, to_field='fqid')
     entry = models.ForeignKey(Entry, on_delete=models.CASCADE, to_field='fqid')
-    published = models.DateTimeField(default=datetime.now)
+    published = models.DateTimeField(auto_now_add=True)
     content_type = models.CharField()
     content = models.TextField()
 
