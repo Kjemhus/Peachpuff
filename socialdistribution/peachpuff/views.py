@@ -294,7 +294,7 @@ def comment_entry(request, fqid: str):
     }, status=200)
     
 
-@login_required
+@login_required_401
 def like_comment(request, fqid: str):
     if request.method != 'POST':
         return HttpResponse(status=405)
