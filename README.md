@@ -24,6 +24,14 @@ Make a distributed social network!
 > username: user1
 > password: password 1
 
+## our API documentation is in the wiki
+[link](https://github.com/uofa-cmput404/f25-project-peachpuff/wiki)
+
+## Testing
+
+To run automated API tests, activate venv, go into the `socialdistribution` directory and run this command:
+```python manage.py test peachpuff```
+
 ## Members
 
 * Nathan Correia - ncorreia

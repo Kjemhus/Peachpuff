@@ -319,3 +319,114 @@
 .submit-btn:active {
     transform: translateY(1px);
 }
+
+
+.following-popover {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    position: relative;
+    cursor: pointer;
+    font-family: sans-serif;
+}
+
+.following-popover:hover {
+    color: #ffb380;
+}
+
+.following-popover .hover-box {
+    gap: 10px;          
+    opacity: 0;
+    visibility: hidden;
+    background-color: #333;
+    color: #fff;
+    text-align: left; 
+    border-radius: 6px;
+    padding: 12px;
+    position: absolute;
+    top: 100%;
+    margin-top: 10px;
+    z-index: 10;
+    transition: opacity 0.3s ease, visibility 0.3s ease;
+}
+
+.following-popover:hover .hover-box {
+    opacity: 1;
+    visibility: visible;
+}
+
+
+.accept-btn, .reject-btn, .remove-btn-follow, .remove-btn-following{
+    padding: 4px 8px;
+    border: none;
+    border-radius: 4px;
+    color: white;
+    cursor: pointer;
+}
+
+.accept-btn {
+    background-color: #28a745; /* Green */
+}
+
+.reject-btn, .remove-btn-follow, .remove-btn-following {
+    background-color: #dc3545; /* Red */
+}
+
+
+.friends-popover {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    position: relative;
+    cursor: pointer;
+    font-family: sans-serif;
+}
+
+.friends-popover:hover {
+    color: #ffb380;
+}
+
+.friends-popover .hover-box {
+    gap: 10px;          
+    opacity: 0;
+    visibility: hidden;
+    background-color: #333;
+    color: #fff;
+    text-align: left; 
+    border-radius: 6px;
+    padding: 12px;
+    position: absolute;
+    top: 100%;
+    margin-top: 10px;
+    z-index: 10;
+    transition: opacity 0.3s ease, visibility 0.3s ease;
+}
+
+.friends-popover:hover .hover-box {
+    opacity: 1;
+    visibility: visible;
+}
+
+.follow-btn {
+    background: none;
+    border: 2px solid peachpuff;
+    padding: 8px 16px;
+    cursor: pointer;
+    color: #333;
+    border-radius: 8px;
+    font-weight: 600;
+    transition: all 0.2s ease;
+}
+
+.follow-btn:hover {
+    background-color: peachpuff;
+}
+
+.follow-btn.following {
+    background-color: peachpuff;
+}
+
+.follow-btn.requested {
+    background-color: #ffefd5;
+    border-color: #ffb380;
+}

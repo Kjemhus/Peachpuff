@@ -9,7 +9,7 @@ from rest_framework import status
 from django.http import FileResponse
 from io import BytesIO
 import base64
-from .models import Author, Like, Entry, Comment
+from .models import Author, Like, Entry, Comment, Follow
 from .serializers import AuthorSerializer, EntrySerializer, LikeSerializer, StandardResultsSetPagination, CommentSerializer
 from django.contrib.auth.models import User
 from urllib.parse import unquote
@@ -358,7 +358,7 @@ def likes_entry_serial(request: Request, author_serial: int, entry_serial: int):
     entry = get_object_or_404(Entry, pk=entry_serial, author=author)
     paginator = StandardResultsSetPagination()
     page = paginator.paginate_queryset(Like.objects.filter(object=entry.fqid, object_type=ContentType.objects.get_for_model(Entry)).order_by('-published').all(), request)
-    return paginator.get_paginated_response(LikeSerializer(page, many=True).data, 'likes', f'{entry.fqid}/likes', entry.fqid.replace('/api/', '/', 1))
+    return paginator.get_paginated_response(LikeSerializer(page, many=True, context={'request': request}).data, 'likes', f'{entry.fqid}/likes', entry.fqid.replace('/api/', '/', 1))
 
 @api_view(["GET"])
 @authentication_classes([SessionAuthentication])
@@ -367,7 +367,7 @@ def likes_entry_fqid(request: Request, entry_fqid: str):
     entry = get_object_or_404(Entry, fqid=entry_fqid)
     paginator = StandardResultsSetPagination()
     page = paginator.paginate_queryset(Like.objects.filter(object=entry.fqid, object_type=ContentType.objects.get_for_model(Entry)).order_by('-published').all(), request)
-    return paginator.get_paginated_response(LikeSerializer(page, many=True).data, 'likes', f'{entry.fqid}/likes', entry.fqid.replace('/api/', '/', 1))
+    return paginator.get_paginated_response(LikeSerializer(page, many=True, context={'request': request}).data, 'likes', f'{entry.fqid}/likes', entry.fqid.replace('/api/', '/', 1))
 
 @api_view(["GET"])
 @authentication_classes([SessionAuthentication, BasicAuthentication])
@@ -378,7 +378,7 @@ def likes_comment(request: Request, author_serial: int, entry_serial: int, comme
     comment = get_object_or_404(Comment, fqid=comment_fqid, entry=entry)
     paginator = StandardResultsSetPagination()
     page = paginator.paginate_queryset(Like.objects.filter(object=comment_fqid, object_type=ContentType.objects.get_for_model(Comment)).order_by('-published').all(), request)
-    return paginator.get_paginated_response(LikeSerializer(page, many=True).data, 'likes', f'{author.fqid}/liked', author.fqid.replace('/api/', '/', 1))
+    return paginator.get_paginated_response(LikeSerializer(page, many=True, context={'request': request}).data, 'likes', f'{author.fqid}/liked', author.fqid.replace('/api/', '/', 1))
 
 @api_view(["GET"])
 @authentication_classes([SessionAuthentication, BasicAuthentication])
@@ -387,7 +387,7 @@ def liked_author_serial(request: Request, author_serial: int):
     author = get_object_or_404(Author, pk=author_serial)
     paginator = StandardResultsSetPagination()
     page = paginator.paginate_queryset(Like.objects.filter(author=author).order_by('-published').all(), request)
-    return paginator.get_paginated_response(LikeSerializer(page, many=True).data, 'likes', f'{author.fqid}/liked', author.fqid.replace('/api/', '/', 1))
+    return paginator.get_paginated_response(LikeSerializer(page, many=True, context={'request': request}).data, 'likes', f'{author.fqid}/liked', author.fqid.replace('/api/', '/', 1))
 
 
 @api_view(["GET"])
@@ -397,7 +397,7 @@ def liked_author_fqid(request: Request, author_fqid: str):
     author = get_object_or_404(Author, fqid=author_fqid)
     paginator = StandardResultsSetPagination()
     page = paginator.paginate_queryset(Like.objects.filter(author=author.fqid).order_by('-published').all(), request)
-    return paginator.get_paginated_response(LikeSerializer(page, many=True).data, 'likes', f'{author.fqid}/liked', author.fqid.replace('/api/', '/', 1))
+    return paginator.get_paginated_response(LikeSerializer(page, many=True, context={'request': request}).data, 'likes', f'{author.fqid}/liked', author.fqid.replace('/api/', '/', 1))
 
 @api_view(["GET"])
 @authentication_classes([SessionAuthentication, BasicAuthentication])
@@ -406,7 +406,7 @@ def like_serial(request: Request, author_serial: int, like_serial: int):
     author = get_object_or_404(Author, pk=author_serial)
     like = get_object_or_404(Like, author=author, pk=like_serial)
 
-    return Response(LikeSerializer(like).data)
+    return Response(LikeSerializer(like, context={'request': request}).data)
 
 @api_view(["GET"])
 @authentication_classes([SessionAuthentication])
@@ -414,7 +414,7 @@ def like_serial(request: Request, author_serial: int, like_serial: int):
 def like_fqid(request: Request, like_fqid: str):
     like = get_object_or_404(Like, fqid=like_fqid)
 
-    return Response(LikeSerializer(like).data)
+    return Response(LikeSerializer(like, context={'request': request}).data)
 
 # Followers API
 # The following follower_list() was written with completion assistance from Google, Gemini, 2025-10-20

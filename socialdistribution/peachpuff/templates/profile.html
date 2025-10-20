@@ -20,10 +20,25 @@
         <div class="profile-card-header">
             <h2>Profile</h2>
 
-            <!-- Edit button -->
+            <!-- Edit button (only show on own profile) -->
             {% if user.is_authenticated and user.username == author.id %}
             <button class="edit-profile-btn" title="Edit Profile" onclick="window.location.href='{% url 'edit_profile' author.id %}'">
                 <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#000000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="16 3 21 8 8 21 3 21 3 16 16 3"></polygon></svg>
+            </button>
+            {% endif %}
+
+            <!-- Follow button (only show on other people's profiles) -->
+            {% if user.is_authenticated and user.username != author.id %}
+            <button class="follow-btn {% if follow_status == 'ACCEPTED' %}following{% elif follow_status == 'REQUESTED' %}requested{% endif %}" 
+                    id="follow-btn" 
+                    data-author-id="{{ author.id }}">
+                {% if follow_status == 'ACCEPTED' %}
+                    Following
+                {% elif follow_status == 'REQUESTED' %}
+                    Requested
+                {% else %}
+                    Follow
+                {% endif %}
             </button>
             {% endif %}
         </div>
@@ -38,9 +53,33 @@
         <!-- Followers, Following, GitHub -->
         <div class="profile-meta-row">
             
-            <div class="profile-follow">
+            <div class="following-popover">
                 <span id="following">{{ author.following_count }} Followings</span>
+                <div class="hover-box">   
+                    {% for follow in author.follows.all %}
+                        {% if follow.status == "ACCEPTED" %}
+                        <div class="request-row">
+                            <span class="request-name">{{ follow.following.id }}</span>
+                            {% if user.username == author.id %}
+                            <div class="request-actions">
+                                <button class="remove-btn-following" data-request-id="{{ follow.id }}">Unfollow</button> 
+                            </div>
+                            {% endif %}
+                        </div>
+                        {% endif %}
+                    {% endfor %}
+                </div>      
+            </div>
+
+            <div class="friends-popover">
                 <span id="friends">{{ author.friends_count }} Friends</span>
+                <div class="hover-box">   
+                    {% for friend in author.get_friends %}
+                    <div class="request-row">
+                        <span class="request-name">{{ friend.id }}</span>
+                    </div>
+                    {% endfor %}
+                </div>      
             </div>
 
             <div class="followers-popover">
@@ -60,6 +99,29 @@
                         {% endfor %}
                     </div>      
             </div>
+
+
+            <script>
+                // Define csrftoken globally so all scripts can use it
+                function getCookie(name) {
+                    let cookieValue = null;
+                    if (document.cookie && document.cookie !== '') {
+                        const cookies = document.cookie.split(';');
+                        for (let i = 0; i < cookies.length; i++) {
+                            const cookie = cookies[i].trim();
+                            if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                                cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                                break;
+                            }
+                        }
+                    }
+                    return cookieValue;
+                }
+                const csrftoken = getCookie('csrftoken');
+            </script>
+
+
+            
             <script>
                 //Handel REMOVE button
                 const removeButtonFollow = document.querySelectorAll('.remove-btn-follow');
@@ -118,6 +180,42 @@
                 });
             </script>
 
+            <script>
+                const followBtn = document.getElementById('follow-btn');
+                if (followBtn) {
+                    followBtn.addEventListener('click', (event) => {
+                        const authorId = event.target.dataset.authorId;
+                        const currentText = event.target.textContent.trim();
+                        
+                        // If already following or requested, unfollow
+                        const isActive = currentText === 'Following' || currentText === 'Requested';
+                        const url = isActive ? `/unfollow_author/${authorId}/` : `/follow_author/${authorId}/`;
+                        
+                        fetch(url, {
+                            method: 'POST',
+                            headers: {
+                                'X-CSRFToken': csrftoken,
+                                'Content-Type': 'application/json'
+                            }
+                        }).then(response => response.json())
+                        .then(data => {
+                            console.log('Success:', data);
+                            
+                            if (data.follow_status === 'ACCEPTED') {
+                                event.target.textContent = 'Following';
+                                event.target.classList.add('following');
+                            } else if (data.follow_status === 'REQUESTED') {
+                                event.target.textContent = 'Requested';
+                                event.target.classList.add('requested');
+                            } else {
+                                event.target.textContent = 'Follow';
+                                event.target.classList.remove('following', 'requested');
+                            }
+                        });
+                    });
+                }
+            </script>
+
 
             <!-- TODO: we must go over this as a team -->
             <!--{{ request.user.username }}-->
@@ -148,32 +246,12 @@
             </div>
 
             <script>
-                // Script to handel the action of request button being accepted or rejected
+                // Script to handle the action of request button being accepted or rejected
 
                 const acceptButtons = document.querySelectorAll('.accept-btn');
                 const rejectButtons = document.querySelectorAll('.reject-btn');
 
-                // Helper function to get the CSRF token from cookies
-                //The following geCookie() was written with completion assistance from Google, Gemini, 2025-10-18
-                // getCookie is needed for CSRFT token to ensure ensure secure api call is sent
-                function getCookie(name) {
-                    let cookieValue = null;
-                    if (document.cookie && document.cookie !== '') {
-                        const cookies = document.cookie.split(';');
-                        for (let i = 0; i < cookies.length; i++) {
-                            const cookie = cookies[i].trim();
-                            if (cookie.substring(0, name.length + 1) === (name + '=')) {
-                                cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
-                                break;
-                            }
-                        }
-                    }
-                    return cookieValue;
-                }
-                
-                const csrftoken = getCookie('csrftoken');
-
-                // Handels the ACCEPT BUTTON
+                // Handles the ACCEPT BUTTON
                 acceptButtons.forEach(button => {
                     button.addEventListener('click', (event) => {
                         // Get the ID from the data attribute of the clicked button
@@ -257,6 +335,41 @@
                     });
                 });
             </script>
+
+            <script>
+                // Handle UNFOLLOW button
+                const unfollowButtons = document.querySelectorAll('.remove-btn-following');
+                
+                unfollowButtons.forEach(button => {
+                    button.addEventListener('click', (event) => {
+                        let followId = event.target.dataset.requestId;
+                        
+                        console.log('Unfollow button clicked for follow ID:', followId);
+                        
+                        const url = `/unfollow/${followId}/`;
+                        
+                        fetch(url, {
+                            method: 'POST',
+                            headers: {
+                                'X-CSRFToken': csrftoken,
+                                'Content-Type': 'application/json'
+                            }
+                        }).then(response => response.json())
+                        .then(data => {
+                            console.log('Success:', data);
+                            event.target.closest('.request-row').style.display = 'none';
+                            
+                            const following = document.getElementById('following');
+                            const friends = document.getElementById('friends');
+                            
+                            following.textContent = `${data.following_count} Followings`;
+                            friends.textContent = `${data.friend_count} Friends`;   
+                        });
+                    });
+                });
+            </script>
+
+
             <!-- End of IF statement for the Request property. Only show if user is logged in and on their page -->
             {% endif %}
 
