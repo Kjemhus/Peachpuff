@@ -35,6 +35,7 @@ urlpatterns = [
     path('api/authors/<str:AUTHOR_SERIAL>/entries/<str:ENTRY_SERIAL>/image', apis.get_author_image_entry, name='author_image_entry'),
     path('api/authors/<str:author_serial>/entries/<int:entry_serial>/comments', apis.comments_serial, name='comments_serial'),
     path('api/authors/<str:AUTHOR_SERIAL>/entries/<int:ENTRY_SERIAL>', apis.handle_author_entry, name='author_entry'),
+    path('api/authors/<str:author_serial>/liked/<int:like_serial>', apis.like_serial, name='like_serial'),
     path('api/authors/<str:author_pk>/followers', apis.follower_list, name='follower-list'),
     path('api/authors/<str:author_serial>/inbox', apis.inbox, name='inbox'),
     path('api/authors/<str:author_serial>/commented', apis.commented_author_serial, name='commented_author_serial'),
@@ -43,7 +44,6 @@ urlpatterns = [
     path('api/authors/<str:author_serial>', apis.author_serial, name='author_serial'),
 
     # author using fqid
-    path('api/authors/<str:author_serial>/liked/<int:like_serial>', apis.like_serial, name='like_serial'),
     path('api/authors/<path:author_fqid>/commented', apis.commented_author_fqid, name='commented_author_fqid'),
     path('api/authors/<path:author_fqid>/liked', apis.liked_author_fqid, name='liked_author_fqid'),
     path('api/authors/<path:author_fqid>', apis.author_fqid, name='author_fqid'),
