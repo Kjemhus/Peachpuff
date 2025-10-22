@@ -17,12 +17,12 @@ urlpatterns = [
     path('authors/<str:author_id>/entries/<int:entry_id>', views.entry_view, name='entry_view'),
 
     #Followers
-    path('accept_request/<str:request_id>', views.accept_request, name='accept_request'),
-    path('reject_request/<str:request_id>', views.reject_request, name='reject_request'),
-    path('remove_follower/<str:request_id>', views.remove_follower, name='remove_follower'),
-    path('unfollow/<str:request_id>', views.unfollow, name='unfollow'),
-    path('follow_author/<str:author_id>', views.follow_author, name='follow_author'),
-    path('unfollow_author/<str:author_id>', views.unfollow_author, name='unfollow_author'),
+    path('accept_request/<str:request_id>/', views.accept_request, name='accept_request'),
+    path('reject_request/<str:request_id>/', views.reject_request, name='reject_request'),
+    path('remove_follower/<str:request_id>/', views.remove_follower, name='remove_follower'),
+    path('unfollow/<str:request_id>/', views.unfollow, name='unfollow'),
+    path('follow_author/<str:author_id>/', views.follow_author, name='follow_author'),
+    path('unfollow_author/<str:author_id>/', views.unfollow_author, name='unfollow_author'),
 
     # APIs
 
