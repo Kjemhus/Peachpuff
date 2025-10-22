@@ -260,8 +260,8 @@ def comments_serial(request: Request, author_serial: str, entry_serial: int):
 @authentication_classes([SessionAuthentication, BasicAuthentication])
 @permission_classes([IsAuthenticated])
 def comments_fqid(request: Request, entry_fqid: str):
-    entry = get_object_or_404(Entry, id=entry_fqid)
-    author = get_object_or_404(Author, author=entry.author)
+    entry = get_object_or_404(Entry, fqid=entry_fqid)
+    author = entry.author
     paginator = StandardResultsSetPagination()
     page = paginator.paginate_queryset(
         Comment.objects.filter(entry=entry).order_by('-published').all(),
@@ -279,7 +279,7 @@ def comments_fqid(request: Request, entry_fqid: str):
 @permission_classes([IsAuthenticated])
 def comment(request: Request, author_serial: str, entry_serial: int, comment_fqid: str):
     author = get_object_or_404(Author, id=author_serial)
-    entry = get_object_or_404(Entry, id=entry_serial)
+    entry = get_object_or_404(Entry, pk=entry_serial)
     comment = get_object_or_404(Comment, fqid=comment_fqid)
     return Response(CommentSerializer(comment, context={'request': request}).data)
     
@@ -347,7 +347,7 @@ def commented_author_fqid(request: Request, author_fqid: str):
 @permission_classes([IsAuthenticated])
 def commented_serial(request: Request, author_serial: str, comment_serial: int):
     author = get_object_or_404(Author, pk=author_serial)
-    comment = get_object_or_404(Comment, author=author, id=comment_serial)
+    comment = get_object_or_404(Comment, author=author, pk=comment_serial)
     return Response(CommentSerializer(comment, context={'request': request}).data)
 
 @api_view(["GET"])

@@ -26,13 +26,19 @@ urlpatterns = [
 
     # APIs
 
-    # author using serial
+    # search by authors
+
+    # followers
     path('api/authors/<str:author_pk>/followers/<path:foreign_author_fqid>', apis.specific_follower, name='specific-follower'),
+
+    # commented
     path('api/authors/<str:author_serial>/commented/<int:comment_serial>', apis.commented_serial, name='commented_serial'),
+
+    # entries
     path('api/authors/<str:author_serial>/entries/<int:entry_serial>/comments/<path:comment_fqid>/likes', apis.likes_comment, name='likes_comment'),
     path('api/authors/<str:author_serial>/entries/<int:entry_serial>/comment/<path:comment_fqid>', apis.comment, name='comment'),
     path('api/authors/<str:author_serial>/entries/<int:entry_serial>/likes', apis.likes_entry_serial, name='like_entry_serial'),
-    path('api/authors/<str:AUTHOR_SERIAL>/entries/<str:ENTRY_SERIAL>/image', apis.get_author_image_entry, name='author_image_entry'),
+    path('api/authors/<str:AUTHOR_SERIAL>/entries/<int:ENTRY_SERIAL>/image', apis.get_author_image_entry, name='author_image_entry'),
     path('api/authors/<str:author_serial>/entries/<int:entry_serial>/comments', apis.comments_serial, name='comments_serial'),
     path('api/authors/<str:AUTHOR_SERIAL>/entries/<int:ENTRY_SERIAL>', apis.handle_author_entry, name='author_entry'),
     path('api/authors/<str:author_serial>/liked/<int:like_serial>', apis.like_serial, name='like_serial'),
