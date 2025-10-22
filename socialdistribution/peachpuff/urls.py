@@ -3,8 +3,8 @@ from . import views, apis
 
 urlpatterns = [
     path('create/', views.create, name='create'),
-    path('authors/<str:username>/', views.profile, name='profile'),
     path('authors/<str:username>/edit/', views.edit_profile, name='edit_profile'),
+    path('authors/<str:username>/', views.profile, name='profile'),
     path('login/', views.login_view, name='login'),
     path('logout/', views.logout_view, name='logout'),
     path('register/', views.register, name='register'),
