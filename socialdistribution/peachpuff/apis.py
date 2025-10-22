@@ -243,8 +243,18 @@ def inbox(request: Request, author_serial: str):
 @authentication_classes([SessionAuthentication, BasicAuthentication])
 @permission_classes([IsAuthenticated])
 def comments_serial(request: Request, author_serial: str, entry_serial: int):
-    comment = get_object_or_404(Comment, author=author_serial, entry=entry_serial)
-    return Response(CommentSerializer(comment, context={'request': request}).data)
+    author = get_object_or_404(Author, id=author_serial)
+    entry = get_object_or_404(Entry, author=author, pk=entry_serial)
+    paginator = StandardResultsSetPagination()
+    page = paginator.paginate_queryset(
+        Comment.objects.filter(entry=entry).order_by('-published').all(),
+        request)
+    return paginator.get_paginated_response(
+        CommentSerializer(page, many=True, context={'request': request}).data,
+        type='comments',
+        id=f'{author.fqid}/comments',
+        web=author.fqid.replace('/api/', '/', 1)
+    )
 
 @api_view(["GET"])
 @authentication_classes([SessionAuthentication, BasicAuthentication])
