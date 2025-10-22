@@ -52,7 +52,7 @@ class AuthorIdentityTest(APITestCase):
         self.author = make_author(self.user)
 
         # API endpoint
-        self.url = f"/api/authors/{self.author.id}/"
+        self.url = f"/api/authors/{self.author.id}"
 
     def test_author_urls(self):
         """
@@ -104,7 +104,7 @@ class NodeAuthorsTest(APITestCase):
             make_author(user)
 
         # API endpoint
-        self.url = f"/api/authors/"
+        self.url = f"/api/authors"
 
     def test_profile_list_accessibility(self):
         """
@@ -185,7 +185,7 @@ class PublicProfileTest(APITestCase):
         self.author = make_author(self.user)
 
         # API endpoint
-        self.url = f"/api/authors/{self.author.id}/"
+        self.url = f"/api/authors/{self.author.id}"
 
     def test_profile_accessibility(self):
         """
@@ -232,7 +232,7 @@ class EditProfileTest(APITestCase):
         self.author_2 = make_author(self.user_2)
 
         # API endpoint
-        self.url = f"/api/authors/{self.author.id}/"
+        self.url = f"/api/authors/{self.author.id}"
 
     def test_author_edit_own_profile(self):
         """
@@ -471,7 +471,7 @@ class FollowersAPITest(APITestCase):
 
     def test_follower_list_public(self):
         # follower list is public
-        resp = self.client.get(f"/api/authors/{self.author.id}/followers/")
+        resp = self.client.get(f"/api/authors/{self.author.id}/followers")
         self.assertEqual(resp.status_code, 200)
         data = resp.json()
         self.assertEqual(data.get("type"), "followers")
@@ -556,7 +556,7 @@ class EntriesAPITest(APITestCase):
             en.save(base_url=base_url)
 
         self.client.login(username="bran", password="threeeyes")
-        resp = self.client.get(f"/api/authors/{self.author.id}/entries/")
+        resp = self.client.get(f"/api/authors/{self.author.id}/entries")
         self.assertEqual(resp.status_code, 200)
         data = resp.json()
         self.assertEqual(data.get("type"), "entries")
