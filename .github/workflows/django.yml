@@ -25,4 +25,5 @@ jobs:
         pip install -r requirements.txt
     - name: Run Tests
       run: |
-        python socialdistribution/manage.py test
+        cd socialdistribution
+        python manage.py test
