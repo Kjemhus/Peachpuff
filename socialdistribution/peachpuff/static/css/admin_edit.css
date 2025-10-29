@@ -325,3 +325,100 @@
         width: 100%;
     }
 }
+
+
+
+/* Additional styles for create author page */
+
+.header-subtitle {
+    margin: 8px 0 0 0;
+    font-size: 14px;
+    color: #333;
+    opacity: 0.8;
+}
+
+.required {
+    color: #dc3545;
+    font-weight: 700;
+}
+
+.info-card {
+    background: white;
+    border-radius: 12px;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+    margin-top: 20px;
+    overflow: hidden;
+}
+
+.info-card-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 16px 20px;
+    background: linear-gradient(135deg, #e6f2ff 0%, #cce5ff 100%);
+    border-bottom: 1px solid #b3d9ff;
+}
+
+.info-card-header svg {
+    color: #0066cc;
+    flex-shrink: 0;
+}
+
+.info-card-header h3 {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 600;
+    color: #0066cc;
+}
+
+.info-list {
+    list-style: none;
+    padding: 20px;
+    margin: 0;
+}
+
+.info-list li {
+    position: relative;
+    padding-left: 24px;
+    margin-bottom: 12px;
+    color: #333;
+    font-size: 14px;
+    line-height: 1.5;
+}
+
+.info-list li:last-child {
+    margin-bottom: 0;
+}
+
+.info-list li::before {
+    content: "•";
+    position: absolute;
+    left: 8px;
+    color: #0066cc;
+    font-weight: 700;
+    font-size: 16px;
+}
+
+/* Responsive adjustments */
+@media (max-width: 768px) {
+    .header-subtitle {
+        font-size: 13px;
+    }
+
+    .info-card {
+        margin-top: 16px;
+    }
+
+    .info-card-header {
+        padding: 14px 16px;
+    }
+
+    .info-list {
+        padding: 16px;
+    }
+
+    .info-list li {
+        font-size: 13px;
+        margin-bottom: 10px;
+    }
+}
