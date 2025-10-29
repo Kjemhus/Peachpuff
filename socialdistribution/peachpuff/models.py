@@ -36,7 +36,6 @@ class BaseObjectModel(models.Model):
 
 class Author(BaseObjectModel):
     user = models.OneToOneField(User, on_delete=models.CASCADE)
-    id = models.CharField(primary_key=True, max_length = 200) # username
     display_name = models.CharField(max_length=200) # display name must not be blank/empty
     github_url = models.URLField(blank=True) # don't have to include github url - set blank=True?
     password = models.CharField(max_length=128) # max_length=128: safe margin for hashing schemes

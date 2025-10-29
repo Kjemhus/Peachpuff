@@ -77,13 +77,13 @@ def author_list(request: Request):
 @api_view(['GET', 'DELETE', 'PUT'])
 @authentication_classes([SessionAuthentication, BasicAuthentication])
 @permission_classes([IsAuthenticated])
-def handle_author_entry(request, AUTHOR_SERIAL, ENTRY_SERIAL):
+def handle_author_entry(request, author_serial: int, ENTRY_SERIAL):
     # service/api/authors/{AUTHOR_SERIAL}/entries/{ENTRY_SERIAL}
     # GET: (local and remote) get public entry whos serial is ENTRY_SERIAL
     #   friends only entries must be authenticated
     # DElETE: (local) removes a local entry, must be authenticated locally
     # PUT: (local) update an entry, local entries must be authenticated locally
-    author = get_object_or_404(Author, pk=AUTHOR_SERIAL)
+    author = get_object_or_404(Author, pk=author_serial)
     entry = get_object_or_404(Entry, pk=ENTRY_SERIAL)
 
     if request.method == 'GET':
@@ -135,12 +135,12 @@ def handle_entry(request, ENTRY_FQID):
 @api_view(['GET', 'POST'])
 @authentication_classes([SessionAuthentication, BasicAuthentication])
 @permission_classes([IsAuthenticated])
-def handle_author_entries(request, AUTHOR_SERIAL):
+def handle_author_entries(request, author_serial: int):
     # service/api/authors/{AUTHOR_SERIAL}/entries/
     # GET: (local and remote) gets all entries from author (paginated)
     # POST: (local) creates a new entry
     if request.method == 'GET':
-        author = get_object_or_404(Author, pk=AUTHOR_SERIAL)
+        author = get_object_or_404(Author, pk=author_serial)
         paginator = StandardResultsSetPagination()
         page = paginator.paginate_queryset(
             Entry.objects.filter(author=author).order_by('-published').all(),
@@ -151,7 +151,7 @@ def handle_author_entries(request, AUTHOR_SERIAL):
             type='entries',
         )
     elif request.method == 'POST': # where we create an entry
-        author = get_object_or_404(Author, pk=AUTHOR_SERIAL)
+        author = get_object_or_404(Author, pk=author_serial)
         if request.user != author.user:
             return Response({'error': 'Permission denied — cannot post as another author'}, status=403)
         serializer = EntrySerializer(data=request.data)
@@ -170,9 +170,9 @@ def handle_author_entries(request, AUTHOR_SERIAL):
 @api_view(['GET'])
 @authentication_classes([SessionAuthentication, BasicAuthentication])
 @permission_classes([IsAuthenticated])
-def get_author_image_entry(request, AUTHOR_SERIAL, ENTRY_SERIAL):
+def get_author_image_entry(request, author_serial: int, ENTRY_SERIAL):
     # service/api/authors/{AUTHOR_SERIAL}/entries/{ENTRY_SERIAL}/image
-    author = get_object_or_404(Author, pk=AUTHOR_SERIAL)
+    author = get_object_or_404(Author, pk=author_serial)
     entry = get_object_or_404(Entry, pk=ENTRY_SERIAL)
     if not (entry.content_type.startswith("image/") or entry.content_type.startswith("application/")):
         return Response({"status": "not an image"}, status=status.HTTP_404_NOT_FOUND)
@@ -233,7 +233,7 @@ def get_image_entry(request, ENTRY_FQID):
 @api_view(["POST"])
 @authentication_classes([SessionAuthentication, BasicAuthentication])
 @permission_classes([IsAuthenticated])
-def inbox(request: Request, author_serial: str):
+def inbox(request: Request, author_serial: int):
     raise NotImplementedError()
 
 
@@ -242,8 +242,8 @@ def inbox(request: Request, author_serial: str):
 @api_view(["GET"])
 @authentication_classes([SessionAuthentication, BasicAuthentication])
 @permission_classes([IsAuthenticated])
-def comments_serial(request: Request, author_serial: str, entry_serial: int):
-    author = get_object_or_404(Author, id=author_serial)
+def comments_serial(request: Request, author_serial: int, entry_serial: int):
+    author = get_object_or_404(Author, pk=author_serial)
     entry = get_object_or_404(Entry, author=author, pk=entry_serial)
     paginator = StandardResultsSetPagination()
     page = paginator.paginate_queryset(
@@ -277,8 +277,8 @@ def comments_fqid(request: Request, entry_fqid: str):
 @api_view(["GET"])
 @authentication_classes([SessionAuthentication, BasicAuthentication])
 @permission_classes([IsAuthenticated])
-def comment(request: Request, author_serial: str, entry_serial: int, comment_fqid: str):
-    author = get_object_or_404(Author, id=author_serial)
+def comment(request: Request, author_serial: int, entry_serial: int, comment_fqid: str):
+    author = get_object_or_404(Author, pk=author_serial)
     entry = get_object_or_404(Entry, pk=entry_serial)
     comment = get_object_or_404(Comment, fqid=comment_fqid)
     return Response(CommentSerializer(comment, context={'request': request}).data)
@@ -286,8 +286,8 @@ def comment(request: Request, author_serial: str, entry_serial: int, comment_fqi
 @api_view(["GET", "POST"])
 @authentication_classes([SessionAuthentication, BasicAuthentication])
 @permission_classes([IsAuthenticated])
-def commented_author_serial(request: Request, author_serial: str):
-    author = get_object_or_404(Author, id=author_serial)
+def commented_author_serial(request: Request, author_serial: int):
+    author = get_object_or_404(Author, pk=author_serial)
     if request.method == "GET":
         paginator = StandardResultsSetPagination()
         page = paginator.paginate_queryset(
@@ -345,7 +345,7 @@ def commented_author_fqid(request: Request, author_fqid: str):
 @api_view(["GET"])
 @authentication_classes([SessionAuthentication, BasicAuthentication])
 @permission_classes([IsAuthenticated])
-def commented_serial(request: Request, author_serial: str, comment_serial: int):
+def commented_serial(request: Request, author_serial: int, comment_serial: int):
     author = get_object_or_404(Author, pk=author_serial)
     comment = get_object_or_404(Comment, author=author, pk=comment_serial)
     return Response(CommentSerializer(comment, context={'request': request}).data)
@@ -430,11 +430,11 @@ def like_fqid(request: Request, like_fqid: str):
 # The following follower_list() was written with completion assistance from Google, Gemini, 2025-10-20
 # This view is for public consumption and does not need authentication
 @api_view(['GET'])    
-def follower_list(request: Request, author_pk: str):
+def follower_list(request: Request, author_serial: int):
     """
     Handles GET for the followers list.
     """
-    author = get_object_or_404(Author, pk=author_pk)
+    author = get_object_or_404(Author, pk=author_serial)
     
     followers = Author.objects.filter(
         follows__following=author, 
@@ -450,11 +450,11 @@ def follower_list(request: Request, author_pk: str):
 @api_view(['GET', 'PUT', 'DELETE'])
 @authentication_classes([SessionAuthentication, BasicAuthentication])
 @permission_classes([IsAuthenticated])
-def specific_follower(request: Request, author_pk: str, foreign_author_fqid: str):
+def specific_follower(request: Request, author_serial: int, foreign_author_fqid: str):
     """
     Handles GET, PUT, and DELETE for a specific follower relationship.
     """
-    author = get_object_or_404(Author, pk=author_pk)
+    author = get_object_or_404(Author, pk=author_serial)
     foreign_author_id = unquote(foreign_author_fqid)
     foreign_author = get_object_or_404(Author, fqid=foreign_author_id)
 

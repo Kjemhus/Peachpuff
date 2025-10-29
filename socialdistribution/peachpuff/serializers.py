@@ -49,7 +49,7 @@ class AuthorSerializer(serializers.ModelSerializer):
     def get_web(self, author_obj):
         request = self.context.get("request")
         base_url = request.build_absolute_uri("/").rstrip("/")
-        return f"{base_url}/authors/{author_obj.id}/"
+        return f"{base_url}/authors/{author_obj.user.username}/"
     
 class LikeSerializer(serializers.ModelSerializer):
     type = serializers.CharField(default='like')
@@ -132,7 +132,7 @@ class CommentSerializer(serializers.ModelSerializer):
     id = serializers.URLField(source='fqid')
     author = AuthorSerializer(read_only=True)
     comment = serializers.CharField(source='content')
-    likes = serializers.SerializerMethodField();
+    likes = serializers.SerializerMethodField()
 
     def get_likes(self, obj):
         request = self.context.get('request')
