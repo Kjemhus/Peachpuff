@@ -11,6 +11,8 @@ from .models import Author, Entry, Comment, Follow, Like
 from .serializers import AuthorSerializer
 from django.http import JsonResponse
 from functools import wraps
+from django.contrib.auth.models import User
+from django.contrib import messages
 
 import base64
 
@@ -516,3 +518,145 @@ def unfollow(request, request_id):
         'following_count': new_following_count, 
         'friend_count': new_friend_count
     })
+    
+    
+@login_required
+def admin_panel(request):
+    """Display admin management panel with list of all authors"""
+    # Check if user is admin
+    try:
+        author = Author.objects.get(user=request.user)
+        if not author.is_admin:
+            return HttpResponse("Unauthorized - Admin access required", status=403)
+    except Author.DoesNotExist:
+        return HttpResponse("Unauthorized", status=403)
+    
+    # Get all authors
+    authors = Author.objects.all().order_by('id')
+    
+    return render(request, 'admin_panel.html', {
+        'authors': authors
+    })
+
+
+@login_required
+def admin_create_author(request):
+    """Create a new author"""
+    # Check if user is admin
+    try:
+        admin_author = Author.objects.get(user=request.user)
+        if not admin_author.is_admin:
+            return HttpResponse("Unauthorized - Admin access required", status=403)
+    except Author.DoesNotExist:
+        return HttpResponse("Unauthorized", status=403)
+    
+    if request.method == 'POST':
+        username = request.POST.get('username')
+        password = request.POST.get('password')
+        display_name = request.POST.get('display_name')
+        github_url = request.POST.get('github_url', '')
+        is_admin = request.POST.get('is_admin') == 'on'
+        
+        # Validate required fields
+        if not username or not password or not display_name:
+            messages.error(request, 'Username, password, and display name are required.')
+            return render(request, 'admin_create_author.html')
+        
+        # Check if username already exists
+        if User.objects.filter(username=username).exists():
+            messages.error(request, f'Username "{username}" already exists.')
+            return render(request, 'admin_create_author.html')
+        
+        try:
+            # Create User
+            user = User.objects.create_user(
+                username=username,
+                password=password
+            )
+            
+            # Create Author
+            author = Author(
+                user=user,
+                id=username,
+                display_name=display_name,
+                github_url=github_url,
+                password=password,
+                is_admin=is_admin
+            )
+            author.save(base_url=f'{request.scheme}://{request.get_host()}')
+            
+            messages.success(request, f'Author "{username}" created successfully.')
+            return redirect('admin_panel')
+        except Exception as e:
+            messages.error(request, f'Error creating author: {str(e)}')
+            return render(request, 'admin_create_author.html')
+    
+    return render(request, 'admin_create_author.html')
+
+
+@login_required
+def admin_edit_author(request, author_id):
+    """Edit an existing author"""
+    # Check if user is admin
+    try:
+        admin_author = Author.objects.get(user=request.user)
+        if not admin_author.is_admin:
+            return HttpResponse("Unauthorized - Admin access required", status=403)
+    except Author.DoesNotExist:
+        return HttpResponse("Unauthorized", status=403)
+    
+    # Get the author to edit
+    author = get_object_or_404(Author, id=author_id)
+    
+    if request.method == 'POST':
+        author.display_name = request.POST.get('display_name', author.display_name)
+        author.github_url = request.POST.get('github_url', author.github_url)
+        author.profile_image = request.POST.get('profile_image', author.profile_image)
+        author.is_admin = request.POST.get('is_admin') == 'on'
+        
+        # Update password if provided
+        new_password = request.POST.get('password')
+        if new_password:
+            author.user.set_password(new_password)
+            author.user.save()
+            author.password = new_password
+        
+        author.save()
+        messages.success(request, f'Author "{author.id}" updated successfully.')
+        return redirect('admin_panel')
+    
+    return render(request, 'admin_edit_author.html', {
+        'author': author
+    })
+
+
+@login_required
+def admin_delete_author(request, author_id):
+    """Delete an author"""
+    # Check if user is admin
+    try:
+        admin_author = Author.objects.get(user=request.user)
+        if not admin_author.is_admin:
+            return HttpResponse("Unauthorized - Admin access required", status=403)
+    except Author.DoesNotExist:
+        return HttpResponse("Unauthorized", status=403)
+    
+    if request.method != 'POST':
+        return HttpResponse("Method not allowed", status=405)
+    
+    author = get_object_or_404(Author, id=author_id)
+    
+    # Prevent admin from deleting themselves
+    if author.id == request.user.username:
+        messages.error(request, 'You cannot delete your own account.')
+        return redirect('admin_panel')
+    
+    author_username = author.id
+    try:
+        # Delete the associated User object (will cascade delete Author)
+        author.user.delete()
+        messages.success(request, f'Author "{author_username}" deleted successfully.')
+    except Exception as e:
+        messages.error(request, f'Error deleting author: {str(e)}')
+    
+    return redirect('admin_panel')
