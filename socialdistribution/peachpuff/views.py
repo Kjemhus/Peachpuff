@@ -621,7 +621,7 @@ def admin_edit_author(request, username):
             author.password = new_password
         
         author.save()
-        messages.success(request, f'Author "{author.id}" updated successfully.')
+        messages.success(request, f'Author "{author.user.username}" updated successfully.')
         return redirect('admin_panel')
     
     return render(request, 'admin_edit_author.html', {
