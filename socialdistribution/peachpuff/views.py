@@ -577,7 +577,6 @@ def admin_create_author(request):
             # Create Author
             author = Author(
                 user=user,
-                id=username,
                 display_name=display_name,
                 github_url=github_url,
                 password=password,
@@ -595,7 +594,7 @@ def admin_create_author(request):
 
 
 @login_required
-def admin_edit_author(request, author_id):
+def admin_edit_author(request, username):
     """Edit an existing author"""
     # Check if user is admin
     try:
@@ -606,7 +605,7 @@ def admin_edit_author(request, author_id):
         return HttpResponse("Unauthorized", status=403)
     
     # Get the author to edit
-    author = get_object_or_404(Author, id=author_id)
+    author = get_object_or_404(Author, user__username=username)
     
     if request.method == 'POST':
         author.display_name = request.POST.get('display_name', author.display_name)
@@ -631,7 +630,7 @@ def admin_edit_author(request, author_id):
 
 
 @login_required
-def admin_delete_author(request, author_id):
+def admin_delete_author(request, username):
     """Delete an author"""
     # Check if user is admin
     try:
@@ -644,14 +643,14 @@ def admin_delete_author(request, author_id):
     if request.method != 'POST':
         return HttpResponse("Method not allowed", status=405)
     
-    author = get_object_or_404(Author, id=author_id)
+    author = get_object_or_404(Author, user__username=username)
     
     # Prevent admin from deleting themselves
-    if author.id == request.user.username:
+    if author.user.username == request.user.username:
         messages.error(request, 'You cannot delete your own account.')
         return redirect('admin_panel')
     
-    author_username = author.id
+    author_username = author.user.username
     try:
         # Delete the associated User object (will cascade delete Author)
         author.user.delete()
