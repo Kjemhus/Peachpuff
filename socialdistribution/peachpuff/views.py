@@ -9,6 +9,7 @@ from django.http import HttpResponse, JsonResponse
 from rest_framework import viewsets
 from .models import Author, Entry, Comment, Follow, Like
 from .serializers import AuthorSerializer
+from .github_activity import create_github_entries
 from django.http import JsonResponse
 from functools import wraps
 from django.contrib.auth.models import User
@@ -117,6 +118,10 @@ def profile(request, username):
     """Render the profile page for the given author."""
     # Fetch the given author, or return 404 if not found
     author = get_object_or_404(Author, id=username)
+
+    # Poll for GitHub activity
+    if author.github_url:
+        create_github_entries(author, request)
     
     # Determine who is viewing the profile
     viewer = None
