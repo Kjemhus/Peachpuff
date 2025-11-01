@@ -28,12 +28,10 @@ def make_author(user):
     base_url = get_test_base_url()
     author = Author(
         user=user,
-        id=user.username,
         display_name=user.username.capitalize(),
         github_url=f"https://github.com/{user.username}",
     )
-    author.fqid = f"{base_url}/api/authors/{author.id}"
-    author.save()
+    author.save(base_url=base_url)
     return author
 
 
@@ -214,7 +212,7 @@ class PublicProfileTest(APITestCase):
 
         # Ensure the public fields return their expected values
         self.assertEqual(data["type"], "author")
-        self.assertIn(self.author.id, data["id"])
+        self.assertIn(self.author.fqid, data["id"])
         self.assertEqual(data["displayName"], self.author.display_name)
         self.assertEqual(data["github"], self.author.github_url)
 
@@ -251,7 +249,7 @@ class EditProfileTest(APITestCase):
         self.assertEqual(response.status_code, 200)
 
         # Verify the author's profile was updated
-        updated_author = Author.objects.get(id="tyrion")
+        updated_author = Author.objects.get(user__username="tyrion")
         self.assertEqual(updated_author.display_name, "Lord of Casterly Rock")
         self.assertEqual(updated_author.github_url, "https://github.com/theimp")
 
@@ -262,18 +260,17 @@ class EditProfileTest(APITestCase):
         self.client.login(username="tyrion", password="HandOfTheKing")
 
         edit_request = {
-            "id": "lannister",
             "user": "lannister",
             "is_admin": "True",
         }
 
         # Send PUT request
         response = self.client.put(self.url, edit_request, format="json")
-        self.assertEqual(response.status_code, 400)
+        # We return 200, the serializer just drops read-only fields 
+        self.assertEqual(response.status_code, 200) 
 
         # Verify the author's read-only fields are unchanged
-        updated_author = Author.objects.get(id="tyrion")
-        self.assertEqual(updated_author.id, "tyrion")
+        updated_author = Author.objects.get(user__username="tyrion")
         self.assertEqual(updated_author.user.username, "tyrion")
         self.assertEqual(updated_author.is_admin, False)
 
@@ -292,7 +289,7 @@ class EditProfileTest(APITestCase):
         self.assertEqual(response.status_code, 403)
 
         # Verify the author's profile was not updated
-        updated_author = Author.objects.get(id="tyrion")
+        updated_author = Author.objects.get(user__username="tyrion")
         self.assertEqual(updated_author.display_name, "Tyrion")
 
 
@@ -475,7 +472,7 @@ class FollowersAPITest(APITestCase):
         self.assertEqual(resp.status_code, 200)
         data = resp.json()
         self.assertEqual(data.get("type"), "followers")
-        self.assertTrue(any(f.get("id") and self.follower.id in f.get("id") for f in data.get("followers", [])))
+        self.assertTrue(any(f.get("id") and self.follower.fqid in f.get("id") for f in data.get("followers", [])))
 
     def test_specific_follower_get_put_delete(self):
         fq = urllib.parse.quote(self.follower.fqid, safe='')

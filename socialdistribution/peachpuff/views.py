@@ -113,11 +113,10 @@ def create(request):
         return redirect('stream')
     
     
-def profile(request, username):
+def profile(request, username: str):
     """Render the profile page for the given author."""
     # Fetch the given author, or return 404 if not found
-    author = get_object_or_404(Author, id=username)
-    
+    author = get_object_or_404(Author, user__username=username)
     # Determine who is viewing the profile
     viewer = None
     follow_status = None
@@ -178,13 +177,13 @@ def profile(request, username):
     
     
 @login_required
-def follow_author(request, author_id):
+def follow_author(request, author_serial: int):
     """Send a follow request to another author"""
     if request.method != 'POST':
         return HttpResponse(status=405)
     
     viewer = Author.objects.get(user=request.user)
-    author_to_follow = get_object_or_404(Author, id=author_id)
+    author_to_follow = get_object_or_404(Author, pk=author_serial)
     
     # Create or update the follow request
     follow, created = Follow.objects.get_or_create(
@@ -203,13 +202,13 @@ def follow_author(request, author_id):
     })
 
 @login_required
-def unfollow_author(request, author_id):
+def unfollow_author(request, author_serial: int):
     """Unfollow an author"""
     if request.method != 'POST':
         return HttpResponse(status=405)
     
     viewer = Author.objects.get(user=request.user)
-    author_to_unfollow = get_object_or_404(Author, id=author_id)
+    author_to_unfollow = get_object_or_404(Author, pk=author_serial)
     
     follow = get_object_or_404(Follow, follower=viewer, following=author_to_unfollow)
     follow.status = 'DECLINED'
@@ -221,9 +220,9 @@ def unfollow_author(request, author_id):
     })
     
     
-def entry_view(request, author_id, entry_id):
+def entry_view(request, author_serial: int, entry_serial: int):
     """View a single entry."""
-    entry = get_object_or_404(Entry, id=entry_id, author__id=author_id)
+    entry = get_object_or_404(Entry, pk=entry_serial, author__id=author_serial)
     
     # Check if entry is deleted
     if entry.visibility == 'DELETED':
@@ -268,10 +267,10 @@ def entry_view(request, author_id, entry_id):
 
 
 @login_required
-def edit_profile(request, username):
+def edit_profile(request, username: str):
     """Render and process the profile editing form for the given author."""
     # Fetch the given author, or return 404 if not found
-    author = get_object_or_404(Author, id=username)
+    author = get_object_or_404(Author, user__username=username)
 
     # Handle form submissions for updating the author's profile fields
     if request.method == 'POST':
@@ -399,7 +398,7 @@ def accept_request(request, request_id):
     follow_request.status = "ACCEPTED"
     follow_request.save() 
 
-    author = Author.objects.get(id=request.user)
+    author = Author.objects.get(user=request.user)
 
     # The following dictionary was written with completion assistance from Google, Gemini, 2025-10-18
     # inorder to help me create a new element in the hover box of followers
@@ -407,7 +406,7 @@ def accept_request(request, request_id):
     # Get info about the follower who was just accepted
     new_follower_info = {
         'id': follow_request.follower.id,
-        'name': follow_request.follower.id
+        'name': follow_request.follower.user.username
     }
     # --- END NEW ---
 
@@ -430,7 +429,7 @@ def reject_request(request, request_id):
     follow_request.status = "DECLINED"
     follow_request.save()
 
-    author = Author.objects.get(id=request.user)
+    author = Author.objects.get(user=request.user)
     new_request_count = author.follow_requests_count()
     # Finally, we'll put these counts in the JsonResponse
     return JsonResponse({'status': 'success', 'request_count':new_request_count}) 
@@ -441,7 +440,7 @@ def remove_follower(request, request_id):
     follow_request.status = "DECLINED"
     follow_request.save()
 
-    author = Author.objects.get(id=request.user)
+    author = Author.objects.get(user=request.user)
     new_follower_count = author.follower_count()
     new_friend_count = author.friends_count()
     return JsonResponse({'status': 'success', 'follower_count':new_follower_count, 'friend_count':new_friend_count}) 
@@ -482,7 +481,7 @@ def edit_entry(request, entry_id):
         
         # updated_at entry attribute auto-updates on save because of auto_now=True
         entry.save()
-        return redirect("profile", username=entry.author.id)
+        return redirect("profile", username=entry.author.user.username)
     
     return render(request, "edit_entry.html", {"entry": entry})
 
@@ -510,7 +509,7 @@ def unfollow(request, request_id):
     follow_request.status = "DECLINED"
     follow_request.save()
 
-    author = Author.objects.get(id=request.user)
+    author = Author.objects.get(user=request.user)
     new_following_count = author.following_count()
     new_friend_count = author.friends_count()
     
@@ -578,7 +577,6 @@ def admin_create_author(request):
             # Create Author
             author = Author(
                 user=user,
-                id=username,
                 display_name=display_name,
                 github_url=github_url,
                 password=password,
@@ -596,7 +594,7 @@ def admin_create_author(request):
 
 
 @login_required
-def admin_edit_author(request, author_id):
+def admin_edit_author(request, username):
     """Edit an existing author"""
     # Check if user is admin
     try:
@@ -607,7 +605,7 @@ def admin_edit_author(request, author_id):
         return HttpResponse("Unauthorized", status=403)
     
     # Get the author to edit
-    author = get_object_or_404(Author, id=author_id)
+    author = get_object_or_404(Author, user__username=username)
     
     if request.method == 'POST':
         author.display_name = request.POST.get('display_name', author.display_name)
@@ -623,7 +621,7 @@ def admin_edit_author(request, author_id):
             author.password = new_password
         
         author.save()
-        messages.success(request, f'Author "{author.id}" updated successfully.')
+        messages.success(request, f'Author "{author.user.username}" updated successfully.')
         return redirect('admin_panel')
     
     return render(request, 'admin_edit_author.html', {
@@ -632,7 +630,7 @@ def admin_edit_author(request, author_id):
 
 
 @login_required
-def admin_delete_author(request, author_id):
+def admin_delete_author(request, username):
     """Delete an author"""
     # Check if user is admin
     try:
@@ -645,14 +643,14 @@ def admin_delete_author(request, author_id):
     if request.method != 'POST':
         return HttpResponse("Method not allowed", status=405)
     
-    author = get_object_or_404(Author, id=author_id)
+    author = get_object_or_404(Author, user__username=username)
     
     # Prevent admin from deleting themselves
-    if author.id == request.user.username:
+    if author.user.username == request.user.username:
         messages.error(request, 'You cannot delete your own account.')
         return redirect('admin_panel')
     
-    author_username = author.id
+    author_username = author.user.username
     try:
         # Delete the associated User object (will cascade delete Author)
         author.user.delete()
