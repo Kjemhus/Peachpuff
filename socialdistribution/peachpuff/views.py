@@ -281,8 +281,27 @@ def edit_profile(request, username):
     # Handle form submissions for updating the author's profile fields
     if request.method == 'POST':
         author.display_name = request.POST.get("display_name")
-        author.github_url = request.POST.get("github_url")
         author.profile_image = request.POST.get("profile_image")
+
+        old_github = author.github_url
+        new_github = request.POST.get("github_url") or ""
+
+        # Case 1: user linked their GitHub profile
+        if not old_github and new_github:
+            author.github_url = new_github
+            author.link_github()
+
+        # Case 2: user unlinked their GitHub profile
+        elif old_github and not new_github:
+            author.unlink_github()
+            author.github_url = ""
+
+        # Case 3: user changed their linked GitHub profile
+        elif (old_github and new_github) and (old_github != new_github):
+            author.unlink_github()
+            author.github_url = new_github
+            author.link_github()
+
         author.save()
         return redirect("profile", username=username)
     

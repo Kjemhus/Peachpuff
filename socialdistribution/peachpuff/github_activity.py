@@ -1,5 +1,6 @@
 import requests
 from django.utils import timezone
+from django.utils.dateparse import parse_datetime
 from datetime import timedelta
 
 from .models import Entry
@@ -24,13 +25,24 @@ def fetch_github_events(username):
 
         response = requests.get(url, headers=headers)
         
-        # Success: return JSON list of events
+        # 200 OK: return JSON list of events
         if response.status_code == 200:
             return response.json()
 
-        # Part 3: 304 means no new events (ETag check)
+        # Part 3: 
+        # 304 Not Modified: No new events (ETag check)
         # elif response.status_code == 304:
-        #     return
+        #     return early since no new GitHub events
+
+        # 403 Forbidden: GitHub API rate limit has been hit
+        elif response.status_code == 403:
+            print("GitHub rate limit hit.")
+            # Part 3: Look into using Github PAT to increase rate limits
+
+        # Part 3
+        # 404 Not Found: The given GitHub user does not exist
+        # elif response.status_code == 404:
+        #     notify user that the given GitHub profile was not found
         
         # Treat all other responses as no new events
         else:
@@ -57,6 +69,7 @@ def create_github_entries(author, request):
         event_id = event.get("id")
         event_type = event.get("type")
         event_repo_name = event.get("repo", {}).get("name", "a repository")
+        event_time = parse_datetime(event.get("created_at")) or timezone.now()
 
         # If the current event has already been processed, we are caught up
         if event_id == author.github_last_event_id:
@@ -88,6 +101,7 @@ def create_github_entries(author, request):
             content_type="text/plain",
             visibility="PUBLIC",
             deleted=False, 
+            published=event_time,
         )
         entry.save(base_url=f'{request.scheme}://{request.get_host()}')
         entries_created += 1

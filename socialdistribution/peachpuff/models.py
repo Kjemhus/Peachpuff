@@ -1,4 +1,5 @@
 from django.db import models
+from django.utils import timezone
 from django.contrib.auth.models import User
 from django.contrib.contenttypes.models import ContentType
 from django.contrib.contenttypes.fields import GenericForeignKey
@@ -91,6 +92,21 @@ class Author(BaseObjectModel):
         follow_request.status = "ACCEPTED"
         follow_request.save()
 
+    def link_github(self):
+        """Initializes GitHub tracking when an author links a GitHub account to their profile."""
+        from .github_activity import fetch_github_events, get_github_username # Local import to avoid circular imports
+        username = get_github_username(self.github_url)
+        events = fetch_github_events(username)
+        if events:
+            self.github_last_event_id = events[0].get("id")
+        self.github_last_checked = timezone.now()
+
+    def unlink_github(self):
+        """Resets GitHub tracking when an author unlinks a GitHub account from their profile."""
+        self.github_last_checked = None
+        self.github_last_event_id = ""
+        Entry.objects.filter(author=self, title="GitHub Activity").delete() # Delete author's previous GitHub entries
+
 class Follow(models.Model):
     follower = models.ForeignKey(Author, related_name="follows", on_delete=models.CASCADE)
     following = models.ForeignKey(Author, related_name="followed_by", on_delete=models.CASCADE)
@@ -119,7 +135,7 @@ class Entry(BaseObjectModel):
     content = models.TextField() # can be empty - set blank=True later on?
     visibility = models.CharField(choices=VISIBILITY_CHOICES, default="PUBLIC")
     deleted = models.BooleanField(default=False)
-    published = models.DateTimeField(auto_now_add=True)
+    published = models.DateTimeField(default=timezone.now)
     updated_at = models.DateTimeField(auto_now=True)
 
     def build_fqid(self, base_url):
