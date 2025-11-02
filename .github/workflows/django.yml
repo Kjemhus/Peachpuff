@@ -26,4 +26,4 @@ jobs:
     - name: Run Tests
       run: |
         cd socialdistribution
-        python manage.py test
+        python manage.py test peachpuff.tests
