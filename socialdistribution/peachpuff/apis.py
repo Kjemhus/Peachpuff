@@ -193,12 +193,10 @@ def handle_author_entries(request, author_serial: int):
                 status=status.HTTP_403_FORBIDDEN,
             )
 
-        serializer = EntrySerializer(data=request.data)
+        serializer = EntrySerializer(data=request.data, context={"request": request})
         if serializer.is_valid():
-            serializer.save(
-                author=author, base_url=f"{request.scheme}://{request.get_host()}"
-            )
-            return Response(serializer.data, status=status.HTTP_201_CREATED)
+            entry = serializer.save()
+            return Response(EntrySerializer(entry, context={"request": request}).data, status=status.HTTP_201_CREATED)
         else:
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 

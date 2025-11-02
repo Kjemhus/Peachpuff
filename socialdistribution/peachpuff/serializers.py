@@ -26,8 +26,8 @@ class StandardResultsSetPagination(PageNumberPagination):
         return Response(response)
     
 class AuthorSerializer(serializers.ModelSerializer):
-    type = serializers.CharField(default="author")
-    id = serializers.URLField(source="fqid")
+    type = serializers.CharField(default="author", read_only=True)
+    id = serializers.URLField(source="fqid", read_only=True)
     host = serializers.SerializerMethodField()
     displayName = serializers.CharField(source="display_name")
     github = serializers.CharField(source="github_url")
@@ -54,8 +54,8 @@ class AuthorSerializer(serializers.ModelSerializer):
         return f"{base_url}/authors/{author_obj.user.username}/"
     
 class LikeSerializer(serializers.ModelSerializer):
-    type = serializers.CharField(default='like')
-    id = serializers.URLField(source='fqid')
+    type = serializers.CharField(default='like', read_only=True)
+    id = serializers.URLField(source='fqid', read_only=True)
     author = AuthorSerializer(read_only=True)
 
     class Meta:
@@ -63,8 +63,8 @@ class LikeSerializer(serializers.ModelSerializer):
         fields = ['type', 'author', 'published', 'id', 'object']
 
 class EntrySerializer(serializers.ModelSerializer):
-    type = serializers.CharField(default='entry')
-    id = serializers.URLField(source='fqid')
+    type = serializers.CharField(default='entry', read_only=True)
+    id = serializers.URLField(source='fqid', read_only=True)
     web = serializers.SerializerMethodField()
     contentType = serializers.CharField(source='content_type')
     author = AuthorSerializer(read_only=True)
@@ -109,6 +109,13 @@ class EntrySerializer(serializers.ModelSerializer):
     def get_web(self, obj):
         web_url = obj.fqid.replace('/api/', '/', 1)
         return web_url
+    
+    def create(self, validated_data):
+        request = self.context.get('request')
+        validated_data['author'] = Author.objects.get(user=request.user)
+        entry = Entry(**validated_data)
+        entry.save(base_url=f"{request.scheme}://{request.get_host()}")
+        return entry
 
     class Meta:
         model = Entry
@@ -128,8 +135,8 @@ class EntrySerializer(serializers.ModelSerializer):
 
 
 class CommentSerializer(serializers.ModelSerializer):
-    type = serializers.CharField(default='comment')
-    id = serializers.URLField(source='fqid')
+    type = serializers.CharField(default='comment', read_only=True)
+    id = serializers.URLField(source='fqid', read_only=True)
     author = AuthorSerializer(read_only=True)
     comment = serializers.CharField(source='content')
     likes = serializers.SerializerMethodField()
