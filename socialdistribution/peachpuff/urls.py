@@ -57,6 +57,7 @@ urlpatterns = [
     path('api/authors', apis.author_list, name='author_list'),
 
     path('api/entries/<path:entry_fqid>/comments', apis.comments_fqid, name='comments_fqid'),
+    path('api/entries/<path:entry_fqid>/image', apis.get_image_entry, name='get_image_entry'),
     path('api/entries/<path:entry_fqid>/likes', apis.likes_entry_fqid, name='like_entry_fqid'),
     path('api/entries/<path:ENTRY_FQID>', apis.handle_entry, name='entry'),
 

@@ -1,7 +1,9 @@
 from django.db import models
+from django.db.models import Q
 from django.contrib.auth.models import User
 from django.contrib.contenttypes.models import ContentType
 from django.contrib.contenttypes.fields import GenericForeignKey
+from itertools import chain
 
 VISIBILITY_CHOICES = [
     ("PUBLIC", "Public"),
@@ -121,6 +123,53 @@ class Entry(BaseObjectModel):
 
     def build_fqid(self, base_url):
         return f'{base_url}/api/authors/{self.author.id}/entries/{self.id}'
+
+    def has_read_access(self, user):
+        if self.visibility == "PUBLIC" or self.visibility == "UNLISTED":
+            return True
+        if self.visibility == "DELETED" or not user.is_authenticated:
+            return False
+        if self.author.user.username == user.username:
+            return True
+        requesting_author = Author.objects.get(user__username=user.username)
+        return requesting_author in self.author.get_friends
+    
+    def has_write_access(self, user):
+        if not user.is_authenticated:
+            return False
+        if self.author.user.username == user.username:
+            return True
+        return False
+    
+    @staticmethod
+    def get_entries(viewer, author=None, include_self=False):
+        # entries & visibility logic:
+        # citation/source for the .filter(Q()...) part to allow any entries matching the different visibility filters to be shown in stream:
+        # https://stackoverflow.com/questions/5783588/django-filter-on-same-option-with-multiple-possibilities 
+        if viewer:
+            # in the api, viewer needs to see their own unlisted and friends-only entries, so we add it to following and friends
+            following = chain(viewer.following.all(), [viewer])
+            author_friends = chain(viewer.get_friends, [viewer])   # mutual friends: if user follows another user who follows them back, this is a friend-relationship
+        else:
+            following = author_friends = []
+
+        entry_filter = (
+            Q(visibility='PUBLIC', deleted=False) |
+            Q(visibility='FRIENDS', author__in=author_friends, deleted=False) |
+            Q(visibility='UNLISTED', author__in=following, deleted=False)
+        )
+
+        if author:
+            entry_filter &= Q(author=author)
+
+        entries = Entry.objects.filter(entry_filter).select_related('author').order_by('-updated_at') # order by attribute "updated_at" to see most recent edited version!
+        
+        if include_self:
+            # in the api, we need to include author's own entries
+            return entries.all()
+
+        # exclude author's own entries in their stream
+        return entries.exclude(author=viewer).all()
 
 class Comment(BaseObjectModel):
     author = models.ForeignKey(Author, on_delete=models.CASCADE, to_field='fqid')

@@ -5,6 +5,8 @@ from .models import Author, Entry, Like, Comment
 
 from django.contrib.contenttypes.models import ContentType
 
+from urllib.parse import quote
+
 class StandardResultsSetPagination(PageNumberPagination):
     page_query_param = 'page'
     page_size_query_param = 'size'
@@ -74,16 +76,15 @@ class EntrySerializer(serializers.ModelSerializer):
         paginator = StandardResultsSetPagination()
         likes_qs = Like.objects.filter(
             object=obj.fqid,
-            object_type=ContentType.objects.get_for_model(Comment)
+            object_type=ContentType.objects.get_for_model(Entry)
         ).order_by('-published').all()
         page = paginator.paginate_queryset(likes_qs, request)
 
-        author_fqid = obj.author.fqid
-        web_url = author_fqid.replace('/api/', '/', 1)
+        web_url = obj.fqid.replace('/api/', '/', 1)
         response = paginator.get_paginated_response(
             LikeSerializer(page, many=True, context=self.context).data,
             'likes',
-            f'{author_fqid}/liked',
+            f'{obj.fqid}/likes',
             web_url
         )
         return response.data
@@ -96,12 +97,11 @@ class EntrySerializer(serializers.ModelSerializer):
         ).order_by('-published').all()
         page = paginator.paginate_queryset(comments_qs, request)
 
-        author_fqid = obj.author.fqid
-        web_url = author_fqid.replace('/api/', '/', 1)
+        web_url = obj.fqid.replace('/api/', '/', 1)
         response = paginator.get_paginated_response(
             CommentSerializer(page, many=True, context=self.context).data,
             'comments',
-            f'{author_fqid}/commented',
+            f'{obj.fqid}/comments',
             web_url
         )
         return response.data
@@ -143,12 +143,11 @@ class CommentSerializer(serializers.ModelSerializer):
         ).order_by('-published').all()
         page = paginator.paginate_queryset(likes_qs, request)
 
-        author_fqid = obj.author.fqid
-        web_url = author_fqid.replace('/api/', '/', 1)
+        web_url = obj.entry.fqid.replace('/api/', '/', 1)
         response = paginator.get_paginated_response(
             LikeSerializer(page, many=True, context=self.context).data,
             'likes',
-            f'{author_fqid}/liked',
+            f'{obj.entry.fqid}/comments/{quote(obj.fqid, safe="")}/likes',
             web_url
         )
         return response.data
