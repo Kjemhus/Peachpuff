@@ -351,6 +351,15 @@ def login_view(request):
         form = AuthenticationForm(request, data=request.POST)
         if form.is_valid():
             user = form.get_user()
+            try:
+                author = Author.objects.get(user=user)
+            except Author.DoesNotExist: # this should really never happen
+                form.add_error(None, "No author profile found for this user.")
+                return render(request, 'login.html', {'form': form})
+
+            if not author.is_verified:
+                form.add_error(None, "Your account is not verified. Please wait for approval.")
+                return render(request, 'login.html', {'form': form})
             login(request, user)
             return redirect('stream')
     else:
