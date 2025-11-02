@@ -46,6 +46,14 @@ class Author(BaseObjectModel):
 
     followers = models.ManyToManyField("self", symmetrical=False, through="Follow", related_name="following")
 
+    def new_get_followers(self):
+        follower_ids = Follow.objects.filter(following=self, status="ACCEPTED").values_list('follow_id', flat=True)
+        return Author.objects.filter(id__in=follower_ids)
+    
+    def new_get_following(self):
+        following_ids = Follow.objects.filter(follower=self, status="ACCEPTED").values_list('following_id', flat=True)
+        return Author.objects.filter(id__in=following_ids)
+    
     def get_followers(self):
         return Follow.objects.filter(following=self, status="ACCEPTED")
 
