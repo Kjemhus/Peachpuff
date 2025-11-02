@@ -502,7 +502,7 @@ def delete_entry(request, entry_id):
     entry.visibility = "DELETED"
     entry.save()
 
-    return redirect("profile", username=entry.author.id)
+    return redirect("profile", username=entry.author.user.username)
 
 
 def unfollow(request, request_id):
