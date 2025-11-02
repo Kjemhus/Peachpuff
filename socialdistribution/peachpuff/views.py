@@ -600,22 +600,6 @@ def admin_create_author(request):
 
 
 @login_required
-def admin_verify_authors(request):
-    try:
-        admin_author = Author.objects.get(user=request.user)
-        if not admin_author.is_admin:
-            return HttpResponse("Unauthorized - Admin access required", status=403)
-    except Author.DoesNotExist:
-        return HttpResponse("Unauthorized", status=403)
-    
-    authors = Author.objects.filter(is_verified=False).order_by('id')
-
-    return render(request, 'admin_verify_authors.html', {
-        'authors': authors
-    })
-
-
-@login_required
 def admin_edit_author(request, username):
     """Edit an existing author"""
     # Check if user is admin
@@ -681,3 +665,35 @@ def admin_delete_author(request, username):
         messages.error(request, f'Error deleting author: {str(e)}')
     
     return redirect('admin_panel')
+
+
+@login_required
+def admin_verify_authors(request):
+    if request.method == 'POST':
+        request_type = request.POST.get('type')
+        username = request.POST.get('username')
+        if not username or not request_type:
+            return JsonResponse({'response': 'error'}, status=400);
+
+        author = get_object_or_404(Author, user__username=username);
+        if request_type == "reject":
+            author.delete()
+            return JsonResponse({'response': 'valid'}, status=200);
+        elif request_type == "accept":
+            author.is_verified = True
+            author.save()
+            return JsonResponse({'response': 'valid'}, status=200);
+    try:
+        admin_author = Author.objects.get(user=request.user)
+        if not admin_author.is_admin:
+            return HttpResponse("Unauthorized - Admin access required", status=403)
+    except Author.DoesNotExist:
+        return HttpResponse("Unauthorized", status=403)
+    
+    authors = Author.objects.filter(is_verified=False).order_by('id')
+
+    return render(request, 'admin_verify_authors.html', {
+        'authors': authors
+    })
+
+

@@ -18,7 +18,7 @@
     margin: 0;
 }
 
-.btn-create {
+.btn-back {
     display: flex;
     align-items: center;
     gap: 8px;
@@ -31,7 +31,7 @@
     transition: all 0.2s ease;
 }
 
-.btn-create:hover {
+.btn-back:hover {
     background-color: #ffb380;
     transform: translateY(-2px);
     box-shadow: 0 4px 12px rgba(255, 218, 185, 0.4);
@@ -252,4 +252,21 @@
 
 .btn-view:hover {
     background-color: #d1fae5;
+}
+
+
+.accept-btn, .reject-btn {
+    color: white;
+    border-radius: 4px;
+    padding: 4px 8px;
+    margin-right: 8px;
+    text-decoration: none;
+}
+
+.accept-btn {
+    background-color: #28a745;
+}
+
+.reject-btn {
+    background-color: #dc3545;
 }

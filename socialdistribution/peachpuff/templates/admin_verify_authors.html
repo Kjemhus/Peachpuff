@@ -5,11 +5,16 @@
 <link rel="stylesheet" href="{% static 'css/admin_verify_authors.css' %}">
 {% endblock %}
 
+{% block extra_js %}
+<script src="{% static 'js/admin-verify-authors.js' %}"></script>
+{% endblock %}
+
 {% block content %}
+
 <div class="admin-container">
     <div class="admin-header">
         <h1>Verify New Authors</h1>
-        <a href="{% url 'admin_panel' %}" class="btn-create">
+        <a href="{% url 'admin_panel' %}" class="btn-back">
             Admin Panel 
         </a>
     </div>
@@ -25,16 +30,18 @@
     {% endif %}
 
     <div class="admin-card">
+        {% csrf_token %}
         <table class="author-table">
             <thead>
                 <tr>
                     <th>Username</th>
                     <th>Display Name</th>
+                    <th>Accept / Reject</th>
                 </tr>
             </thead>
             <tbody>
                 {% for author in authors %}
-                <tr>
+                <tr class="author-row">
                     <td>
                         <div class="author-cell">
                             <div class="author-avatar-small">{{ author.display_name|first|upper }}</div>
@@ -42,6 +49,10 @@
                         </div>
                     </td>
                     <td>{{ author.display_name }}</td>
+                    <td>
+                        <a data-username="{{ author.user.username }}" class="accept-btn" href=""> Accept </a>
+                        <a data-username="{{ author.user.username }}" class="reject-btn" href=""> Reject </a>
+                    </td>
                 </tr>
 
                 {% empty %}
