@@ -23,7 +23,12 @@ class FollowersAPITest(APITestCase):
         self.assertEqual(resp.status_code, 200)
         data = resp.json()
         self.assertEqual(data.get("type"), "followers")
-        self.assertTrue(any(f.get("id") and self.follower.id in f.get("id") for f in data.get("followers", [])))
+        # print(data)
+        # self.assertTrue(any(f.get("id") and str(self.follower.id) in str(f.get("id")) for f in data.get("followers", [])))
+        self.assertTrue(any(
+            f.get("id") and self.follower.user.username in f.get("id")
+            for f in data.get("followers", [])
+        ))
 
     def test_specific_follower_get_put_delete(self):
         fq = urllib.parse.quote(self.follower.fqid, safe='')
