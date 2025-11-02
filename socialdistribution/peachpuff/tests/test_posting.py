@@ -268,7 +268,7 @@ class PostingAPITests(APITestCase):
         self.assertTrue(self.entry.deleted)
         # subsequent GET via fqid should return 400 
 
-        resp_get = self.client.get(f'/api/entries/{quote(self.entry.fqid, safe='')}')
+        resp_get = self.client.get(f"/api/entries/{quote(self.entry.fqid, safe='')}")
         self.assertEqual(resp_get.status_code, 404)
         self.client.logout()
 

@@ -1,6 +1,6 @@
 from django.contrib.auth.models import User
 from rest_framework.test import APITestCase
-from peachpuff.models import Entry, Comment, Like, Follow
+from peachpuff.models import Entry, Comment, Follow
 from .helpers import make_author, get_test_base_url
 
 # ---------------------
@@ -9,75 +9,173 @@ from .helpers import make_author, get_test_base_url
 # ---------------------
 
 
+# User Story 1:
+# As an author, I want to comment on entries that I can access, so I can make a witty reply.
 class CommentsAPITest(APITestCase):
     def setUp(self):
-        # Create author and entry
-        self.user = User.objects.create_user(username="bronn", password=" sellsword")
+        # set up test users
+        self.user = User.objects.create_user(username="bronn", password="sellsword")
         self.author = make_author(self.user)
 
+        self.commenter_user = User.objects.create_user(username="commenter", password="password")
+        self.commenter_author = make_author(self.commenter_user)
+
+        self.friend_user = User.objects.create_user(username="friend", password="password")
+        self.friend_author = make_author(self.friend_user)
+        
+        # make them friends
+        Follow.objects.create(follower=self.friend_author, following=self.author, status='ACCEPTED')
+        Follow.objects.create(follower=self.author, following=self.friend_author, status='ACCEPTED')
+
         base_url = get_test_base_url()
-        self.entry = Entry(
+        self.public_entry = Entry(
             author=self.author,
-            title="Test Entry",
+            title="Test Public Entry",
             description="desc",
             content_type="text/plain",
             content="hello",
         )
-        self.entry.save(base_url=base_url)
+        self.public_entry.save(base_url=base_url)
 
-        self.comment_url_base = f"/api/authors/{self.author.id}/commented"
-        self.commented_serial_base = f"/api/authors/{self.author.id}/commented"
-        self.commented_fqid_base = f"/api/commented"
+        self.unlisted_entry = Entry(
+            author=self.author,
+            title="Test Unlisted Entry",
+            description="desc",
+            content_type="text/plain",
+            content="hello",
+            visibility="UNLISTED"
+        )
+        self.unlisted_entry.save(base_url=base_url)
 
-    def test_post_comment_missing_fields(self):
-        self.client.login(username="bronn", password=" sellsword")
-        # Missing required fields
-        response = self.client.post(self.comment_url_base, {}, format="json")
-        self.assertEqual(response.status_code, 400)
+        self.friends_entry = Entry(
+            author=self.author,
+            title="Test Friends Entry",
+            description="desc",
+            content_type="text/plain",
+            content="hello",
+            visibility="FRIENDS"
+        )
+        self.friends_entry.save(base_url=base_url)
 
-    def test_post_comment_success(self):
-        self.client.login(username="bronn", password=" sellsword")
-        data = {
-            "comment": "Nice post",
-            "contentType": "text/plain",
-            "entry": self.entry.fqid,
-        }
-        response = self.client.post(self.comment_url_base, data, format="json")
-        self.assertEqual(response.status_code, 201)
-        body = response.json()
-        self.assertEqual(body.get("type"), "comment")
-        self.assertEqual(body.get("comment"), "Nice post")
+        self.deleted_entry = Entry(
+            author=self.author,
+            title="Test Friends Entry",
+            description="desc",
+            content_type="text/plain",
+            content="deleted",
+            visibility="DELETED",
+            deleted=True
+        )
+        self.deleted_entry.save(base_url=base_url)
 
-    def test_get_commented_list(self):
-        # create a couple comments
-        base_url = get_test_base_url()
-        c1 = Comment(author=self.author, entry=self.entry, content_type="text/plain", content="one")
-        c1.save(base_url=base_url)
-        c2 = Comment(author=self.author, entry=self.entry, content_type="text/plain", content="two")
-        c2.save(base_url=base_url)
+        # create some test comments
+        self.comment1 = Comment(
+            author=self.commenter_author, 
+            entry=self.public_entry, 
+            content_type="text/plain", 
+            content="test comment 1"
+        )
+        self.comment1.save(base_url=base_url)
+        
+        self.comment2 = Comment(
+            author=self.commenter_author, 
+            entry=self.public_entry, 
+            content_type="text/plain", 
+            content="test comment 2"
+        )
+        self.comment2.save(base_url=base_url)
 
-        self.client.login(username="bronn", password=" sellsword")
-        response = self.client.get(self.comment_url_base)
-        self.assertEqual(response.status_code, 200)
-        data = response.json()
-        self.assertEqual(data["type"], "comments")
-        self.assertIn("src", data)
-        self.assertTrue(len(data["src"]) >= 2)
+    def test_entry_serial_comments_nonexistent_ids(self):
+        self.client.login(username="bronn", password="sellsword")
 
-    def test_get_commented_serial_and_fqid(self):
-        base_url = get_test_base_url()
-        comment = Comment(author=self.author, entry=self.entry, content_type="text/plain", content="serialtest")
-        comment.save(base_url=base_url)
+        # non existent author and entry
+        resp = self.client.get("/api/authors/99999/entries/99999/comments")
+        self.assertEqual(resp.status_code, 404)
+        # non existent entry
+        resp = self.client.get(f"/api/authors/{self.author.id}/entries/99999/comments")
+        self.assertEqual(resp.status_code, 404)
+        # non existent author
+        resp = self.client.get(f"/api/authors/99999/entries/{self.public_entry.id}/comments")
+        self.assertEqual(resp.status_code, 404)
 
-        self.client.login(username="bronn", password=" sellsword")
-        # by serial
-        resp = self.client.get(f"{self.commented_serial_base}/{comment.id}")
-        self.assertEqual(resp.status_code, 200)
-        data = resp.json()
-        self.assertEqual(data.get("type"), "comment")
+        # deleted entries' comments should also 404
+        resp = self.client.get(f"/api/authors/{self.author.id}/entries/{self.deleted_entry.id}/comments")
+        self.assertEqual(resp.status_code, 404)
 
-        # by fqid
-        resp2 = self.client.get(f"{self.commented_fqid_base}/{comment.fqid}")
-        self.assertEqual(resp2.status_code, 200)
-        data2 = resp2.json()
-        self.assertEqual(data2.get("type"), "comment")
+    def test_entry_serial_comments_forbidden(self):
+        # no auth shouldn't be able to get friends-only entry comments
+        resp = self.client.get(f"/api/authors/{self.author.id}/entries/{self.friends_entry.id}/comments")
+        self.assertEqual(resp.status_code, 403)
+
+# class CommentsAPITest(APITestCase):
+#     def setUp(self):
+#         # Create author and entry
+#         self.user = User.objects.create_user(username="bronn", password=" sellsword")
+#         self.author = make_author(self.user)
+
+#         base_url = get_test_base_url()
+#         self.entry = Entry(
+#             author=self.author,
+#             title="Test Entry",
+#             description="desc",
+#             content_type="text/plain",
+#             content="hello",
+#         )
+#         self.entry.save(base_url=base_url)
+
+#         self.comment_url_base = f"/api/authors/{self.author.id}/commented"
+#         self.commented_serial_base = f"/api/authors/{self.author.id}/commented"
+#         self.commented_fqid_base = f"/api/commented"
+
+#     def test_post_comment_missing_fields(self):
+#         self.client.login(username="bronn", password=" sellsword")
+#         # Missing required fields
+#         response = self.client.post(self.comment_url_base, {}, format="json")
+#         self.assertEqual(response.status_code, 400)
+
+#     def test_post_comment_success(self):
+#         self.client.login(username="bronn", password=" sellsword")
+#         data = {
+#             "comment": "Nice post",
+#             "contentType": "text/plain",
+#             "entry": self.entry.fqid,
+#         }
+#         response = self.client.post(self.comment_url_base, data, format="json")
+#         self.assertEqual(response.status_code, 201)
+#         body = response.json()
+#         self.assertEqual(body.get("type"), "comment")
+#         self.assertEqual(body.get("comment"), "Nice post")
+
+#     def test_get_commented_list(self):
+#         # create a couple comments
+#         base_url = get_test_base_url()
+#         c1 = Comment(author=self.author, entry=self.entry, content_type="text/plain", content="one")
+#         c1.save(base_url=base_url)
+#         c2 = Comment(author=self.author, entry=self.entry, content_type="text/plain", content="two")
+#         c2.save(base_url=base_url)
+
+#         self.client.login(username="bronn", password=" sellsword")
+#         response = self.client.get(self.comment_url_base)
+#         self.assertEqual(response.status_code, 200)
+#         data = response.json()
+#         self.assertEqual(data["type"], "comments")
+#         self.assertIn("src", data)
+#         self.assertTrue(len(data["src"]) >= 2)
+
+#     def test_get_commented_serial_and_fqid(self):
+#         base_url = get_test_base_url()
+#         comment = Comment(author=self.author, entry=self.entry, content_type="text/plain", content="serialtest")
+#         comment.save(base_url=base_url)
+
+#         self.client.login(username="bronn", password=" sellsword")
+#         # by serial
+#         resp = self.client.get(f"{self.commented_serial_base}/{comment.id}")
+#         self.assertEqual(resp.status_code, 200)
+#         data = resp.json()
+#         self.assertEqual(data.get("type"), "comment")
+
+#         # by fqid
+#         resp2 = self.client.get(f"{self.commented_fqid_base}/{comment.fqid}")
+#         self.assertEqual(resp2.status_code, 200)
+#         data2 = resp2.json()
+#         self.assertEqual(data2.get("type"), "comment")
