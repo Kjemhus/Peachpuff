@@ -35,11 +35,11 @@
             <div class="author-avatar-large">{{ author.display_name|first|upper }}</div>
             <div class="author-details">
                 <h3>{{ author.display_name }}</h3>
-                <p class="author-username">@{{ author.id }}</p>
+                <p class="author-username">@{{ author.user.username }}</p>
             </div>
         </div>
 
-        <form method="POST" action="{% url 'admin_edit_author' author.id %}">
+        <form method="POST" action="{% url 'admin_edit_author' author.user.username %}">
             {% csrf_token %}
             
             <div class="form-section">

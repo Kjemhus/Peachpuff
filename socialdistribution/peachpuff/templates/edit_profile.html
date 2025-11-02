@@ -23,7 +23,7 @@
                 <h3>{{ author.display_name }}</h3>
             </div>
             
-            <form method="POST" autocomplete="off" action="{% url 'edit_profile' author.id %}">
+            <form method="POST" action="{% url 'edit_profile' author.user.username %}">
                 {% csrf_token %}
                 
                 <div class="form-group">
