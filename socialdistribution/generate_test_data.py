@@ -28,6 +28,9 @@ for i in range(1, 11):
             username=f'user{i}',
             password=f'password{i}',
         )
+    user.is_staff = (i == 1)
+    user.is_superuser = (i == 1)
+    user.save()
     author = Author(
         user=user,
         display_name=f'User {i}',
