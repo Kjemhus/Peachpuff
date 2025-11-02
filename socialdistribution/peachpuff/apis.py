@@ -63,6 +63,15 @@ def author_serial(request: Request, author_serial: int):
                 {"error": "Permission denied — cannot edit another authors profile"},
                 status=status.HTTP_403_FORBIDDEN,
             )
+        # check for attempts to modify read-only/protected fields
+        protected = {'type', 'id', 'web', 'user', 'is_admin'}
+        incoming_keys = {str(key) for key in request.data.keys()}
+        forbidden = protected.intersection(incoming_keys)
+        if forbidden:
+            return Response(
+                {'error': 'Attempt to modify read-only/protected fields', 'fields': list(forbidden)},
+                status=status.HTTP_400_BAD_REQUEST
+            )
 
         # Ensure user input is valid, then update the author fields
         serializer = AuthorSerializer(
