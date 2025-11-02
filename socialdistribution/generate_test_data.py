@@ -20,7 +20,6 @@ Like.objects.all().delete()
 Comment.objects.all().delete()
 Entry.objects.all().delete()
 Author.objects.all().delete()
-Author.objects.exclude(id='nole').delete() # Temporary: keep your profile until authentication implementation
 User.objects.all().delete()
 
 authors = []
@@ -29,9 +28,7 @@ for i in range(1, 11):
             username=f'user{i}',
             password=f'password{i}',
         )
-    author = Author.objects.create(
-        id=f'user{i}',
-        fqid=f'http://127.0.0.1:8000/api/authors/user{i}',
+    author = Author(
         user=user,
         display_name=f'User {i}',
         github_url=f'https://github.com/user{i}',
@@ -39,8 +36,9 @@ for i in range(1, 11):
         profile_image=f'https://i.pravatar.cc/150?img={i}',
         is_admin=(i == 1)
     )
+    author.save(base_url='http://127.0.0.1:8000')
     authors.append(author)
-    print(f"Created {author.id}")
+    print(f"Created {author.user.username}")
 
 # Create random following relationships among the generated authors
 Follow.objects.all().delete()

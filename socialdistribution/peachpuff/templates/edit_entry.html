@@ -40,16 +40,22 @@
             
             <div class="form-group">
                 <label>Content</label>
-                <textarea id="text-input" name="text-content" {% if "image" in entry.content_type or "application" in entry.content_type %}style="display:none"{% endif %}>{{ entry.content }}</textarea>
-                
-                <div id="image-input-container" {% if "image" not in entry.content_type and "application" not in entry.content_type %}style="display:none"{% endif %}>
+                {% if "image" in entry.content_type or "application" in entry.content_type %}
+                <textarea id="text-input" name="text-content" style="display:none"></textarea>
+                {% else %}
+                <textarea id="text-input" name="text-content">{{ entry.content }}</textarea>
+                {% endif %}
+
+                <div id="image-input-container" {% if "text" in entry.content_type %}style="display:none"{% endif %}>
                     <label id="drop-zone">
                         Drop images here, or click to upload.
                         <input name="image-content" type="file" id="file-input" multiple accept="image/*" />
                     </label>
                     <ul id="preview">
                         {% if "image" in entry.content_type %}
-                            <li><img src="{{ entry.content }}" alt="Current Image"></li>
+                            <li>
+                            <img src="data:{{ entry.content_type }},{{ entry.content }}" alt="Image Post" />
+                            </li>
                         {% endif %}
                     </ul>
                     <button type="button" id="clear-btn">Clear</button>
