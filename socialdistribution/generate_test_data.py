@@ -23,7 +23,7 @@ Author.objects.all().delete()
 User.objects.all().delete()
 
 authors = []
-for i in range(1, 11):
+for i in range(1, 16):
     user = User.objects.create_user(
             username=f'user{i}',
             password=f'password{i}',
@@ -35,10 +35,11 @@ for i in range(1, 11):
         password=f'password{i}',
         profile_image=f'https://i.pravatar.cc/150?img={i}',
         is_admin=(i == 1),
-        is_verified=(i < 8)
+        is_verified=(i <= 10)
     )
     author.save(base_url='http://127.0.0.1:8000')
-    authors.append(author)
+    if (i <= 10):
+        authors.append(author)
     print(f"Created {author.user.username}")
 
 # Create random following relationships among the generated authors
