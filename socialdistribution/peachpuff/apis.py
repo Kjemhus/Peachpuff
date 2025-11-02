@@ -271,7 +271,7 @@ def get_image_entry(request, entry_fqid):
 
 
 @api_view(["POST"])
-@authentication_classes([SessionAuthentication, BasicAuthentication])
+@authentication_classes([BasicAuthentication])
 @permission_classes([IsAuthenticated])
 def inbox(request: Request, author_serial: int):
     raise NotImplementedError()
