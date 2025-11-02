@@ -462,14 +462,16 @@ def edit_entry(request, entry_id):
         entry.visibility = request.POST.get("visibility", entry.visibility)
         
         content_type = request.POST.get("content-type")
-        entry.content_type = content_type
         if content_type == "text":
             entry.content = request.POST.get("text-content", entry.content)
+            entry.content_type = content_type
         elif content_type == "markdown":
             entry.content = request.POST.get("text-content", entry.content)
+            entry.content_type = content_type
         elif content_type == "image":
             uploaded_file = request.FILES.get("image-content")
             if uploaded_file:
+                entry.content_type = content_type
                 mime_type = uploaded_file.content_type or "application/octet-stream"
                 if mime_type.startswith("image/"):
                     entry.content_type = f"{mime_type};base64"
