@@ -6,7 +6,6 @@ from django.contrib.contenttypes.models import ContentType
 from django.db.models import Q
 from django.db.utils import IntegrityError
 from django.http import HttpResponse, JsonResponse
-from rest_framework import viewsets
 from .models import Author, Entry, Comment, Follow, Like
 from .serializers import AuthorSerializer
 from .github_activity import create_github_entries
@@ -16,10 +15,6 @@ from django.contrib.auth.models import User
 from django.contrib import messages
 
 import base64
-
-class AuthorViewSet(viewsets.ModelViewSet):
-    queryset = Author.objects.all()
-    serializer_class = AuthorSerializer
 
 def login_required_401(view_func):
     @wraps(view_func)
