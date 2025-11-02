@@ -1,6 +1,7 @@
 import os
 import django
-from datetime import datetime, timedelta
+from datetime import timedelta
+from django.utils import timezone
 import random
 from peachpuff.models import Author, Follow, Entry, Comment, Like
 from django.contrib.auth.models import User
@@ -71,7 +72,7 @@ for i in range(1, 21):
         content_type='text/plain',
         visibility='PUBLIC',
         deleted=False,
-        published=datetime.now() - timedelta(hours=hours_ago)
+        published=timezone.now() - timedelta(hours=hours_ago)
     )
     entry.save(base_url='http://127.0.0.1:8000')
     entries.append(entry)

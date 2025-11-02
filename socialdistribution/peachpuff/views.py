@@ -5,19 +5,15 @@ from django.contrib.auth.decorators import login_required
 from django.contrib.contenttypes.models import ContentType
 from django.db.utils import IntegrityError
 from django.http import HttpResponse, JsonResponse
-from rest_framework import viewsets
 from .models import Author, Entry, Comment, Follow, Like
 from .serializers import AuthorSerializer
+from .github_activity import create_github_entries
 from django.http import JsonResponse
 from functools import wraps
 from django.contrib.auth.models import User
 from django.contrib import messages
 
 import base64
-
-class AuthorViewSet(viewsets.ModelViewSet):
-    queryset = Author.objects.all()
-    serializer_class = AuthorSerializer
 
 def login_required_401(view_func):
     @wraps(view_func)
@@ -103,6 +99,10 @@ def profile(request, username: str):
     """Render the profile page for the given author."""
     # Fetch the given author, or return 404 if not found
     author = get_object_or_404(Author, user__username=username)
+
+    # Poll for GitHub activity
+    if author.github_url:
+        create_github_entries(author, request)
     # Determine who is viewing the profile
     viewer = None
     follow_status = None
@@ -253,8 +253,27 @@ def edit_profile(request, username: str):
     # Handle form submissions for updating the author's profile fields
     if request.method == 'POST':
         author.display_name = request.POST.get("display_name")
-        author.github_url = request.POST.get("github_url")
         author.profile_image = request.POST.get("profile_image")
+
+        old_github = author.github_url
+        new_github = request.POST.get("github_url") or ""
+
+        # Case 1: user linked their GitHub profile
+        if not old_github and new_github:
+            author.github_url = new_github
+            author.link_github()
+
+        # Case 2: user unlinked their GitHub profile
+        elif old_github and not new_github:
+            author.unlink_github()
+            author.github_url = ""
+
+        # Case 3: user changed their linked GitHub profile
+        elif (old_github and new_github) and (old_github != new_github):
+            author.unlink_github()
+            author.github_url = new_github
+            author.link_github()
+
         author.save()
         return redirect("profile", username=username)
     
