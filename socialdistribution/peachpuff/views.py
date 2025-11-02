@@ -570,10 +570,10 @@ def admin_create_author(request):
         
         try:
             # Create User
-            user = User.objects.create_user(
-                username=username,
-                password=password
-            )
+            user = User.objects.create_user(username=username, password=password)
+            user.is_staff = is_admin
+            user.is_superuser = is_admin
+            user.save()
             
             # Create Author
             author = Author(
@@ -614,6 +614,9 @@ def admin_edit_author(request, author_id):
         author.github_url = request.POST.get('github_url', author.github_url)
         author.profile_image = request.POST.get('profile_image', author.profile_image)
         author.is_admin = request.POST.get('is_admin') == 'on'
+        author.user.is_staff = author.is_admin
+        author.user.is_superuser = author.is_admin
+        author.user.save()
         
         # Update password if provided
         new_password = request.POST.get('password')
