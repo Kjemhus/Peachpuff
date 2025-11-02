@@ -769,11 +769,7 @@ class PostingAPITests(APITestCase):
             "visibility": "PUBLIC",
         }
         resp = self.client.post(f'/api/authors/{self.author.id}/entries', data=json.dumps(payload), content_type="application/json")
-        print("DEBUG POST /entries/ status:", resp.status_code)
-        try:
-            print("DEBUG resp.data:", resp.data)
-        except Exception:
-            print("DEBUG resp.content:", resp.content.decode())
+        
         self.assertEqual(resp.status_code, 201)
         data = resp.data
         # serializer returns id as fqid url

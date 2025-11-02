@@ -180,7 +180,7 @@ class PublicProfileTest(APITestCase):
 
         # Ensure the public fields return their expected values
         self.assertEqual(data["type"], "author")
-        self.assertIn(self.author.id, data["id"])
+        self.assertIn(self.user.username, data["id"])
         self.assertEqual(data["displayName"], self.author.display_name)
         self.assertEqual(data["github"], self.author.github_url)
 
@@ -217,7 +217,7 @@ class EditProfileTest(APITestCase):
         self.assertEqual(response.status_code, 200)
 
         # Verify the author's profile was updated
-        updated_author = Author.objects.get(id="tyrion")
+        updated_author = Author.objects.get(user__username="tyrion")
         self.assertEqual(updated_author.display_name, "Lord of Casterly Rock")
         self.assertEqual(updated_author.github_url, "https://github.com/theimp")
 
@@ -238,9 +238,9 @@ class EditProfileTest(APITestCase):
         self.assertEqual(response.status_code, 400)
 
         # Verify the author's read-only fields are unchanged
-        updated_author = Author.objects.get(id="tyrion")
-        self.assertEqual(updated_author.id, "tyrion")
+        updated_author = Author.objects.get(user__username="tyrion")
         self.assertEqual(updated_author.user.username, "tyrion")
+        self.assertEqual(updated_author.display_name, "Tyrion")
         self.assertEqual(updated_author.is_admin, False)
 
     def test_author_edit_other_profile(self):
@@ -258,5 +258,5 @@ class EditProfileTest(APITestCase):
         self.assertEqual(response.status_code, 403)
 
         # Verify the author's profile was not updated
-        updated_author = Author.objects.get(id="tyrion")
+        updated_author = Author.objects.get(user__username="tyrion")
         self.assertEqual(updated_author.display_name, "Tyrion")
