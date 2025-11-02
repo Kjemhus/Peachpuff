@@ -363,7 +363,33 @@ def logout_view(request):
 
 
 def register(request):
-    return render(request, 'navbar.html')
+    if request.method == 'POST':
+        # check if username unique
+        username = request.POST.get('username')
+        password = request.POST.get('password')
+        is_user = Author.objects.filter(user__username=username).exists()
+        if (is_user):
+            return JsonResponse({
+                'response': 'invalid'
+            },status=400)
+        
+        # create user
+        user = User.objects.create_user(
+                username=username,
+                password=password,
+            )
+        author = Author(
+            user=user,
+            display_name=username,
+            password=password,
+        )
+        author.save(base_url='http://127.0.0.1:8000')
+
+        return JsonResponse({
+            'response': 'valid'
+        },status=200)
+
+    return render(request, 'register.html')
 
 def accept_request(request, request_id):
     # print(f"--- DEBUG: Inside accept_request view ---")
