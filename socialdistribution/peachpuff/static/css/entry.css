@@ -84,3 +84,19 @@
 .link-like-button {
     font-family: inherit;
 }
+
+
+.visibility-status {
+    display: inline-block;
+    font-size: 11px;
+    color: #65676b;
+    font-weight: 400;
+    margin-left: 8px;
+    text-transform: capitalize;
+}
+
+.visibility-status::before {
+    content: "•";
+    margin-right: 6px;
+    color: #65676b;
+}

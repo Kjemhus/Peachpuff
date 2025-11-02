@@ -5,6 +5,7 @@
             <div class="author-info">
                 <h3 class="author-name">{{ entry.author.display_name }}</h3>
                 <span class="post-time">{{ entry.published|timesince }} ago</span>
+                <span class="visibility-status">{{ entry.visibility|lower }}</span>
             </div>
         </div>
         
