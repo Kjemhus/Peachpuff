@@ -37,7 +37,7 @@ def verify_entry_write_access_or_error(entry: Entry, request: Request):
     if entry.deleted:
         raise Http404("Requested entry was not found")
 
-    if not entry.has_read_access(request.user):
+    if not entry.has_write_access(request.user):
         raise PermissionDenied("You do not have access to change this entry")
 
 
