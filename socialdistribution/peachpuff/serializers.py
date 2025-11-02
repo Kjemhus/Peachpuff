@@ -5,6 +5,8 @@ from .models import Author, Entry, Like, Comment
 
 from django.contrib.contenttypes.models import ContentType
 
+from urllib.parse import quote
+
 class StandardResultsSetPagination(PageNumberPagination):
     page_query_param = 'page'
     page_size_query_param = 'size'
@@ -24,8 +26,8 @@ class StandardResultsSetPagination(PageNumberPagination):
         return Response(response)
     
 class AuthorSerializer(serializers.ModelSerializer):
-    type = serializers.CharField(default="author")
-    id = serializers.URLField(source="fqid")
+    type = serializers.CharField(default="author", read_only=True)
+    id = serializers.URLField(source="fqid", read_only=True)
     host = serializers.SerializerMethodField()
     displayName = serializers.CharField(source="display_name")
     github = serializers.CharField(source="github_url")
@@ -52,8 +54,8 @@ class AuthorSerializer(serializers.ModelSerializer):
         return f"{base_url}/authors/{author_obj.user.username}/"
     
 class LikeSerializer(serializers.ModelSerializer):
-    type = serializers.CharField(default='like')
-    id = serializers.URLField(source='fqid')
+    type = serializers.CharField(default='like', read_only=True)
+    id = serializers.URLField(source='fqid', read_only=True)
     author = AuthorSerializer(read_only=True)
 
     class Meta:
@@ -61,8 +63,8 @@ class LikeSerializer(serializers.ModelSerializer):
         fields = ['type', 'author', 'published', 'id', 'object']
 
 class EntrySerializer(serializers.ModelSerializer):
-    type = serializers.CharField(default='entry')
-    id = serializers.URLField(source='fqid')
+    type = serializers.CharField(default='entry', read_only=True)
+    id = serializers.URLField(source='fqid', read_only=True)
     web = serializers.SerializerMethodField()
     contentType = serializers.CharField(source='content_type')
     author = AuthorSerializer(read_only=True)
@@ -74,16 +76,15 @@ class EntrySerializer(serializers.ModelSerializer):
         paginator = StandardResultsSetPagination()
         likes_qs = Like.objects.filter(
             object=obj.fqid,
-            object_type=ContentType.objects.get_for_model(Comment)
+            object_type=ContentType.objects.get_for_model(Entry)
         ).order_by('-published').all()
         page = paginator.paginate_queryset(likes_qs, request)
 
-        author_fqid = obj.author.fqid
-        web_url = author_fqid.replace('/api/', '/', 1)
+        web_url = obj.fqid.replace('/api/', '/', 1)
         response = paginator.get_paginated_response(
             LikeSerializer(page, many=True, context=self.context).data,
             'likes',
-            f'{author_fqid}/liked',
+            f'{obj.fqid}/likes',
             web_url
         )
         return response.data
@@ -96,12 +97,11 @@ class EntrySerializer(serializers.ModelSerializer):
         ).order_by('-published').all()
         page = paginator.paginate_queryset(comments_qs, request)
 
-        author_fqid = obj.author.fqid
-        web_url = author_fqid.replace('/api/', '/', 1)
+        web_url = obj.fqid.replace('/api/', '/', 1)
         response = paginator.get_paginated_response(
             CommentSerializer(page, many=True, context=self.context).data,
             'comments',
-            f'{author_fqid}/commented',
+            f'{obj.fqid}/comments',
             web_url
         )
         return response.data
@@ -109,6 +109,13 @@ class EntrySerializer(serializers.ModelSerializer):
     def get_web(self, obj):
         web_url = obj.fqid.replace('/api/', '/', 1)
         return web_url
+    
+    def create(self, validated_data):
+        request = self.context.get('request')
+        validated_data['author'] = Author.objects.get(user=request.user)
+        entry = Entry(**validated_data)
+        entry.save(base_url=f"{request.scheme}://{request.get_host()}")
+        return entry
 
     class Meta:
         model = Entry
@@ -128,8 +135,8 @@ class EntrySerializer(serializers.ModelSerializer):
 
 
 class CommentSerializer(serializers.ModelSerializer):
-    type = serializers.CharField(default='comment')
-    id = serializers.URLField(source='fqid')
+    type = serializers.CharField(default='comment', read_only=True)
+    id = serializers.URLField(source='fqid', read_only=True)
     author = AuthorSerializer(read_only=True)
     comment = serializers.CharField(source='content')
     likes = serializers.SerializerMethodField()
@@ -143,12 +150,11 @@ class CommentSerializer(serializers.ModelSerializer):
         ).order_by('-published').all()
         page = paginator.paginate_queryset(likes_qs, request)
 
-        author_fqid = obj.author.fqid
-        web_url = author_fqid.replace('/api/', '/', 1)
+        web_url = obj.entry.fqid.replace('/api/', '/', 1)
         response = paginator.get_paginated_response(
             LikeSerializer(page, many=True, context=self.context).data,
             'likes',
-            f'{author_fqid}/liked',
+            f'{obj.entry.fqid}/comments/{quote(obj.fqid, safe="")}/likes',
             web_url
         )
         return response.data

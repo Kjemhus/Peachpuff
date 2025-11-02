@@ -3,7 +3,6 @@ from django.contrib.auth import login
 from django.contrib.auth.forms import AuthenticationForm
 from django.contrib.auth.decorators import login_required
 from django.contrib.contenttypes.models import ContentType
-from django.db.models import Q
 from django.db.utils import IntegrityError
 from django.http import HttpResponse, JsonResponse
 from rest_framework import viewsets
@@ -31,20 +30,7 @@ def login_required_401(view_func):
 @login_required
 def stream(request):
     author = get_object_or_404(Author, user=request.user)
-    # entries & visibility logic:
-    # citation/source for the .filter(Q()...) part to allow any entries matching the different visibility filters to be shown in stream:
-    # https://stackoverflow.com/questions/5783588/django-filter-on-same-option-with-multiple-possibilities 
-    following = author.following.all()
-    author_friends = author.get_friends  # mutual friends: if user follows another user who follows them back, this is a friend-relationship
-    
-    entries = Entry.objects.filter(
-        Q(visibility='PUBLIC') |
-        Q(visibility='FRIENDS', author__in=author_friends, deleted=False) |
-        Q(visibility='UNLISTED', author__in=following, deleted=False), 
-    ).select_related('author').order_by('-updated_at') # order by attribute "updated_at" to see most recent edited version!
-    
-    # exclude author's own entries in their stream
-    entries = entries.exclude(author=author)
+    entries = Entry.get_entries(author)
 
     entries_with_likes = []
     for entry in entries:
@@ -131,15 +117,7 @@ def profile(request, username: str):
         if follow:
             follow_status = follow.status
 
-    # Determine which entries the viewer is allowed to see 
-    if viewer == author:
-        viewable_entries = ["PUBLIC", "UNLISTED", "FRIENDS"] # Viewing your own profile
-    elif viewer and (viewer in author.get_friends):
-        viewable_entries = ["PUBLIC", "FRIENDS"] # Viewing a friend's profile
-    else:
-        viewable_entries = ["PUBLIC"] # Default: only show public entries     
-    entries = Entry.objects.filter(author=author, deleted=False, visibility__in=viewable_entries).order_by("-published")
-
+    entries = Entry.get_entries(viewer, author, True)
     # Calculate like counts and other metadata for each entry
     entries_with_metadata = []
     for entry in entries:
