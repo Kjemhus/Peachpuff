@@ -61,6 +61,10 @@ class Author(BaseObjectModel):
 
     def build_fqid(self, base_url):
         return f'{base_url}/api/authors/{self.id}'
+    
+    def get_web(self):
+        url = self.fqid.replace("/api/", "/", 1)
+        return url[:url.rindex('/') + 1] + self.user.username
 
     # In Python, a "decorator" is a special tool that makes a method behave like a simple attribute.
     # So, this "@property" is calculated on the fly, but I also want to add it to the admin panel

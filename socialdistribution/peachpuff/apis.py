@@ -345,7 +345,7 @@ def commented_author_serial(request: Request, author_serial: int):
             CommentSerializer(page, many=True, context={"request": request}).data,
             type="comments",
             id=f"{author.fqid}/commented",
-            web=author.fqid.replace("/api/", "/", 1),
+            web=author.get_web(),
         )
     elif request.method == "POST":
         data = request.data
@@ -389,7 +389,7 @@ def commented_author_fqid(request: Request, author_fqid: str):
         CommentSerializer(page, many=True, context={"request": request}).data,
         type="comments",
         id=f"{author.fqid}/commented",
-        web=author.fqid.replace("/api/", "/", 1),
+        web=author.get_web(),
     )
 
 
@@ -497,7 +497,7 @@ def liked_author_serial(request: Request, author_serial: int):
         LikeSerializer(page, many=True, context={"request": request}).data,
         "likes",
         f"{author.fqid}/liked",
-        author.fqid.replace("/api/", "/", 1),
+        author.get_web(),
     )
 
 
@@ -514,7 +514,7 @@ def liked_author_fqid(request: Request, author_fqid: str):
         LikeSerializer(page, many=True, context={"request": request}).data,
         "likes",
         f"{author.fqid}/liked",
-        author.fqid.replace("/api/", "/", 1),
+        author.get_web(),
     )
 
 
