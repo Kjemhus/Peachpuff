@@ -1,0 +1,56 @@
+{% extends 'navbar.html' %}
+{% load static %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/admin_verify_authors.css' %}">
+{% endblock %}
+
+{% block content %}
+<div class="admin-container">
+    <div class="admin-header">
+        <h1>Verify New Authors</h1>
+        <a href="{% url 'admin_panel' %}" class="btn-create">
+            Admin Panel 
+        </a>
+    </div>
+
+    {% if messages %}
+        <div class="messages">
+            {% for message in messages %}
+                <div class="message message-{{ message.tags }}">
+                    {{ message }}
+                </div>
+            {% endfor %}
+        </div>
+    {% endif %}
+
+    <div class="admin-card">
+        <table class="author-table">
+            <thead>
+                <tr>
+                    <th>Username</th>
+                    <th>Display Name</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for author in authors %}
+                <tr>
+                    <td>
+                        <div class="author-cell">
+                            <div class="author-avatar-small">{{ author.display_name|first|upper }}</div>
+                            <strong>{{ author.user.username }}</strong>
+                        </div>
+                    </td>
+                    <td>{{ author.display_name }}</td>
+                </tr>
+
+                {% empty %}
+                <tr>
+                    <td colspan="7" class="text-center">No authors found.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

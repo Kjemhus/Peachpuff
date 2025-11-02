@@ -601,7 +601,18 @@ def admin_create_author(request):
 
 @login_required
 def admin_verify_authors(request):
-    return render(request, 'admin_verify_authors.html')
+    try:
+        admin_author = Author.objects.get(user=request.user)
+        if not admin_author.is_admin:
+            return HttpResponse("Unauthorized - Admin access required", status=403)
+    except Author.DoesNotExist:
+        return HttpResponse("Unauthorized", status=403)
+    
+    authors = Author.objects.filter(is_verified=False).order_by('id')
+
+    return render(request, 'admin_verify_authors.html', {
+        'authors': authors
+    })
 
 
 @login_required

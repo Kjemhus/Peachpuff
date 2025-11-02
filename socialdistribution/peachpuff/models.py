@@ -43,6 +43,7 @@ class Author(BaseObjectModel):
     password = models.CharField(max_length=128) # max_length=128: safe margin for hashing schemes
     profile_image = models.ImageField(blank=True) # can be empty - set blank=True later on?
     is_admin = models.BooleanField(default=False)
+    is_verified = models.BooleanField(default=False)
 
     followers = models.ManyToManyField("self", symmetrical=False, through="Follow", related_name="following")
 
