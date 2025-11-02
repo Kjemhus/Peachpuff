@@ -600,6 +600,11 @@ def admin_create_author(request):
 
 
 @login_required
+def admin_verify_authors(request):
+    return render(request, 'admin_verify_authors.html')
+
+
+@login_required
 def admin_edit_author(request, username):
     """Edit an existing author"""
     # Check if user is admin
