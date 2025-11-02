@@ -106,7 +106,11 @@ class Like (BaseObjectModel):
 
     object_type = models.ForeignKey(ContentType, on_delete=models.CASCADE)
     object = models.URLField()
-    content_object = GenericForeignKey('object_type', 'object')
+
+    @property
+    def content_object(self):
+        model_class = self.object_type.model_class()
+        return model_class.objects.filter(fqid=self.object).first()
 
     def build_fqid(self, base_url):
         return f'{base_url}/api/authors/{self.author.id}/liked/{self.id}'
