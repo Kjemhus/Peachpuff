@@ -466,15 +466,11 @@ class FollowersAPITest(APITestCase):
         # create accepted follow
         Follow.objects.create(follower=self.follower, following=self.author, status='ACCEPTED')
 
-    def test_follower_list(self):
+    def test_follower_list_public(self):
+        # follower list is public
         resp = self.client.get(f"/api/authors/{self.author.id}/followers")
-        self.assertEqual(resp.status_code, 403)
-
-        self.client.login(username="stannis", password="stormborn")
-        resp2 = self.client.get(f"/api/authors/{self.author.id}/followers")
-        self.assertEqual(resp2.status_code, 200)
-
-        data = resp2.json()
+        self.assertEqual(resp.status_code, 200)
+        data = resp.json()
         self.assertEqual(data.get("type"), "followers")
         self.assertTrue(any(f.get("id") and self.follower.fqid in f.get("id") for f in data.get("followers", [])))
 

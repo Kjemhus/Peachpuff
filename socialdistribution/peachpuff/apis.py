@@ -559,7 +559,7 @@ def like_fqid(request: Request, like_fqid: str):
 # This view is for public consumption and does not need authentication
 @api_view(["GET"])
 @authentication_classes([SessionAuthentication, BasicAuthentication])
-@permission_classes([IsAuthenticated])
+@permission_classes([AllowAny])
 def follower_list(request: Request, author_serial: int):
     """
     Handles GET for the followers list.
