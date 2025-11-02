@@ -35,7 +35,7 @@ for i in range(1, 11):
         password=f'password{i}',
         profile_image=f'https://i.pravatar.cc/150?img={i}',
         is_admin=(i == 1),
-        is_verified=(i != 10)
+        is_verified=(i < 8)
     )
     author.save(base_url='http://127.0.0.1:8000')
     authors.append(author)
