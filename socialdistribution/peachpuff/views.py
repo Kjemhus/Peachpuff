@@ -3,22 +3,17 @@ from django.contrib.auth import login
 from django.contrib.auth.forms import AuthenticationForm
 from django.contrib.auth.decorators import login_required
 from django.contrib.contenttypes.models import ContentType
-from django.db.models import Q
 from django.db.utils import IntegrityError
 from django.http import HttpResponse, JsonResponse
-from rest_framework import viewsets
 from .models import Author, Entry, Comment, Follow, Like
 from .serializers import AuthorSerializer
+from .github_activity import create_github_entries
 from django.http import JsonResponse
 from functools import wraps
 from django.contrib.auth.models import User
 from django.contrib import messages
 
 import base64
-
-class AuthorViewSet(viewsets.ModelViewSet):
-    queryset = Author.objects.all()
-    serializer_class = AuthorSerializer
 
 def login_required_401(view_func):
     @wraps(view_func)
@@ -31,20 +26,7 @@ def login_required_401(view_func):
 @login_required
 def stream(request):
     author = get_object_or_404(Author, user=request.user)
-    # entries & visibility logic:
-    # citation/source for the .filter(Q()...) part to allow any entries matching the different visibility filters to be shown in stream:
-    # https://stackoverflow.com/questions/5783588/django-filter-on-same-option-with-multiple-possibilities 
-    following = author.following.all()
-    author_friends = author.get_friends  # mutual friends: if user follows another user who follows them back, this is a friend-relationship
-    
-    entries = Entry.objects.filter(
-        Q(visibility='PUBLIC') |
-        Q(visibility='FRIENDS', author__in=author_friends, deleted=False) |
-        Q(visibility='UNLISTED', author__in=following, deleted=False), 
-    ).select_related('author').order_by('-updated_at') # order by attribute "updated_at" to see most recent edited version!
-    
-    # exclude author's own entries in their stream
-    entries = entries.exclude(author=author)
+    entries = Entry.get_entries(author)
 
     entries_with_likes = []
     for entry in entries:
@@ -113,11 +95,14 @@ def create(request):
         return redirect('stream')
     
     
-def profile(request, username):
+def profile(request, username: str):
     """Render the profile page for the given author."""
     # Fetch the given author, or return 404 if not found
-    author = get_object_or_404(Author, id=username)
-    
+    author = get_object_or_404(Author, user__username=username)
+
+    # Poll for GitHub activity
+    if author.github_url:
+        create_github_entries(author, request)
     # Determine who is viewing the profile
     viewer = None
     follow_status = None
@@ -132,15 +117,7 @@ def profile(request, username):
         if follow:
             follow_status = follow.status
 
-    # Determine which entries the viewer is allowed to see 
-    if viewer == author:
-        viewable_entries = ["PUBLIC", "UNLISTED", "FRIENDS"] # Viewing your own profile
-    elif viewer and (viewer in author.get_friends):
-        viewable_entries = ["PUBLIC", "FRIENDS"] # Viewing a friend's profile
-    else:
-        viewable_entries = ["PUBLIC"] # Default: only show public entries     
-    entries = Entry.objects.filter(author=author, deleted=False, visibility__in=viewable_entries).order_by("-published")
-
+    entries = Entry.get_entries(viewer, author, True)
     # Calculate like counts and other metadata for each entry
     entries_with_metadata = []
     for entry in entries:
@@ -178,13 +155,13 @@ def profile(request, username):
     
     
 @login_required
-def follow_author(request, author_id):
+def follow_author(request, author_serial: int):
     """Send a follow request to another author"""
     if request.method != 'POST':
         return HttpResponse(status=405)
     
     viewer = Author.objects.get(user=request.user)
-    author_to_follow = get_object_or_404(Author, id=author_id)
+    author_to_follow = get_object_or_404(Author, pk=author_serial)
     
     # Create or update the follow request
     follow, created = Follow.objects.get_or_create(
@@ -203,13 +180,13 @@ def follow_author(request, author_id):
     })
 
 @login_required
-def unfollow_author(request, author_id):
+def unfollow_author(request, author_serial: int):
     """Unfollow an author"""
     if request.method != 'POST':
         return HttpResponse(status=405)
     
     viewer = Author.objects.get(user=request.user)
-    author_to_unfollow = get_object_or_404(Author, id=author_id)
+    author_to_unfollow = get_object_or_404(Author, pk=author_serial)
     
     follow = get_object_or_404(Follow, follower=viewer, following=author_to_unfollow)
     follow.status = 'DECLINED'
@@ -221,9 +198,9 @@ def unfollow_author(request, author_id):
     })
     
     
-def entry_view(request, author_id, entry_id):
+def entry_view(request, author_serial: int, entry_serial: int):
     """View a single entry."""
-    entry = get_object_or_404(Entry, id=entry_id, author__id=author_id)
+    entry = get_object_or_404(Entry, pk=entry_serial, author__id=author_serial)
     
     # Check if entry is deleted
     if entry.visibility == 'DELETED':
@@ -268,16 +245,35 @@ def entry_view(request, author_id, entry_id):
 
 
 @login_required
-def edit_profile(request, username):
+def edit_profile(request, username: str):
     """Render and process the profile editing form for the given author."""
     # Fetch the given author, or return 404 if not found
-    author = get_object_or_404(Author, id=username)
+    author = get_object_or_404(Author, user__username=username)
 
     # Handle form submissions for updating the author's profile fields
     if request.method == 'POST':
         author.display_name = request.POST.get("display_name")
-        author.github_url = request.POST.get("github_url")
         author.profile_image = request.POST.get("profile_image")
+
+        old_github = author.github_url
+        new_github = request.POST.get("github_url") or ""
+
+        # Case 1: user linked their GitHub profile
+        if not old_github and new_github:
+            author.github_url = new_github
+            author.link_github()
+
+        # Case 2: user unlinked their GitHub profile
+        elif old_github and not new_github:
+            author.unlink_github()
+            author.github_url = ""
+
+        # Case 3: user changed their linked GitHub profile
+        elif (old_github and new_github) and (old_github != new_github):
+            author.unlink_github()
+            author.github_url = new_github
+            author.link_github()
+
         author.save()
         return redirect("profile", username=username)
     
@@ -374,6 +370,15 @@ def login_view(request):
         form = AuthenticationForm(request, data=request.POST)
         if form.is_valid():
             user = form.get_user()
+            try:
+                author = Author.objects.get(user=user)
+            except Author.DoesNotExist: # this should really never happen
+                form.add_error(None, "No author profile found for this user.")
+                return render(request, 'login.html', {'form': form})
+
+            if not author.is_verified:
+                form.add_error(None, "Your account is not verified. Please wait for approval.")
+                return render(request, 'login.html', {'form': form})
             login(request, user)
             return redirect('stream')
     else:
@@ -386,7 +391,33 @@ def logout_view(request):
 
 
 def register(request):
-    return render(request, 'navbar.html')
+    if request.method == 'POST':
+        # check if username unique
+        username = request.POST.get('username')
+        password = request.POST.get('password')
+        is_user = Author.objects.filter(user__username=username).exists()
+        if (is_user):
+            return JsonResponse({
+                'response': 'invalid'
+            },status=400)
+        
+        # create user
+        user = User.objects.create_user(
+                username=username,
+                password=password,
+            )
+        author = Author(
+            user=user,
+            display_name=username,
+            password=password,
+        )
+        author.save(base_url='http://127.0.0.1:8000')
+
+        return JsonResponse({
+            'response': 'valid'
+        },status=200)
+
+    return render(request, 'register.html')
 
 def accept_request(request, request_id):
     # print(f"--- DEBUG: Inside accept_request view ---")
@@ -399,7 +430,7 @@ def accept_request(request, request_id):
     follow_request.status = "ACCEPTED"
     follow_request.save() 
 
-    author = Author.objects.get(id=request.user)
+    author = Author.objects.get(user=request.user)
 
     # The following dictionary was written with completion assistance from Google, Gemini, 2025-10-18
     # inorder to help me create a new element in the hover box of followers
@@ -407,7 +438,7 @@ def accept_request(request, request_id):
     # Get info about the follower who was just accepted
     new_follower_info = {
         'id': follow_request.follower.id,
-        'name': follow_request.follower.id
+        'name': follow_request.follower.user.username
     }
     # --- END NEW ---
 
@@ -430,7 +461,7 @@ def reject_request(request, request_id):
     follow_request.status = "DECLINED"
     follow_request.save()
 
-    author = Author.objects.get(id=request.user)
+    author = Author.objects.get(user=request.user)
     new_request_count = author.follow_requests_count()
     # Finally, we'll put these counts in the JsonResponse
     return JsonResponse({'status': 'success', 'request_count':new_request_count}) 
@@ -441,7 +472,7 @@ def remove_follower(request, request_id):
     follow_request.status = "DECLINED"
     follow_request.save()
 
-    author = Author.objects.get(id=request.user)
+    author = Author.objects.get(user=request.user)
     new_follower_count = author.follower_count()
     new_friend_count = author.friends_count()
     new_following_count = author.following_count()
@@ -481,14 +512,16 @@ def edit_entry(request, entry_id):
         entry.visibility = request.POST.get("visibility", entry.visibility)
         
         content_type = request.POST.get("content-type")
-        entry.content_type = content_type
         if content_type == "text":
             entry.content = request.POST.get("text-content", entry.content)
+            entry.content_type = content_type
         elif content_type == "markdown":
             entry.content = request.POST.get("text-content", entry.content)
+            entry.content_type = content_type
         elif content_type == "image":
             uploaded_file = request.FILES.get("image-content")
             if uploaded_file:
+                entry.content_type = content_type
                 mime_type = uploaded_file.content_type or "application/octet-stream"
                 if mime_type.startswith("image/"):
                     entry.content_type = f"{mime_type};base64"
@@ -500,7 +533,7 @@ def edit_entry(request, entry_id):
         
         # updated_at entry attribute auto-updates on save because of auto_now=True
         entry.save()
-        return redirect("profile", username=entry.author.id)
+        return redirect("profile", username=entry.author.user.username)
     
     return render(request, "edit_entry.html", {"entry": entry})
 
@@ -519,11 +552,8 @@ def delete_entry(request, entry_id):
     entry.visibility = "DELETED"
     entry.save()
 
-    return redirect("profile", username=entry.author.id)
-
-
-
-    
+    return redirect("profile", username=entry.author.user.username)
+  
     
 @login_required
 def admin_panel(request):
@@ -537,7 +567,7 @@ def admin_panel(request):
         return HttpResponse("Unauthorized", status=403)
     
     # Get all authors
-    authors = Author.objects.all().order_by('id')
+    authors = Author.objects.filter(is_verified=True).order_by('id')
     
     return render(request, 'admin_panel.html', {
         'authors': authors
@@ -574,19 +604,19 @@ def admin_create_author(request):
         
         try:
             # Create User
-            user = User.objects.create_user(
-                username=username,
-                password=password
-            )
+            user = User.objects.create_user(username=username, password=password)
+            user.is_staff = is_admin
+            user.is_superuser = is_admin
+            user.save()
             
             # Create Author
             author = Author(
                 user=user,
-                id=username,
                 display_name=display_name,
                 github_url=github_url,
                 password=password,
-                is_admin=is_admin
+                is_admin=is_admin,
+                is_verified=True
             )
             author.save(base_url=f'{request.scheme}://{request.get_host()}')
             
@@ -600,7 +630,7 @@ def admin_create_author(request):
 
 
 @login_required
-def admin_edit_author(request, author_id):
+def admin_edit_author(request, username):
     """Edit an existing author"""
     # Check if user is admin
     try:
@@ -611,13 +641,16 @@ def admin_edit_author(request, author_id):
         return HttpResponse("Unauthorized", status=403)
     
     # Get the author to edit
-    author = get_object_or_404(Author, id=author_id)
+    author = get_object_or_404(Author, user__username=username)
     
     if request.method == 'POST':
         author.display_name = request.POST.get('display_name', author.display_name)
         author.github_url = request.POST.get('github_url', author.github_url)
         author.profile_image = request.POST.get('profile_image', author.profile_image)
         author.is_admin = request.POST.get('is_admin') == 'on'
+        author.user.is_staff = author.is_admin
+        author.user.is_superuser = author.is_admin
+        author.user.save()
         
         # Update password if provided
         new_password = request.POST.get('password')
@@ -627,7 +660,7 @@ def admin_edit_author(request, author_id):
             author.password = new_password
         
         author.save()
-        messages.success(request, f'Author "{author.id}" updated successfully.')
+        messages.success(request, f'Author "{author.user.username}" updated successfully.')
         return redirect('admin_panel')
     
     return render(request, 'admin_edit_author.html', {
@@ -636,7 +669,7 @@ def admin_edit_author(request, author_id):
 
 
 @login_required
-def admin_delete_author(request, author_id):
+def admin_delete_author(request, username):
     """Delete an author"""
     # Check if user is admin
     try:
@@ -649,14 +682,14 @@ def admin_delete_author(request, author_id):
     if request.method != 'POST':
         return HttpResponse("Method not allowed", status=405)
     
-    author = get_object_or_404(Author, id=author_id)
+    author = get_object_or_404(Author, user__username=username)
     
     # Prevent admin from deleting themselves
-    if author.id == request.user.username:
+    if author.user.username == request.user.username:
         messages.error(request, 'You cannot delete your own account.')
         return redirect('admin_panel')
     
-    author_username = author.id
+    author_username = author.user.username
     try:
         # Delete the associated User object (will cascade delete Author)
         author.user.delete()
@@ -665,3 +698,36 @@ def admin_delete_author(request, author_id):
         messages.error(request, f'Error deleting author: {str(e)}')
     
     return redirect('admin_panel')
+
+
+@login_required
+def admin_verify_authors(request):
+    try:
+        admin_author = Author.objects.get(user=request.user)
+        if not admin_author.is_admin:
+            return HttpResponse("Unauthorized - Admin access required", status=403)
+    except Author.DoesNotExist:
+        return HttpResponse("Unauthorized", status=403)
+ 
+    if request.method == 'POST':
+        request_type = request.POST.get('type')
+        username = request.POST.get('username')
+        if not username or not request_type:
+            return JsonResponse({'response': 'error'}, status=400);
+
+        author = get_object_or_404(Author, user__username=username);
+        if request_type == "reject":
+            author.delete()
+            return JsonResponse({'response': 'valid'}, status=200);
+        elif request_type == "accept":
+            author.is_verified = True
+            author.save()
+            return JsonResponse({'response': 'valid'}, status=200);
+   
+    authors = Author.objects.filter(is_verified=False).order_by('id')
+
+    return render(request, 'admin_verify_authors.html', {
+        'authors': authors
+    })
+
+

@@ -1,7 +1,10 @@
 from django.db import models
+from django.db.models import Q
+from django.utils import timezone
 from django.contrib.auth.models import User
 from django.contrib.contenttypes.models import ContentType
 from django.contrib.contenttypes.fields import GenericForeignKey
+from itertools import chain
 
 #for debugging purposes this import, model_to_dict allows us to print the follow object we get back in 
 #detail so we can see the atrtributes we can work with
@@ -40,12 +43,14 @@ class BaseObjectModel(models.Model):
 
 class Author(BaseObjectModel):
     user = models.OneToOneField(User, on_delete=models.CASCADE)
-    id = models.CharField(primary_key=True, max_length = 200) # username
     display_name = models.CharField(max_length=200) # display name must not be blank/empty
     github_url = models.URLField(blank=True) # don't have to include github url - set blank=True?
     password = models.CharField(max_length=128) # max_length=128: safe margin for hashing schemes
     profile_image = models.ImageField(blank=True) # can be empty - set blank=True later on?
     is_admin = models.BooleanField(default=False)
+    is_verified = models.BooleanField(default=False)
+    github_last_checked = models.DateTimeField(null=True, blank=True)
+    github_last_event_id = models.CharField(max_length=200, blank=True, default="")
 
     followers = models.ManyToManyField("self", symmetrical=False, through="Follow", related_name="following")
 
@@ -57,6 +62,14 @@ class Author(BaseObjectModel):
         # model_to_dict safely extracts all model field data into a dictionary
         return model_to_dict(self)
 
+    def new_get_followers(self):
+        follower_ids = Follow.objects.filter(following=self, status="ACCEPTED").values_list('follow_id', flat=True)
+        return Author.objects.filter(id__in=follower_ids)
+    
+    def new_get_following(self):
+        following_ids = Follow.objects.filter(follower=self, status="ACCEPTED").values_list('following_id', flat=True)
+        return Author.objects.filter(id__in=following_ids)
+    
     def get_followers(self):
         return Follow.objects.filter(following=self, status="ACCEPTED")
 
@@ -72,6 +85,10 @@ class Author(BaseObjectModel):
 
     def build_fqid(self, base_url):
         return f'{base_url}/api/authors/{self.id}'
+    
+    def get_web(self):
+        url = self.fqid.replace("/api/", "/", 1)
+        return url[:url.rindex('/') + 1] + self.user.username
 
     # In Python, a "decorator" is a special tool that makes a method behave like a simple attribute.
     # So, this "@property" is calculated on the fly, but I also want to add it to the admin panel
@@ -120,6 +137,21 @@ class Author(BaseObjectModel):
         follow_request.save()
         
 
+    def link_github(self):
+        """Initializes GitHub tracking when an author links a GitHub account to their profile."""
+        from .github_activity import fetch_github_events, get_github_username # Local import to avoid circular imports
+        username = get_github_username(self.github_url)
+        events = fetch_github_events(username)
+        if events:
+            self.github_last_event_id = events[0].get("id")
+        self.github_last_checked = timezone.now()
+
+    def unlink_github(self):
+        """Resets GitHub tracking when an author unlinks a GitHub account from their profile."""
+        self.github_last_checked = None
+        self.github_last_event_id = ""
+        Entry.objects.filter(author=self, title="GitHub Activity").delete() # Delete author's previous GitHub entries
+
 class Follow(models.Model):
     follower = models.ForeignKey(Author, related_name="follows", on_delete=models.CASCADE)
     following = models.ForeignKey(Author, related_name="followed_by", on_delete=models.CASCADE)
@@ -136,7 +168,11 @@ class Like (BaseObjectModel):
 
     object_type = models.ForeignKey(ContentType, on_delete=models.CASCADE)
     object = models.URLField()
-    content_object = GenericForeignKey('object_type', 'object')
+
+    @property
+    def content_object(self):
+        model_class = self.object_type.model_class()
+        return model_class.objects.filter(fqid=self.object).first()
 
     def build_fqid(self, base_url):
         return f'{base_url}/api/authors/{self.author.id}/liked/{self.id}'
@@ -152,11 +188,58 @@ class Entry(BaseObjectModel):
     content = models.TextField() # can be empty - set blank=True later on?
     visibility = models.CharField(choices=VISIBILITY_CHOICES, default="PUBLIC")
     deleted = models.BooleanField(default=False)
-    published = models.DateTimeField(auto_now_add=True)
+    published = models.DateTimeField(default=timezone.now)
     updated_at = models.DateTimeField(auto_now=True)
 
     def build_fqid(self, base_url):
         return f'{base_url}/api/authors/{self.author.id}/entries/{self.id}'
+
+    def has_read_access(self, user):
+        if self.visibility == "PUBLIC" or self.visibility == "UNLISTED":
+            return True
+        if self.visibility == "DELETED" or not user.is_authenticated:
+            return False
+        if self.author.user.username == user.username:
+            return True
+        requesting_author = Author.objects.get(user__username=user.username)
+        return requesting_author in self.author.get_friends
+    
+    def has_write_access(self, user):
+        if not user.is_authenticated:
+            return False
+        if self.author.user.username == user.username:
+            return True
+        return False
+    
+    @staticmethod
+    def get_entries(viewer, author=None, include_self=False):
+        # entries & visibility logic:
+        # citation/source for the .filter(Q()...) part to allow any entries matching the different visibility filters to be shown in stream:
+        # https://stackoverflow.com/questions/5783588/django-filter-on-same-option-with-multiple-possibilities 
+        if viewer:
+            # in the api, viewer needs to see their own unlisted and friends-only entries, so we add it to following and friends
+            following = chain(viewer.following.all(), [viewer])
+            author_friends = chain(viewer.get_friends, [viewer])   # mutual friends: if user follows another user who follows them back, this is a friend-relationship
+        else:
+            following = author_friends = []
+
+        entry_filter = (
+            Q(visibility='PUBLIC', deleted=False) |
+            Q(visibility='FRIENDS', author__in=author_friends, deleted=False) |
+            Q(visibility='UNLISTED', author__in=following, deleted=False)
+        )
+
+        if author:
+            entry_filter &= Q(author=author)
+
+        entries = Entry.objects.filter(entry_filter).select_related('author').order_by('-updated_at') # order by attribute "updated_at" to see most recent edited version!
+        
+        if include_self:
+            # in the api, we need to include author's own entries
+            return entries.all()
+
+        # exclude author's own entries in their stream
+        return entries.exclude(author=viewer).all()
 
 class Comment(BaseObjectModel):
     author = models.ForeignKey(Author, on_delete=models.CASCADE, to_field='fqid')

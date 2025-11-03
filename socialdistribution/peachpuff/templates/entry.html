@@ -1,10 +1,20 @@
 <div class="post-card">
     <div class="post-header">
         <div class="post-author">
-            <div class="author-avatar">{{ entry.author.display_name|first|upper }}</div>
+            
+            <!-- Profile picture -->
+            {% if entry.author.profile_image %}
+                <div class="author-avatar">
+                    <img src="{{ entry.author.profile_image }}" alt="Profile Picture" class="author-avatar">
+                </div>
+            {% else %}
+                <div class="author-avatar">{{ entry.author.display_name|first|upper }}</div>
+            {% endif %}
+
             <div class="author-info">
                 <h3 class="author-name">{{ entry.author.display_name }}</h3>
                 <span class="post-time">{{ entry.published|timesince }} ago</span>
+                <span class="visibility-status">{{ entry.visibility|lower }}</span>
             </div>
         </div>
         
@@ -27,7 +37,7 @@
                         </form>
                     </li>
                 {% elif menu_type == "stream" %}
-                    <li><a href="{% url 'profile' entry.author.id %}">👤 View this user</a></li>
+                    <li><a href="{% url 'profile' entry.author.user.username %}">👤 View this user</a></li>
                     <li><a href="{% url 'entry_view' entry.author.id entry.id %}">📄 View this post</a></li>
                 {% endif %}
             </ul>
