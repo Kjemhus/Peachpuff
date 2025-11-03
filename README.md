@@ -24,13 +24,14 @@ Make a distributed social network!
 > username: user1
 > password: password 1
 
-## our API documentation is in the wiki
-[link](https://github.com/uofa-cmput404/f25-project-peachpuff/wiki)
+## API Docs: 
+
+Our API documentation is now implemented via Swagger & Swagger UI, so once you are running the server, visit: http://127.0.0.1:8000/api/docs/swagger/ for the API documentation ([link](http://127.0.0.1:8000/api/docs/swagger/)).
 
 ## Testing
 
 To run automated API tests, activate venv, go into the `socialdistribution` directory and run this command:
-```python manage.py test peachpuff```
+```python manage.py test peachpuff.tests```
 
 ## Members
 

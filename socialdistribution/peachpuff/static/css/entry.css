@@ -84,3 +84,79 @@
 .link-like-button {
     font-family: inherit;
 }
+
+
+.visibility-status {
+    display: inline-block;
+    font-size: 11px;
+    color: #65676b;
+    font-weight: 400;
+    margin-left: 8px;
+    text-transform: capitalize;
+}
+
+.visibility-status::before {
+    content: "•";
+    margin-right: 6px;
+    color: #65676b;
+}
+
+.overlay-effect {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+    background-color: rgba(0,0,0,0.5);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 1000;
+}
+
+.popup-box {
+    background-color: #f5f5f5;
+    padding: 20px;
+    border-radius: 10px;
+    width: 90%;
+    max-width: 400px;
+    text-align: center;
+    position: relative;
+}
+
+.popup-box p {
+    text-align: left;
+}
+
+.popup-close-btn {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    background: transparent;
+    border: none;
+    font-size: 20px;
+    cursor: pointer;
+}
+
+.copy-container {
+    margin-top: 15px;
+}
+
+.copy-input {
+    width: 100%;
+    padding: 10px;
+    font-size: 14px;
+    border: 1px solid #ccc;
+    border-radius: 5px;
+}
+
+.copy-btn {
+    margin-top: 5px;
+    padding: 8px 16px;
+    cursor: pointer;
+    border: none;
+    background-color: peachpuff;
+    color: black;
+    border-radius: 5px;
+}
+

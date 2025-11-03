@@ -1,13 +1,47 @@
+from django.core.paginator import InvalidPage
+
 from rest_framework import serializers
 from rest_framework.response import Response
 from rest_framework.pagination import PageNumberPagination
+from rest_framework.exceptions import NotFound
+
 from .models import Author, Entry, Like, Comment
 
 from django.contrib.contenttypes.models import ContentType
 
+from urllib.parse import quote
+
 class StandardResultsSetPagination(PageNumberPagination):
     page_query_param = 'page'
     page_size_query_param = 'size'
+
+    def __init__(self, nested=False):
+        super().__init__()
+        self.nested = nested
+
+    def paginate_queryset(self, queryset, request, view=None):
+        self.request = request
+        page_size = self.get_page_size(request)
+        if not page_size:
+            return None
+
+        paginator = self.django_paginator_class(queryset, page_size)
+        # for nested objects (e.g., comments within an entry object), always return the first page
+        page_number = 1 if self.nested else self.get_page_number(request, paginator)
+
+        try:
+            self.page = paginator.page(page_number)
+        except InvalidPage as e:
+            msg = self.invalid_page_message.format(
+                page_number=page_number, message=str(e)
+            )
+            raise NotFound(msg)
+
+        if paginator.num_pages > 1 and self.template is not None:
+            # The browsable API should display pagination controls.
+            self.display_page_controls = True
+
+        return list(self.page)
 
     def get_paginated_response(self, data, type, id=None, web=None):
         response = {
@@ -24,13 +58,13 @@ class StandardResultsSetPagination(PageNumberPagination):
         return Response(response)
     
 class AuthorSerializer(serializers.ModelSerializer):
-    type = serializers.CharField(default="author")
-    id = serializers.URLField(source="fqid")
-    host = serializers.SerializerMethodField()
-    displayName = serializers.CharField(source="display_name")
-    github = serializers.CharField(source="github_url")
-    profileImage = serializers.ImageField(source="profile_image", allow_null=True, required=False)
-    web = serializers.SerializerMethodField()
+    type = serializers.CharField(default="author", read_only=True)
+    id = serializers.URLField(source="fqid", read_only=True, help_text="Fully-qualified ID URL for this author (must match GET URL).")
+    host = serializers.SerializerMethodField(help_text="The host base URL where this author is located (e.g. http://nodeaaaa/api/).")
+    displayName = serializers.CharField(source="display_name", help_text="Human-readable display name for the author (used in UI).")
+    github = serializers.CharField(source="github_url", help_text="The public Github URL for the author (optional).", required=False, allow_null=True)
+    profileImage = serializers.ImageField(source="profile_image", allow_null=True, required=False, help_text="URL of the author's profile image (recommended to be an absolute URL).")
+    web = serializers.SerializerMethodField(help_text="HTML profile page for the author.")
 
     class Meta:
         model = Author
@@ -39,7 +73,7 @@ class AuthorSerializer(serializers.ModelSerializer):
     
     # Return the full API URL for the author's node
     # Format: "http://<node>/api/"
-    def get_host(self, author_obj):
+    def get_host(self, author_obj) -> str:
         request = self.context.get("request")
         base_url = request.build_absolute_uri("/").rstrip("/")
         return f"{base_url}/api/"
@@ -49,11 +83,11 @@ class AuthorSerializer(serializers.ModelSerializer):
     def get_web(self, author_obj):
         request = self.context.get("request")
         base_url = request.build_absolute_uri("/").rstrip("/")
-        return f"{base_url}/authors/{author_obj.id}/"
+        return f"{base_url}/authors/{author_obj.user.username}/"
     
 class LikeSerializer(serializers.ModelSerializer):
-    type = serializers.CharField(default='like')
-    id = serializers.URLField(source='fqid')
+    type = serializers.CharField(default='like', read_only=True)
+    id = serializers.URLField(source='fqid', read_only=True)
     author = AuthorSerializer(read_only=True)
 
     class Meta:
@@ -61,8 +95,8 @@ class LikeSerializer(serializers.ModelSerializer):
         fields = ['type', 'author', 'published', 'id', 'object']
 
 class EntrySerializer(serializers.ModelSerializer):
-    type = serializers.CharField(default='entry')
-    id = serializers.URLField(source='fqid')
+    type = serializers.CharField(default='entry', read_only=True)
+    id = serializers.URLField(source='fqid', read_only=True)
     web = serializers.SerializerMethodField()
     contentType = serializers.CharField(source='content_type')
     author = AuthorSerializer(read_only=True)
@@ -71,37 +105,35 @@ class EntrySerializer(serializers.ModelSerializer):
 
     def get_likes(self, obj):
         request = self.context.get('request')
-        paginator = StandardResultsSetPagination()
+        paginator = StandardResultsSetPagination(nested=True)
         likes_qs = Like.objects.filter(
             object=obj.fqid,
-            object_type=ContentType.objects.get_for_model(Comment)
+            object_type=ContentType.objects.get_for_model(Entry)
         ).order_by('-published').all()
         page = paginator.paginate_queryset(likes_qs, request)
 
-        author_fqid = obj.author.fqid
-        web_url = author_fqid.replace('/api/', '/', 1)
+        web_url = obj.fqid.replace('/api/', '/', 1)
         response = paginator.get_paginated_response(
             LikeSerializer(page, many=True, context=self.context).data,
             'likes',
-            f'{author_fqid}/liked',
+            f'{obj.fqid}/likes',
             web_url
         )
         return response.data
     
     def get_comments(self, obj):
         request = self.context.get('request')
-        paginator = StandardResultsSetPagination()
+        paginator = StandardResultsSetPagination(nested=True)
         comments_qs = Comment.objects.filter(
             entry=obj,
         ).order_by('-published').all()
         page = paginator.paginate_queryset(comments_qs, request)
 
-        author_fqid = obj.author.fqid
-        web_url = author_fqid.replace('/api/', '/', 1)
+        web_url = obj.fqid.replace('/api/', '/', 1)
         response = paginator.get_paginated_response(
             CommentSerializer(page, many=True, context=self.context).data,
             'comments',
-            f'{author_fqid}/commented',
+            f'{obj.fqid}/comments',
             web_url
         )
         return response.data
@@ -109,6 +141,13 @@ class EntrySerializer(serializers.ModelSerializer):
     def get_web(self, obj):
         web_url = obj.fqid.replace('/api/', '/', 1)
         return web_url
+    
+    def create(self, validated_data):
+        request = self.context.get('request')
+        validated_data['author'] = Author.objects.get(user=request.user)
+        entry = Entry(**validated_data)
+        entry.save(base_url=f"{request.scheme}://{request.get_host()}")
+        return entry
 
     class Meta:
         model = Entry
@@ -128,34 +167,34 @@ class EntrySerializer(serializers.ModelSerializer):
 
 
 class CommentSerializer(serializers.ModelSerializer):
-    type = serializers.CharField(default='comment')
-    id = serializers.URLField(source='fqid')
+    type = serializers.CharField(default='comment', read_only=True)
+    id = serializers.URLField(source='fqid', read_only=True)
     author = AuthorSerializer(read_only=True)
     comment = serializers.CharField(source='content')
-    likes = serializers.SerializerMethodField();
+    contentType = serializers.CharField(source='content_type')
+    likes = serializers.SerializerMethodField()
 
     def get_likes(self, obj):
         request = self.context.get('request')
-        paginator = StandardResultsSetPagination()
+        paginator = StandardResultsSetPagination(nested=True)
         likes_qs = Like.objects.filter(
             object=obj.fqid,
             object_type=ContentType.objects.get_for_model(Comment)
         ).order_by('-published').all()
         page = paginator.paginate_queryset(likes_qs, request)
 
-        author_fqid = obj.author.fqid
-        web_url = author_fqid.replace('/api/', '/', 1)
+        web_url = obj.entry.fqid.replace('/api/', '/', 1)
         response = paginator.get_paginated_response(
             LikeSerializer(page, many=True, context=self.context).data,
             'likes',
-            f'{author_fqid}/liked',
+            f'{obj.entry.fqid}/comments/{quote(obj.fqid, safe="")}/likes',
             web_url
         )
         return response.data
 
     class Meta:
         model = Comment
-        fields = ['type', 'author', 'comment', 'content_type', 'published', 'id', 'entry', 'likes']
+        fields = ['type', 'author', 'comment', 'contentType', 'published', 'id', 'entry', 'likes']
 
 """
 paginator = StandardResultsSetPagination()

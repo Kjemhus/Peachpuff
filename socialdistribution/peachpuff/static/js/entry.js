@@ -32,6 +32,79 @@ function initLikeButtons(selector, csrfToken, type, likesElementGetter, likesEle
     });
 }
 
+function initShareButtons(selector) {
+    document.querySelectorAll(selector).forEach(btn => {
+        const relativeUrl = btn.dataset.entry_url;
+        const content_type = btn.dataset.content_type;
+        const is_image = content_type.includes('image') || content_type.includes('application');
+        const full_url = window.location.origin + relativeUrl;
+
+        btn.addEventListener('click', (event) => {shareButtonClick(event, full_url, is_image)})
+    });
+}
+
+function shareButtonClick(event, url, is_image) {
+    const overlay = document.createElement('div');
+    overlay.className = "overlay-effect";
+
+    const box = document.createElement('div');
+    box.className = "popup-box";
+
+    // close button
+    const closeBtn = document.createElement('button');
+    closeBtn.textContent = '×';
+    closeBtn.className = "popup-close-btn";
+    closeBtn.addEventListener('click', () => document.body.removeChild(overlay));
+
+    const title = document.createElement('p');
+    title.textContent = 'Share this entry';
+
+    box.appendChild(closeBtn);
+    box.appendChild(title);
+    box.appendChild(createCopyInput(url));
+
+    if (is_image) {
+        const shareImg = document.createElement('p');
+        shareImg.textContent = 'Image link';
+        box.appendChild(shareImg);
+        box.appendChild(createCopyInput(url + '/image'));
+    }
+
+    overlay.appendChild(box);
+    overlay.addEventListener('click', e => {
+        if (e.target === overlay) {
+            document.body.removeChild(overlay);
+        }
+    });
+
+    document.body.appendChild(overlay);
+}
+
+function createCopyInput(displayUrl) {
+    const container = document.createElement('div');
+    container.className = "copy-container";
+
+    const input = document.createElement('input');
+    input.className = "copy-input";
+    input.type = 'text';
+    input.value = displayUrl;
+    input.readOnly = true;
+
+    const copyBtn = document.createElement('button');
+    copyBtn.className = "copy-btn";
+    copyBtn.textContent = 'Copy URL';
+    copyBtn.addEventListener('click', () => {
+        navigator.clipboard.writeText(displayUrl);
+        copyBtn.textContent = 'Copied!';
+        setTimeout(() => copyBtn.textContent = 'Copy URL', 2000);
+    });
+
+    container.appendChild(input);
+    container.appendChild(copyBtn);
+    return container;
+}
+
+
 async function loadComments(entryFqid, csrfToken) {
     const url = `/entry/${encodeURIComponent(entryFqid)}/comments`
 
@@ -93,6 +166,7 @@ function main() {
     const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]').value;
 
     initLikeButtons('.entry-like-btn', csrfToken, 'entry', (btn) => btn.closest('.post-card').querySelector('.likes'), (count) => `👍 ${count}`);
+    initShareButtons('.share-btn');
 
     document.querySelectorAll('.comment-btn').forEach(commentBtn => {
         const entryFqid = commentBtn.dataset.fqid;
@@ -114,6 +188,4 @@ function main() {
             }
         });
     });
-
-    initPostMenus();
 }

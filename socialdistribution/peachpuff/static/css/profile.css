@@ -356,7 +356,7 @@
 }
 
 
-.accept-btn, .reject-btn, .remove-btn-follow, .remove-btn-following{
+.accept-btn, .reject-btn, .remove-btn-follow, .remove-btn-following, .remove-btn-friend{
     padding: 4px 8px;
     border: none;
     border-radius: 4px;
@@ -368,7 +368,7 @@
     background-color: #28a745; /* Green */
 }
 
-.reject-btn, .remove-btn-follow, .remove-btn-following {
+.reject-btn, .remove-btn-follow, .remove-btn-following, .remove-btn-friend {
     background-color: #dc3545; /* Red */
 }
 

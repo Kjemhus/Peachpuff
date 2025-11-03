@@ -21,7 +21,8 @@ class ContentHandler {
     }
 
     image_selected() {
-        this.file_input.required = true;
+        const has_preview = document.querySelector("#preview img") !== null;
+        this.file_input.required = !has_preview;
         this.text_content.required = false;
         this.image_content.style.display = "block";
         this.text_content.style.display = "none";
@@ -155,26 +156,46 @@ function main() {
     const image_handler = new ImageHandler;
     
     select_type = document.getElementById("content-type");
-        this.select_type.addEventListener("change", (event) => {
-            const selected_value = event.target.value;
-            if (selected_value === "text") {
-                content_handler.text_selected();
-            }
-            else if (selected_value === "markdown") {
-                content_handler.markdown_selected();
-                image_handler.markdown_selected();
-            }
-            else if (selected_value === "image") {
-                content_handler.image_selected();
-                image_handler.image_selected();
-            }
-            else {
-                console.log("user selected invalid item in selector somehow");
-            }
-        });
+    this.select_type.addEventListener("change", (event) => {
+        const selected_value = event.target.value;
+        if (selected_value === "text") {
+            content_handler.text_selected();
+            console.log("text");
+        }
+        else if (selected_value === "markdown") {
+            content_handler.markdown_selected();
+            image_handler.markdown_selected();
+            console.log("markdown");
+        }
+        else if (selected_value === "image") {
+            content_handler.image_selected();
+            image_handler.image_selected();
+            console.log("image");
+        }
+        else {
+            console.log("user selected invalid item in selector somehow");
+        }
+    });
 
+    // for when we edit, we should check what it is and make sure in valid state
+    if (select_type.value != "") {
+        const selected_value = select_type.value;
+        if (selected_value === "text") {
+            content_handler.text_selected();
+            console.log("text");
+        }
+        else if (selected_value === "markdown") {
+            content_handler.markdown_selected();
+            image_handler.markdown_selected();
+            console.log("markdown");
+        }
+        else if (selected_value === "image") {
+            content_handler.image_selected();
+            image_handler.image_selected();
+            console.log("image");
+        }
+    }
 }
-
 
 
 window.addEventListener('load', main);

@@ -13,12 +13,17 @@
         <div class="profile-card-header">
             <h2>Profile</h2>
             
+            <!-- Profile picture -->
             <div class="profile-avatar-section">
-                <div class="profile-avatar-large">{{ author.display_name|first|upper }}</div>
+                {% if author.profile_image %}
+                    <img src="{{ author.profile_image }}" alt="Profile Picture" class="profile-avatar-large">
+                {% else %}
+                    <div class="profile-avatar-large">{{ author.display_name|first|upper }}</div>
+                {% endif %}
                 <h3>{{ author.display_name }}</h3>
             </div>
             
-            <form method="POST" action="{% url 'edit_profile' author.id %}">
+            <form method="POST" action="{% url 'edit_profile' author.user.username %}">
                 {% csrf_token %}
                 
                 <div class="form-group">
