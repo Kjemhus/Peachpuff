@@ -1,6 +1,7 @@
 import os
 import django
-from datetime import datetime, timedelta
+from datetime import timedelta
+from django.utils import timezone
 import random
 from peachpuff.models import Author, Follow, Entry, Comment, Like
 from django.contrib.auth.models import User
@@ -24,21 +25,26 @@ Author.objects.all().delete()
 User.objects.all().delete()
 
 authors = []
-for i in range(1, 11):
+for i in range(1, 16):
     user = User.objects.create_user(
             username=f'user{i}',
             password=f'password{i}',
         )
+    user.is_staff = (i == 1)
+    user.is_superuser = (i == 1)
+    user.save()
     author = Author(
         user=user,
         display_name=f'User {i}',
         github_url=f'https://github.com/user{i}',
         password=f'password{i}',
         profile_image=f'https://i.pravatar.cc/150?img={i}',
-        is_admin=(i == 1)
+        is_admin=(i == 1),
+        is_verified=(i <= 10)
     )
     author.save(base_url='http://127.0.0.1:8000')
-    authors.append(author)
+    if (i <= 10):
+        authors.append(author)
     print(f"Created {author.user.username}")
 
 # Create random following relationships among the generated authors
@@ -69,7 +75,7 @@ for i in range(1, 21):
         content_type='text/plain',
         visibility='PUBLIC',
         deleted=False,
-        published=datetime.now() - timedelta(hours=hours_ago)
+        published=timezone.now() - timedelta(hours=hours_ago)
     )
     entry.save(base_url='http://127.0.0.1:8000')
     entries.append(entry)

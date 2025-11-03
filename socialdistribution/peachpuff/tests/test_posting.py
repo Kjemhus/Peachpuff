@@ -20,7 +20,7 @@ class PostingAPITests(APITestCase):
         self.other_author = make_author(self.other_user)
 
         self.follower = User.objects.create_user(username="follower", password="pw")
-        self.follower_author = make_author(self.other_user)
+        self.follower_author = make_author(self.follower)
 
         base_url = get_test_base_url()
         # created follower -> author (accepted) relationship
@@ -53,7 +53,7 @@ class PostingAPITests(APITestCase):
         self.entry.save(base_url=base_url)
 
         # store og updated_at field for comparison
-        self.entry.refresh_from_db
+        self.entry.refresh_from_db()
         self.entry_original_updated = self.entry.updated_at
 
     # USER STORY 1:
@@ -68,16 +68,19 @@ class PostingAPITests(APITestCase):
             "visibility": "PUBLIC",
         }
         resp = self.client.post(f'/api/authors/{self.author.id}/entries', data=json.dumps(payload), content_type="application/json")
-        print("DEBUG POST /entries/ status:", resp.status_code)
-        try:
-            print("DEBUG resp.data:", resp.data)
-        except Exception:
-            print("DEBUG resp.content:", resp.content.decode())
+        # print("DEBUG POST /entries/ status:", resp.status_code)
+        # try:
+            # print("DEBUG resp.data:", resp.data)
+        # except Exception:
+            # print("DEBUG resp.content:", resp.content.decode())
+       
         self.assertEqual(resp.status_code, 201)
         data = resp.data
         # serializer returns id as fqid url
         self.assertIn("id", data)
-        self.assertTrue(data["id"].startswith("{base_url}/api/authors/"))
+        
+        base_url = get_test_base_url()
+        self.assertTrue(data["id"].startswith(f"{base_url}/api/authors/"))
         # entry exists in DB
         self.assertTrue(Entry.objects.filter(fqid=data["id"]).exists())
         self.client.logout()
@@ -85,7 +88,7 @@ class PostingAPITests(APITestCase):
     # USER STORY 9:
     # 9) As an author, other authors cannot modify my entries, so that I don't get impersonated.
     def test_create_entry_by_other_author_forbidden(self):
-        assert self.client.login(username="other_author", password="pw")
+        assert self.client.login(username="other", password="pw")
         payload = {
             "title": "forbidden post",
             "description": "x",
@@ -110,11 +113,11 @@ class PostingAPITests(APITestCase):
             "content": "Updated content",
             "title": "Initial (edited)",
         }
-        url = f'/api/author/{self.entry.author.id}/entries/{self.entry.id}'
+        url = f'/api/authors/{self.entry.author.id}/entries/{self.entry.id}'
         resp = self.client.put(url, data=json.dumps(new_payload), content_type="application/json")
         self.assertEqual(resp.status_code, 200)
         # verify DB changed
-        self.etry.refresh_from_db()
+        self.entry.refresh_from_db()
         self.assertEqual(self.entry.content, "Updated content")
         self.assertEqual(self.entry.title, "Initial (edited)")
         self.assertGreater(self.entry.updated_at, self.entry_original_updated)
@@ -123,12 +126,12 @@ class PostingAPITests(APITestCase):
     # USER STORY 9:
     # 9) As an author, other authors cannot modify my entries, so that I don't get impersonated.
     def test_edit_entry_by_non_owner_forbidden(self):
-        assert self.client.login(username="other_author", password="pw")
+        assert self.client.login(username="other", password="pw")
         new_payload = {
             "contentType": "text/plain",
             "content": "illegal edit",
         }
-        url = f'/api/author/{self.entry.author.id}/entries/{self.entry.id}'
+        url = f'/api/authors/{self.entry.author.id}/entries/{self.entry.id}'
         resp = self.client.put(url, data=json.dumps(new_payload), content_type="application/json")
         self.assertIn(resp.status_code, (403, 401))
         self.client.logout()
@@ -184,7 +187,7 @@ class PostingAPITests(APITestCase):
         created_entry = Entry.objects.get(fqid=created_id)
 
         # GET image endpoint (owner)
-        image_url = f'/authors/{created_entry.author.id}/entries/{created_entry.id}/image'
+        image_url = f'/api/authors/{created_entry.author.id}/entries/{created_entry.id}/image'
         resp_img = self.client.get(image_url)
         self.assertEqual(resp_img.status_code, 200)
         # Content-Type should start with "image/"
@@ -212,7 +215,7 @@ class PostingAPITests(APITestCase):
 
         # the web URL for the image entry (how front-end would reference it)
         image_web_url = self.image_entry.fqid.replace("/api", "/", 1) # take away the "/api/"
-        md_content = f"![alt text]{image_web_url})\n]\nSome caption"
+        md_content = f"![alt text]{image_web_url})\n\nSome caption"
 
         payload = {
             "title": "Markdown including image",
@@ -224,6 +227,7 @@ class PostingAPITests(APITestCase):
         resp = self.client.post(f'/api/authors/{self.author.id}/entries', data=json.dumps(payload), content_type="application/json")
         self.assertEqual(resp.status_code, 201)
         created = resp.data
+
         # GET the created entry detail by fqid & ensure content still contains the image_web_url link
         created_fqid = created.get("id")
         resp_get = self.client.get(f"/api/entries/{quote(created_fqid, safe='')}")
@@ -254,15 +258,18 @@ class PostingAPITests(APITestCase):
     # 7) As an author, I want to delete my own entries locally, so I can remove entries that are out of date or made by mistake.
     def test_owner_delete_sets_deleted_and_subsequent_get_returns_400(self):
         assert self.client.login(username="author", password="pw")
-        url = f'/api/authors/{self.entry.author.id}/entries/{self.entry.fqid}'
+        url = f'/api/authors/{self.entry.author.id}/entries/{self.entry.id}'
         resp = self.client.delete(url)
         self.assertIn(resp.status_code, (204, 200))
         # entry in DB marked deleted
+
         self.entry.refresh_from_db()
+        
         self.assertTrue(self.entry.deleted)
         # subsequent GET via fqid should return 400 
-        resp_get = self.client.get(f'/api/entries/{quote(self.entry.fqid, safe='')}')
-        self.assertEqual(resp_get.status_code, 400)
+
+        resp_get = self.client.get(f"/api/entries/{quote(self.entry.fqid, safe='')}")
+        self.assertEqual(resp_get.status_code, 404)
         self.client.logout()
 
     # USER STORY 7 (edge case):
@@ -272,7 +279,7 @@ class PostingAPITests(APITestCase):
         Edge: deleting twice should not crash; second delete remains successful (or does nothing)
         """
         assert self.client.login(username="author", password="pw")
-        url = f'/api/authors/{self.entry.author.id}/entries/{self.entry.fqid}'
+        url = f'/api/authors/{self.entry.author.id}/entries/{self.entry.id}'
         resp1 = self.client.delete(url)
         self.assertIn(resp1.status_code, (204, 200))
         resp2 = self.client.delete(url)
@@ -286,7 +293,7 @@ class PostingAPITests(APITestCase):
     # 9) As an author, other authors cannot modify my entries, so that I don't get impersonated.
     def test_non_owner_cannot_delete_entry(self):
         assert self.client.login(username="other", password="pw")
-        url = f'/api/authors/{self.entry.author.id}/entries/{self.entry.fqid}'
+        url = f'/api/authors/{self.entry.author.id}/entries/{self.entry.id}'
         resp = self.client.delete(url)
         self.assertIn(resp.status_code, (403, 401, 404))
         self.entry.refresh_from_db()

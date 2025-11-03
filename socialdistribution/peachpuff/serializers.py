@@ -1,6 +1,10 @@
+from django.core.paginator import InvalidPage
+
 from rest_framework import serializers
 from rest_framework.response import Response
 from rest_framework.pagination import PageNumberPagination
+from rest_framework.exceptions import NotFound
+
 from .models import Author, Entry, Like, Comment
 
 from django.contrib.contenttypes.models import ContentType
@@ -10,6 +14,34 @@ from urllib.parse import quote
 class StandardResultsSetPagination(PageNumberPagination):
     page_query_param = 'page'
     page_size_query_param = 'size'
+
+    def __init__(self, nested=False):
+        super().__init__()
+        self.nested = nested
+
+    def paginate_queryset(self, queryset, request, view=None):
+        self.request = request
+        page_size = self.get_page_size(request)
+        if not page_size:
+            return None
+
+        paginator = self.django_paginator_class(queryset, page_size)
+        # for nested objects (e.g., comments within an entry object), always return the first page
+        page_number = 1 if self.nested else self.get_page_number(request, paginator)
+
+        try:
+            self.page = paginator.page(page_number)
+        except InvalidPage as e:
+            msg = self.invalid_page_message.format(
+                page_number=page_number, message=str(e)
+            )
+            raise NotFound(msg)
+
+        if paginator.num_pages > 1 and self.template is not None:
+            # The browsable API should display pagination controls.
+            self.display_page_controls = True
+
+        return list(self.page)
 
     def get_paginated_response(self, data, type, id=None, web=None):
         response = {
@@ -73,7 +105,7 @@ class EntrySerializer(serializers.ModelSerializer):
 
     def get_likes(self, obj):
         request = self.context.get('request')
-        paginator = StandardResultsSetPagination()
+        paginator = StandardResultsSetPagination(nested=True)
         likes_qs = Like.objects.filter(
             object=obj.fqid,
             object_type=ContentType.objects.get_for_model(Entry)
@@ -91,7 +123,7 @@ class EntrySerializer(serializers.ModelSerializer):
     
     def get_comments(self, obj):
         request = self.context.get('request')
-        paginator = StandardResultsSetPagination()
+        paginator = StandardResultsSetPagination(nested=True)
         comments_qs = Comment.objects.filter(
             entry=obj,
         ).order_by('-published').all()
@@ -139,11 +171,12 @@ class CommentSerializer(serializers.ModelSerializer):
     id = serializers.URLField(source='fqid', read_only=True)
     author = AuthorSerializer(read_only=True)
     comment = serializers.CharField(source='content')
+    contentType = serializers.CharField(source='content_type')
     likes = serializers.SerializerMethodField()
 
     def get_likes(self, obj):
         request = self.context.get('request')
-        paginator = StandardResultsSetPagination()
+        paginator = StandardResultsSetPagination(nested=True)
         likes_qs = Like.objects.filter(
             object=obj.fqid,
             object_type=ContentType.objects.get_for_model(Comment)
@@ -161,7 +194,7 @@ class CommentSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Comment
-        fields = ['type', 'author', 'comment', 'content_type', 'published', 'id', 'entry', 'likes']
+        fields = ['type', 'author', 'comment', 'contentType', 'published', 'id', 'entry', 'likes']
 
 """
 paginator = StandardResultsSetPagination()

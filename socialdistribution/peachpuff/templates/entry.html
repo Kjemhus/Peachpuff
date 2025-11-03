@@ -1,10 +1,20 @@
 <div class="post-card">
     <div class="post-header">
         <div class="post-author">
-            <div class="author-avatar">{{ entry.author.display_name|first|upper }}</div>
+            
+            <!-- Profile picture -->
+            {% if entry.author.profile_image %}
+                <div class="author-avatar">
+                    <img src="{{ entry.author.profile_image }}" alt="Profile Picture" class="author-avatar">
+                </div>
+            {% else %}
+                <div class="author-avatar">{{ entry.author.display_name|first|upper }}</div>
+            {% endif %}
+
             <div class="author-info">
                 <h3 class="author-name">{{ entry.author.display_name }}</h3>
                 <span class="post-time">{{ entry.published|timesince }} ago</span>
+                <span class="visibility-status">{{ entry.visibility|lower }}</span>
             </div>
         </div>
         
@@ -22,7 +32,6 @@
                     <li><a href="{% url 'edit_entry' entry.id %}">✏️ Edit</a></li>
                     <li>
                         <form method="post" action="{% url 'delete_entry' entry.id %}" style="display:inline;">
-                            {% csrf_token %}
                             <button type="submit" onclick="return confirm('Delete this post?');" class="link-like-button">🗑️ Delete</button>
                         </form>
                     </li>
@@ -68,7 +77,7 @@
             </svg>
             Comments
         </button>
-        <button class="post-action-btn">
+        <button class="post-action-btn share-btn" data-entry_url="{% url 'entry_view' entry.author.id entry.id %}" data-content_type="{{ entry.content_type }}">
             <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-share-icon lucide-share">
                 <path d="M12 2v13"/>
                 <path d="m16 6-4-4-4 4"/>
