@@ -517,13 +517,12 @@ def likes_comment(
 
 @api_view(["GET"])
 @authentication_classes([SessionAuthentication, BasicAuthentication])
-@permission_classes([IsAuthenticated])
+@permission_classes([AllowAny])
 def liked_author_serial(request: Request, author_serial: int):
     author = get_object_or_404(Author, pk=author_serial)
+
     paginator = StandardResultsSetPagination()
-    page = paginator.paginate_queryset(
-        Like.objects.filter(author=author).order_by("-published").all(), request
-    )
+    page = paginator.paginate_queryset(Like.get_accessible_author_likes(author, request.user), request)
     return paginator.get_paginated_response(
         LikeSerializer(page, many=True, context={"request": request}).data,
         "likes",
@@ -534,13 +533,12 @@ def liked_author_serial(request: Request, author_serial: int):
 
 @api_view(["GET"])
 @authentication_classes([SessionAuthentication])
-@permission_classes([IsAuthenticated])
+@permission_classes([AllowAny])
 def liked_author_fqid(request: Request, author_fqid: str):
     author = get_object_or_404(Author, fqid=author_fqid)
+
     paginator = StandardResultsSetPagination()
-    page = paginator.paginate_queryset(
-        Like.objects.filter(author=author.fqid).order_by("-published").all(), request
-    )
+    page = paginator.paginate_queryset(Like.get_accessible_author_likes(author, request.user), request)
     return paginator.get_paginated_response(
         LikeSerializer(page, many=True, context={"request": request}).data,
         "likes",
@@ -555,13 +553,13 @@ def liked_author_fqid(request: Request, author_fqid: str):
 def like_serial(request: Request, author_serial: int, like_serial: int):
     like = get_object_or_404(Like, author__id=author_serial, pk=like_serial)
     if not like.content_object:
-        return Response(status=status.HTTP_400_BAD_REQUEST)
+        return Response({"detail": "Like source object not found"}, status=status.HTTP_404_NOT_FOUND)
 
     if like.object_type == ContentType.objects.get_for_model(Comment):
         entry = like.content_object.entry
     else:
         entry = like.content_object
-    
+
     verify_entry_read_access_or_error(entry, request, user_knows_url=False)
 
     return Response(LikeSerializer(like, context={"request": request}).data)
@@ -573,7 +571,7 @@ def like_serial(request: Request, author_serial: int, like_serial: int):
 def like_fqid(request: Request, like_fqid: str):
     like = get_object_or_404(Like, fqid=like_fqid)
     if not like.content_object:
-        return Response(status=status.HTTP_400_BAD_REQUEST)
+        return Response({"detail": "Like source object not found"}, status=status.HTTP_404_NOT_FOUND)
 
     if like.object_type == ContentType.objects.get_for_model(Comment):
         entry = like.content_object.entry
