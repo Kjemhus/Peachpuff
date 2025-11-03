@@ -19,6 +19,7 @@ django.setup()
 Like.objects.all().delete()
 Comment.objects.all().delete()
 Entry.objects.all().delete()
+Follow.objects.all().delete()
 Author.objects.all().delete()
 User.objects.all().delete()
 
@@ -48,7 +49,7 @@ for author in authors:
     possible_followings = [a for a in authors if a != author]
     following_authors = random.sample(possible_followings, min(num_to_follow, len(possible_followings)))
     for followed_author in following_authors:
-        Follow.objects.create(follower=author, following=followed_author)
+        Follow.objects.create(follower=author, following=followed_author, status="ACCEPTED")
         follows_created += 1
 
 

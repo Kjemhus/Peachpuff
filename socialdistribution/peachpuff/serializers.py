@@ -27,12 +27,12 @@ class StandardResultsSetPagination(PageNumberPagination):
     
 class AuthorSerializer(serializers.ModelSerializer):
     type = serializers.CharField(default="author", read_only=True)
-    id = serializers.URLField(source="fqid", read_only=True)
-    host = serializers.SerializerMethodField()
-    displayName = serializers.CharField(source="display_name")
-    github = serializers.CharField(source="github_url")
-    profileImage = serializers.ImageField(source="profile_image", allow_null=True, required=False)
-    web = serializers.SerializerMethodField()
+    id = serializers.URLField(source="fqid", read_only=True, help_text="Fully-qualified ID URL for this author (must match GET URL).")
+    host = serializers.SerializerMethodField(help_text="The host base URL where this author is located (e.g. http://nodeaaaa/api/).")
+    displayName = serializers.CharField(source="display_name", help_text="Human-readable display name for the author (used in UI).")
+    github = serializers.CharField(source="github_url", help_text="The public Github URL for the author (optional).", required=False, allow_null=True)
+    profileImage = serializers.ImageField(source="profile_image", allow_null=True, required=False, help_text="URL of the author's profile image (recommended to be an absolute URL).")
+    web = serializers.SerializerMethodField(help_text="HTML profile page for the author.")
 
     class Meta:
         model = Author
@@ -41,7 +41,7 @@ class AuthorSerializer(serializers.ModelSerializer):
     
     # Return the full API URL for the author's node
     # Format: "http://<node>/api/"
-    def get_host(self, author_obj):
+    def get_host(self, author_obj) -> str:
         request = self.context.get("request")
         base_url = request.build_absolute_uri("/").rstrip("/")
         return f"{base_url}/api/"
