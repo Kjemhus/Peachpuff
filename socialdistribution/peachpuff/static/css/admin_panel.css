@@ -253,3 +253,9 @@
 .btn-view:hover {
     background-color: #d1fae5;
 }
+
+
+.manage-authors-btns a {
+    display: inline;
+    margin-left: 20px;
+}

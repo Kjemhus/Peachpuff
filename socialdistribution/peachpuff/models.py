@@ -44,6 +44,7 @@ class Author(BaseObjectModel):
     password = models.CharField(max_length=128) # max_length=128: safe margin for hashing schemes
     profile_image = models.ImageField(blank=True) # can be empty - set blank=True later on?
     is_admin = models.BooleanField(default=False)
+    is_verified = models.BooleanField(default=False)
     github_last_checked = models.DateTimeField(null=True, blank=True)
     github_last_event_id = models.CharField(max_length=200, blank=True, default="")
 
