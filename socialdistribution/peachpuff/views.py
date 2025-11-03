@@ -4,7 +4,7 @@ from django.contrib.auth.forms import AuthenticationForm
 from django.contrib.auth.decorators import login_required
 from django.contrib.contenttypes.models import ContentType
 from django.db.utils import IntegrityError
-from django.http import HttpResponse, JsonResponse
+from django.http import HttpResponse, JsonResponse, FileResponse
 from .models import Author, Entry, Comment, Follow, Like
 from .serializers import AuthorSerializer
 from .github_activity import create_github_entries
@@ -12,7 +12,7 @@ from django.http import JsonResponse
 from functools import wraps
 from django.contrib.auth.models import User
 from django.contrib import messages
-
+from io import BytesIO
 import base64
 
 def login_required_401(view_func):
@@ -243,6 +243,34 @@ def entry_view(request, author_serial: int, entry_serial: int):
     
     return render(request, 'entry_view.html', {'item': item})
 
+def entry_view_image(request, author_serial: int, entry_serial: int):
+    """View a single entry."""
+    entry = get_object_or_404(Entry, pk=entry_serial, author__id=author_serial)
+    
+    # Check if entry is deleted
+    if entry.visibility == 'DELETED':
+        return HttpResponse(status=404)
+    
+    # Check visibility permissions
+    if entry.visibility == 'FRIENDS':
+        if not request.user.is_authenticated:
+            return redirect('login')
+        author = get_object_or_404(Author, user=request.user)
+        if entry.author not in author.get_friends and entry.author != author:
+            return HttpResponse(status=403)
+    
+    if not (entry.content_type.startswith("image") or entry.content_type.startswith("application")):
+        return HttpResponse(status=404)
+    content_str = entry.content.strip()
+    # ensure padding is good, it should be, but might as well check
+    missing_padding = len(content_str) % 4
+    if missing_padding:
+        content_str += "=" * (4 - missing_padding)
+    try:
+        image_bytes = base64.b64decode(content_str)
+        return FileResponse(BytesIO(image_bytes), content_type=entry.content_type)
+    except Exception:
+        return HttpResponse(status=500)
 
 @login_required
 def edit_profile(request, username: str):
@@ -448,7 +476,7 @@ def accept_request(request, request_id):
     new_request_count = author.follow_requests_count()
     
     # Finally, we'll put these counts in the JsonResponse
-    return JsonResponse({'status': 'success', 'follower_count':new_follower_count, 'new_follower': new_follower_info, 'friend_count':new_friend_count, 'request_count':new_request_count}) 
+    return JsonResponse({'status': 'success', 'follow_id_obj': request_id, 'follower_count':new_follower_count, 'new_follower': new_follower_info, 'friend_count':new_friend_count, 'request_count':new_request_count}) 
 
 def reject_request(request, request_id):
     # print(f"--- DEBUG: Inside reject_request view ---")
@@ -467,7 +495,7 @@ def reject_request(request, request_id):
     return JsonResponse({'status': 'success', 'request_count':new_request_count}) 
 
 def remove_follower(request, request_id):
-    #Update the follow object
+    """Unfollow someone by changing the Follower status to DECLINED"""
     follow_request = Follow.objects.get(id=request_id)
     follow_request.status = "DECLINED"
     follow_request.save()
@@ -475,8 +503,26 @@ def remove_follower(request, request_id):
     author = Author.objects.get(user=request.user)
     new_follower_count = author.follower_count()
     new_friend_count = author.friends_count()
-    return JsonResponse({'status': 'success', 'follower_count':new_follower_count, 'friend_count':new_friend_count}) 
+    new_following_count = author.following_count()
+    return JsonResponse({'status': 'success', 'following_count': new_following_count, 'follower_count':new_follower_count, 'friend_count':new_friend_count}) 
 
+def is_friend(request, author_id, asking_author_id):
+    """
+    Checks if a Author object is in the Author's mutual friends list.
+    """ 
+    author = get_object_or_404(Author, id=author_id)
+    other_author = get_object_or_404(Author, id=asking_author_id)
+    friends_list = author.get_friends
+
+    #print(friends_list)
+
+    is_friend_status = other_author in friends_list
+    
+    return JsonResponse({
+        'author_id': author_id,
+        'follower_id': asking_author_id,
+        'is_friend': is_friend_status
+    })
 
 @login_required
 def edit_entry(request, entry_id):
@@ -496,10 +542,10 @@ def edit_entry(request, entry_id):
         content_type = request.POST.get("content-type")
         if content_type == "text":
             entry.content = request.POST.get("text-content", entry.content)
-            entry.content_type = content_type
+            entry.content_type = "text/plain"
         elif content_type == "markdown":
             entry.content = request.POST.get("text-content", entry.content)
-            entry.content_type = content_type
+            entry.content_type = "text/markdown"
         elif content_type == "image":
             uploaded_file = request.FILES.get("image-content")
             if uploaded_file:
@@ -535,24 +581,7 @@ def delete_entry(request, entry_id):
     entry.save()
 
     return redirect("profile", username=entry.author.user.username)
-
-
-def unfollow(request, request_id):
-    """Unfollow someone by changing status to DECLINED"""
-    follow_request = Follow.objects.get(id=request_id)
-    follow_request.status = "DECLINED"
-    follow_request.save()
-
-    author = Author.objects.get(user=request.user)
-    new_following_count = author.following_count()
-    new_friend_count = author.friends_count()
-    
-    return JsonResponse({
-        'status': 'success', 
-        'following_count': new_following_count, 
-        'friend_count': new_friend_count
-    })
-    
+  
     
 @login_required
 def admin_panel(request):
