@@ -249,7 +249,7 @@ class Entry(BaseObjectModel):
         if author:
             entry_filter &= Q(author=author)
 
-        entries = Entry.objects.filter(entry_filter).select_related('author').order_by('-updated_at') # order by attribute "updated_at" to see most recent edited version!
+        entries = Entry.objects.filter(entry_filter).select_related('author').order_by('-published') # order by attribute "published" to see most recent entries first!
         
         if include_self:
             # in the api, we need to include author's own entries
