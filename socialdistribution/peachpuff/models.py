@@ -47,7 +47,13 @@ class Author(BaseObjectModel):
     github_last_checked = models.DateTimeField(null=True, blank=True)
     github_last_event_id = models.CharField(max_length=200, blank=True, default="")
 
-    followers = models.ManyToManyField("self", symmetrical=False, through="Follow", related_name="following")
+    @property
+    def followers(self):
+        return Author.objects.filter(follows__following=self, follows__status="ACCEPTED")
+    
+    @property
+    def following(self):
+        return Author.objects.filter(followed_by__follower=self, followed_by__status="ACCEPTED")
 
     def new_get_followers(self):
         follower_ids = Follow.objects.filter(following=self, status="ACCEPTED").values_list('follow_id', flat=True)
@@ -182,7 +188,7 @@ class Entry(BaseObjectModel):
         # https://stackoverflow.com/questions/5783588/django-filter-on-same-option-with-multiple-possibilities 
         if viewer:
             # in the api, viewer needs to see their own unlisted and friends-only entries, so we add it to following and friends
-            following = chain(viewer.following.all(), [viewer])
+            following = chain(viewer.following, [viewer])
             author_friends = chain(viewer.get_friends, [viewer])   # mutual friends: if user follows another user who follows them back, this is a friend-relationship
         else:
             following = author_friends = []
