@@ -379,7 +379,9 @@
                 });
             };
         </script>
-    </div>  
+    </div> 
+
+    {% csrf_token %}
     <!-- Entry list-->
     {% if entries %}
     <div class="profile-divider">
