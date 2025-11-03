@@ -112,8 +112,8 @@ class Author(BaseObjectModel):
         #    b) The 'following' author's ID is one of the mutual_friend_ids
         #    c) The status is 'ACCEPTED'
         mutual_follows = Follow.objects.filter(
-            follower=self, 
-            following_id__in=list(mutual_friend_ids),
+            follower_id__in=list(mutual_friend_ids),
+            following=self, 
             status="ACCEPTED"
         )
         return mutual_follows

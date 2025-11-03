@@ -62,11 +62,11 @@
                 <div class="hover-box">   
                     {% for follow in author.follows.all %}
                         {% if follow.status == "ACCEPTED" %}
-                        <div class="request-row" data-request-id="{{ follow.id }}">
+                        <div class="request-row" data-request-id="{{ follow.id }}" data-author-id="{{follow.following.user.username}}">
                             <span class="request-name">{{ follow.following.user.username }}</span>
                             {% if user.username == author.user.username %}
                             <div class="request-actions">
-                                <button class="remove-btn-following" data-request-id="{{ follow.id }}">Unfollow</button> 
+                                <button class="remove-btn-following" data-request-id="{{ follow.id }}" data-author-id="{{follow.following.user.username}}">Unfollow</button> 
                             </div>
                             {% endif %}
                         </div>
@@ -79,11 +79,11 @@
                 <span id="friends">{{ author.friends_count }} Friends</span>
                 <div class="hover-box">   
                     {% for friend in author.get_friends_followobj %}
-                    <div class="request-row" data-request-id="{{ friend.id }}">
-                        <span class="request-name">{{ friend.following.user.username }}</span>
+                    <div class="request-row" data-request-id="{{ friend.id }}" data-author-id="{{friend.follower.user.username}}">
+                        <span class="request-name">{{ friend.follower.user.username }}</span>
                         {% if user.username == author.user.username %}
                             <div class="request-actions">
-                                <button class="remove-btn-friend" data-request-id="{{ friend.id }}">Unfriend</button> 
+                                <button class="remove-btn-friend" data-request-id="{{ friend.id }}" data-author-id="{{friend.follower.user.username}}">Unfriend</button> 
                             </div>
                         {% endif %}
                     </div>
@@ -95,11 +95,11 @@
                 <span id="followers">{{ author.follower_count }} Followers</span>
                 <div class="hover-box">   
                     {% for request in author.get_followers %}
-                        <div class="request-row" data-request-id="{{ request.id }}">
+                        <div class="request-row" data-request-id="{{ request.id }}" data-author-id="{{ request.follower.user.username}}">
                             <span class="request-name">{{ request.follower.user.username}}</span>
                             {% if user.username == author.user.username %}
                             <div class="request-actions">
-                                <button class="remove-btn-follow" data-request-id="{{ request.id }}">Remove</button> 
+                                <button class="remove-btn-follow" data-request-id="{{ request.id }}" data-author-id="{{ request.follower.user.username}}">Remove</button> 
                             </div>
                             {% endif %}
                         </div>
@@ -113,11 +113,11 @@
                 <span id="requests_num">{{ author.follow_requests_count }}</span>
                 <div class="hover-box">
                     {% for request in author.get_follow_requests %}
-                        <div class="request-row" data-request-id="{{ request.id }}">
+                        <div class="request-row" data-request-id="{{ request.id }}" data-author-id="{{ request.follower.user.username }}">
                             <span class="request-name">{{ request.follower.user.username }}</span>
                             <div class="request-actions">
-                                <button class="accept-btn" data-request-id="{{ request.id }}">Accept</button>
-                                <button class="reject-btn" data-request-id="{{ request.id }}">Reject</button>
+                                <button class="accept-btn" data-request-id="{{ request.id }}" data-author-id="{{ request.follower.user.username }}">Accept</button>
+                                <button class="reject-btn" data-request-id="{{ request.id }}" data-author-id="{{ request.follower.user.username }}">Reject</button>
                             </div>
                         </div>
                     {% endfor %}
@@ -197,10 +197,12 @@
                         // console.log(data.new_follower.id);
 
                         newFollowerRow.innerHTML = `
+                        <div class="request-row" data-request-id="${data.follow_id_obj}" data-author-id="${data.new_follower.name}">
                             <span class="request-name">${data.new_follower.name}</span>
                             <div class="request-actions">
-                                <button class="remove-btn-follow" data-request-id="${data.follow_id_obj}">Remove</button>
+                                <button class="remove-btn-follow" data-request-id="${data.follow_id_obj}" data-author-id="${data.new_follower.name}">Remove</button>
                             </div>
+                        </div>
                         `;
                         followersList.appendChild(newFollowerRow);
 
@@ -211,15 +213,20 @@
                         .then(friendData => {
                             if (friendData.is_friend) {
                                 console.log("They are mutual friends!");
+
                                 const friendList = document.querySelector('.friends-popover .hover-box');
                                 const newFriendRow = document.createElement('div');
+                                
                                 newFriendRow.classList.add('request-row');
                                 newFriendRow.dataset.requestId = data.follow_id_obj;
+
                                 newFriendRow.innerHTML = `
-                                    <span class="request-name">${friendData.follower_id}</span>
+                                <div class="request-row" data-request-id="${data.follow_id_obj}" data-author-id="${data.new_follower.name}">
+                                    <span class="request-name">${data.new_follower.name}</span>
                                     <div class="request-actions">
-                                        <button class="remove-btn-friend" data-request-id="${data.follow_id_obj}">Unfriend</button>
+                                        <button class="remove-btn-friend" data-request-id="${data.follow_id_obj}" data-author-id="${data.new_follower.name}">Unfriend</button>
                                     </div>
+                                </div>
                                 `;
                                 friendList.appendChild(newFriendRow);
                             }
@@ -249,7 +256,11 @@
                 
                 // Handle REMOVE follower button
                 else if (target.classList.contains('remove-btn-follow')) {
+
                     const followerId = target.dataset.requestId;
+                    const authorId = target.dataset.authorId;
+
+                    console.log('Remove button clicked with author name:', authorId)
                     console.log('Remove button clicked for follower ID:', followerId);
 
                     fetch(`/remove_follower/${followerId}/`, {
@@ -264,7 +275,7 @@
                         target.closest('.request-row').style.display = 'none';
 
                         // Also hide from friends list if they were a friend
-                        const friendRow = document.querySelector(`.friends-popover .request-row[data-request-id="${followerId}"]`);
+                        const friendRow = document.querySelector(`.friends-popover .request-row[data-author-id="${authorId}"]`);
                         if (friendRow) friendRow.style.display = 'none';
 
                         document.getElementById('followers').textContent = `${data.follower_count} Followers`;
@@ -275,7 +286,10 @@
                 // Handle UNFOLLOW button - removes you from following them
                 else if (target.classList.contains('remove-btn-following')) {
                     const followId = target.dataset.requestId;
+                    const authorId = target.dataset.authorId;
+
                     console.log('Unfollow button clicked for follow ID:', followId);
+                    console.log('Unfollow button clicked with author name:', authorId)
 
                     fetch(`/remove_follower/${followId}/`, {
                         method: 'POST',
@@ -288,11 +302,11 @@
                         console.log('Success:', data);
 
                         // Hide from following list
-                        const followingRow = document.querySelector(`.following-popover .request-row[data-request-id="${followId}"]`);
+                        const followingRow = document.querySelector(`.following-popover .request-row[data-author-id="${authorId}"]`);
                         if (followingRow) followingRow.style.display = 'none';
                         
                         // Also hide from friends list if they were a friend
-                        const friendRow = document.querySelector(`.friends-popover .request-row[data-request-id="${followId}"]`);
+                        const friendRow = document.querySelector(`.friends-popover .request-row[data-author-id="${authorId}"]`);
                         if (friendRow) friendRow.style.display = 'none';
                         
                         document.getElementById('following').textContent = `${data.following_count} Followings`;
@@ -303,7 +317,9 @@
                 // Handle UNFRIEND button - removes them as your follower (they can't see friends-only content)
                 else if (target.classList.contains('remove-btn-friend')) {
                     const followId = target.dataset.requestId;
+                    const authorId = target.dataset.authorId;
                     console.log('Unfriend button clicked for follow ID:', followId);
+                    console.log('Unfriend button clicked with author name:', authorId)
 
                     fetch(`/remove_follower/${followId}/`, {
                         method: 'POST',
@@ -316,11 +332,11 @@
                         console.log('Success:', data);
 
                         // Hide from friends list
-                        const friendRow = document.querySelector(`.friends-popover .request-row[data-request-id="${followId}"]`);
+                        const friendRow = document.querySelector(`.friends-popover .request-row[data-author-id="${authorId}"]`);
                         if (friendRow) friendRow.style.display = 'none';
                         
                         // Also hide from followers list
-                        const followerRow = document.querySelector(`.followers-popover .request-row[data-request-id="${followId}"]`);
+                        const followerRow = document.querySelector(`.followers-popover .request-row[data-author-id="${authorId}"]`);
                         if (followerRow) followerRow.style.display = 'none';
                         
                         document.getElementById('followers').textContent = `${data.follower_count} Followers`;
