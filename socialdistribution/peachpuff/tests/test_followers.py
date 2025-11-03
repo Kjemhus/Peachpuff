@@ -85,6 +85,7 @@ class FollowersAPITest(APITestCase):
         self.client.logout()
 
     def test_check_follower_status(self):
+        # The following test was written with completion assistance from Google, Gemini, 2025-11-03
         """
         Basic
         As an author, I want to follow local authors, so that I can see their entries.
@@ -115,6 +116,7 @@ class FollowersAPITest(APITestCase):
         self.client.logout()
 
     def test_follow_local_author_success(self):
+        # The following test was written with completion assistance from Google, Gemini, 2025-11-03
         """
         Basic
         As an author, I want to follow local authors, so that I can see their entries.
@@ -145,6 +147,7 @@ class FollowersAPITest(APITestCase):
         self.client.logout()
 
     def test_follow_requires_authentication(self):
+        # The following test was written with completion assistance from Google, Gemini, 2025-11-03
         """
         Basic
         As an author, I want to follow local authors, so that I can see their entries.
@@ -165,6 +168,7 @@ class FollowersAPITest(APITestCase):
         self.client.logout()
 
     def test_cannot_follow_nonexistent_author(self):
+        # The following test was written with completion assistance from Google, Gemini, 2025-11-03
         """
         Edge
         As an author, I want to follow local authors, so that I can see their entries.
@@ -195,6 +199,7 @@ class FollowersAPITest(APITestCase):
         self.client.logout()
 
     def test_cannot_modify_another_authors_follower_list(self):
+        # The following test was written with completion assistance from Google, Gemini, 2025-11-03
         """
         Edge
         As an author, I want to follow local authors, so that I can see their entries.
@@ -223,6 +228,7 @@ class FollowersAPITest(APITestCase):
         self.client.logout()
 
     def test_follow_idempotency(self):
+        # The following test was written with completion assistance from Google, Gemini, 2025-11-03
         """
         Edge
         As an author, I want to follow local authors, so that I can see their entries.
@@ -253,6 +259,7 @@ class FollowersAPITest(APITestCase):
         self.client.logout()
     
     def test_approve_follow_request_success(self):
+        # The following test was written with completion assistance from Google, Gemini, 2025-11-03
         """
         Basic: 
         As an author, I want to be able to approve or deny other authors following me, 
@@ -296,6 +303,7 @@ class FollowersAPITest(APITestCase):
         self.client.logout()
 
     def test_deny_follow_request_success(self):
+        # The following test was written with completion assistance from Google, Gemini, 2025-11-03
         """
         Basic: 
         As an author, I want to be able to approve or deny other authors following me, 
@@ -335,6 +343,7 @@ class FollowersAPITest(APITestCase):
         self.client.logout()
     
     def test_remove_follower_success(self):
+        
         """
         Basic: 
         As an author, I want to unfollow authors I am following, so that I don't have to see their entries anymore.
@@ -367,6 +376,7 @@ class FollowersAPITest(APITestCase):
         pass
 
     def test_mutual_following_creates_friendship(self):
+        # The following test was written with completion assistance from Google, Gemini, 2025-11-03
         """
         Basic: 
         As an author, if I am following another author, and they are following me 
@@ -412,6 +422,7 @@ class FollowersAPITest(APITestCase):
 
 
     def test_one_way_follow_not_friends(self):
+        # The following test was written with completion assistance from Google, Gemini, 2025-11-03
         """
         Edge: 
         As an author, if I am following another author, and they are following me 
@@ -448,6 +459,7 @@ class FollowersAPITest(APITestCase):
         self.client.logout()
 
     def test_pending_follow_not_friends(self):
+        # The following test was written with completion assistance from Google, Gemini, 2025-11-03
         """
         Edge: 
         As an author, if I am following another author, and they are following me 
@@ -486,10 +498,11 @@ class FollowersAPITest(APITestCase):
         self.client.logout()
 
     def test_get_followers_list_success(self):
+        # The following test was written with completion assistance from Google, Gemini, 2025-11-03
         """
-        Basic: Tests GET /api/authors/{AUTHOR_SERIAL}/followers
-        Verifies the list structure and all fields for each follower,
-        based on the user story.
+        Basic: 
+        Tests GET /api/authors/{AUTHOR_SERIAL}/followers
+        Verifies the list structure and all fields for each follower
         """
         # 1. Get the follower list
         url = f"/api/authors/{self.author.id}/followers"
