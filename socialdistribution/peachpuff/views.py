@@ -389,10 +389,10 @@ def register(request):
     return render(request, 'navbar.html')
 
 def accept_request(request, request_id):
-    print(f"--- DEBUG: Inside accept_request view ---")
-    print('IS THIS AN AUTHOR OBJECT', request)
-    print(f"Logged-in user: {request.user}")
-    print(f"Request ID from URL: {request_id}")
+    # print(f"--- DEBUG: Inside accept_request view ---")
+    # print('IS THIS AN AUTHOR OBJECT', request)
+    # print(f"Logged-in user: {request.user}")
+    # print(f"Request ID from URL: {request_id}")
    
     #Update the follow object
     follow_request = Follow.objects.get(id=request_id)

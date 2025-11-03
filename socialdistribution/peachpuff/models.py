@@ -118,8 +118,7 @@ class Author(BaseObjectModel):
     def accept_request(self, follow_request):
         follow_request.status = "ACCEPTED"
         follow_request.save()
-
-    #def is following. Return true if userid is following this user.
+        
 
 class Follow(models.Model):
     follower = models.ForeignKey(Author, related_name="follows", on_delete=models.CASCADE)
