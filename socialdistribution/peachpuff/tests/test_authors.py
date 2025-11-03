@@ -73,7 +73,7 @@ class AuthorAPITests(APITestCase):
         self.assertEqual(original_entry["id"], updated_entry["id"])        # Format: "http://<node>/api/authors/<author_id>/entries/entry_id>"
         self.assertEqual(original_entry["web"], updated_entry["web"])      # Format: "http://<node>/authors/<author_id>/entries/<entry_id>"
 
-    def test_author_nonexistent(self):
+    def test_author_not_found(self):
         """
         Identity User Story 1:
             As an author, I want a consistent identity per node, so that URLs to me/my entries are
@@ -125,6 +125,7 @@ class AuthorAPITests(APITestCase):
     
         Expectation:
             200 - returns only public profile fields with their correct values
+            403 - for unauthenticated users
         """
         # Send GET request without authentication
         response = self.client.get(self.url)
