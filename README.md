@@ -30,7 +30,7 @@ Make a distributed social network!
 ## Testing
 
 To run automated API tests, activate venv, go into the `socialdistribution` directory and run this command:
-```python manage.py test peachpuff```
+```python manage.py test peachpuff.tests```
 
 ## Members
 
