@@ -40,6 +40,7 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
+    'drf_spectacular',
     'rest_framework',
 ]
 
@@ -49,7 +50,26 @@ REST_FRAMEWORK = {
         'rest_framework.authentication.SessionAuthentication',
     ],
     'PAGE_SIZE': 50,
-    'DEFAULT_PAGINATION_CLASS': 'peachpuff.serializers.StandardResultsSetPagination'
+    'DEFAULT_PAGINATION_CLASS': 'peachpuff.serializers.StandardResultsSetPagination',
+    'DEFAULT_SCHEMA_CLASS': 'drf_spectacular.openapi.AutoSchema',
+}
+
+SPECTACULAR_SETTINGS = {
+    'TITLE': 'PeachPuff API',
+    'DESCRIPTION': 'API for the PeachPuff social distribution project',
+    'VERSION': '1.0.0',
+    'SERVE_INCLUDE_SCHEMA': False, # optional,
+    'COMPONENT_SPLIT_REQUEST': True,  # Separate request/response schemas
+    'SCHEMA_PATH_PREFIX': '/api/',
+    'TAGS': [
+        {'name': 'Authors', 'description': 'Author profile management'},
+        {'name': 'Entries', 'description': 'Entry/post operations'},
+        {'name': 'Images', 'description': 'Image retrieval endpoints'},
+        {'name': 'Comments', 'description': 'Comment operations'},
+        {'name': 'Likes', 'description': 'Like management'},
+        {'name': 'Followers', 'description': 'Follower relationships'},
+        {'name': 'Inbox', 'description': 'Inbox functionality'},
+    ],
 }
 
 MIDDLEWARE = [
