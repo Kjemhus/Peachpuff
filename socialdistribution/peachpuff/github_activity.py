@@ -37,6 +37,7 @@ def fetch_github_events(username):
         # 403 Forbidden: GitHub API rate limit has been hit
         elif response.status_code == 403:
             print("GitHub rate limit hit.")
+            return [] 
             # Part 3: Look into using Github PAT to increase rate limits
 
         # Part 3
@@ -56,7 +57,8 @@ def create_github_entries(author, request):
     """Create public entries for the given user's public GitHub activity."""
 
     # Rate limit management: only check for new GitHub activity once per hour
-    if author.github_last_checked and timezone.now() - author.github_last_checked < timedelta(hours=1):
+    # NOTE: changed to once per 10 minutes for the demo
+    if author.github_last_checked and timezone.now() - author.github_last_checked < timedelta(minutes=10):
         return 0
     
     # Get the author's public GitHub events
