@@ -543,9 +543,9 @@ def edit_entry(request, entry_id):
         if content_type == "text":
             entry.content = request.POST.get("text-content", entry.content)
             entry.content_type = "text/plain"
-        elif content_type == "text/markdown":
+        elif content_type == "markdown":
             entry.content = request.POST.get("text-content", entry.content)
-            entry.content_type = content_type
+            entry.content_type = "text/markdown"
         elif content_type == "image":
             uploaded_file = request.FILES.get("image-content")
             if uploaded_file:
