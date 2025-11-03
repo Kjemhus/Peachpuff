@@ -32,7 +32,6 @@
                     <li><a href="{% url 'edit_entry' entry.id %}">✏️ Edit</a></li>
                     <li>
                         <form method="post" action="{% url 'delete_entry' entry.id %}" style="display:inline;">
-                            {% csrf_token %}
                             <button type="submit" onclick="return confirm('Delete this post?');" class="link-like-button">🗑️ Delete</button>
                         </form>
                     </li>

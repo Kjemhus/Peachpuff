@@ -116,6 +116,11 @@ def profile(request, username: str):
         
         if follow:
             follow_status = follow.status
+    
+    entry_type = "stream"
+    if viewer != None:
+        if viewer == author:
+            entry_type = "profile"
 
     entries = Entry.get_entries(viewer, author, True)
     # Calculate like counts and other metadata for each entry
@@ -149,6 +154,7 @@ def profile(request, username: str):
 
     return render(request, "profile.html", {
         "author": author,
+        "entry_type": entry_type,
         "entries": entries_with_metadata,
         "follow_status": follow_status,
     })
@@ -572,7 +578,7 @@ def delete_entry(request, entry_id):
     Sets deleted=True and visibility='DELETED')
     Only the entry author can delete. Accepts POST only
     """
-    entry = get_object_or_404(Entry, pk=entry_id)
+    entry = get_object_or_404(Entry, pk=entry_id, author__user=request.user)
     if request.method != "POST":
         return redirect('stream')
     

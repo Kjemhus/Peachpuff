@@ -379,7 +379,9 @@
                 });
             };
         </script>
-    </div>  
+    </div> 
+
+    {% csrf_token %}
     <!-- Entry list-->
     {% if entries %}
     <div class="profile-divider">
@@ -388,7 +390,7 @@
 
     <div class="profile-entries">
         {% for item in entries %}
-            {% include 'entry.html' with entry=item.entry like_count=item.like_count liked=item.liked comment_count=item.comment_count content_type=item.content_type show_menu=True menu_type="profile" %}
+            {% include 'entry.html' with entry=item.entry like_count=item.like_count liked=item.liked comment_count=item.comment_count content_type=item.content_type show_menu=True menu_type=entry_type %}
         {% endfor %}
     </div>
     {% else %}
