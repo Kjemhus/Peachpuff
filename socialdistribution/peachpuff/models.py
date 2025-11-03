@@ -6,6 +6,10 @@ from django.contrib.contenttypes.models import ContentType
 from django.contrib.contenttypes.fields import GenericForeignKey
 from itertools import chain
 
+#for debugging purposes this import, model_to_dict allows us to print the follow object we get back in 
+#detail so we can see the atrtributes we can work with
+from django.forms.models import model_to_dict
+
 VISIBILITY_CHOICES = [
     ("PUBLIC", "Public"),
     ("FRIENDS", "Friends"),
@@ -44,6 +48,7 @@ class Author(BaseObjectModel):
     password = models.CharField(max_length=128) # max_length=128: safe margin for hashing schemes
     profile_image = models.ImageField(blank=True) # can be empty - set blank=True later on?
     is_admin = models.BooleanField(default=False)
+    is_verified = models.BooleanField(default=False)
     github_last_checked = models.DateTimeField(null=True, blank=True)
     github_last_event_id = models.CharField(max_length=200, blank=True, default="")
 
@@ -54,6 +59,14 @@ class Author(BaseObjectModel):
     @property
     def following(self):
         return Author.objects.filter(followed_by__follower=self, followed_by__status="ACCEPTED")
+    
+    def get_class_name(self):
+        """Returns the simple name of the class (e.g., 'Author'). for debugging purposes"""
+        return self.__class__
+
+    def get_debug_data(self):
+        # model_to_dict safely extracts all model field data into a dictionary
+        return model_to_dict(self)
     
     def get_followers(self):
         return Follow.objects.filter(following=self, status="ACCEPTED")
@@ -79,11 +92,29 @@ class Author(BaseObjectModel):
     # So, this "@property" is calculated on the fly, but I also want to add it to the admin panel
     @property
     def get_friends(self):
-        """returns mutual followers (friends)"""
+        """returns Author object list of mutual followers (friends)"""
         follower_ids = Follow.objects.filter(following=self, status="ACCEPTED").values_list('follower_id', flat=True)
         following_ids = Follow.objects.filter(follower=self, status="ACCEPTED").values_list('following_id', flat=True)
         mutual_friends = Author.objects.filter(id__in=follower_ids).filter(id__in=following_ids)
         return mutual_friends # returns list (flat=True) of mutual friends of this author by ID
+
+    def get_friends_followobj(self):
+        """returns Follower object list of mutual followers (friends)"""
+        follower_ids = Follow.objects.filter(following=self, status="ACCEPTED").values_list('follower_id', flat=True)
+        following_ids = Follow.objects.filter(follower=self, status="ACCEPTED").values_list('following_id', flat=True)
+        # find the set of Author IDs that are in BOTH lists (mutual friends)
+        mutual_friend_ids = set(follower_ids) & set(following_ids)
+        
+        #Query the Follow objects
+        #    a) This author is the 'follower' (outbound follow)
+        #    b) The 'following' author's ID is one of the mutual_friend_ids
+        #    c) The status is 'ACCEPTED'
+        mutual_follows = Follow.objects.filter(
+            follower_id__in=list(mutual_friend_ids),
+            following=self, 
+            status="ACCEPTED"
+        )
+        return mutual_follows
     
     def friends_count(self):
         follower_ids = Follow.objects.filter(following=self, status="ACCEPTED").values_list('follower_id', flat=True)
@@ -102,6 +133,7 @@ class Author(BaseObjectModel):
     def accept_request(self, follow_request):
         follow_request.status = "ACCEPTED"
         follow_request.save()
+        
 
     def link_github(self):
         """Initializes GitHub tracking when an author links a GitHub account to their profile."""
@@ -123,6 +155,10 @@ class Follow(models.Model):
     following = models.ForeignKey(Author, related_name="followed_by", on_delete=models.CASCADE)
     status = models.CharField(choices=FOLLOW_STATUS_CHOICES, default="REQUESTED")
     published = models.DateTimeField(auto_now_add=True)
+
+    def get_debug_data(self):
+        # model_to_dict safely extracts all model field data into a dictionary
+        return model_to_dict(self)
 
 class Like (BaseObjectModel):
     author = models.ForeignKey(Author, on_delete=models.CASCADE, to_field='fqid')

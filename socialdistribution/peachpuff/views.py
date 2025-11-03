@@ -370,6 +370,15 @@ def login_view(request):
         form = AuthenticationForm(request, data=request.POST)
         if form.is_valid():
             user = form.get_user()
+            try:
+                author = Author.objects.get(user=user)
+            except Author.DoesNotExist: # this should really never happen
+                form.add_error(None, "No author profile found for this user.")
+                return render(request, 'login.html', {'form': form})
+
+            if not author.is_verified:
+                form.add_error(None, "Your account is not verified. Please wait for approval.")
+                return render(request, 'login.html', {'form': form})
             login(request, user)
             return redirect('stream')
     else:
@@ -382,7 +391,33 @@ def logout_view(request):
 
 
 def register(request):
-    return render(request, 'navbar.html')
+    if request.method == 'POST':
+        # check if username unique
+        username = request.POST.get('username')
+        password = request.POST.get('password')
+        is_user = Author.objects.filter(user__username=username).exists()
+        if (is_user):
+            return JsonResponse({
+                'response': 'invalid'
+            },status=400)
+        
+        # create user
+        user = User.objects.create_user(
+                username=username,
+                password=password,
+            )
+        author = Author(
+            user=user,
+            display_name=username,
+            password=password,
+        )
+        author.save(base_url='http://127.0.0.1:8000')
+
+        return JsonResponse({
+            'response': 'valid'
+        },status=200)
+
+    return render(request, 'register.html')
 
 def accept_request(request, request_id):
     # print(f"--- DEBUG: Inside accept_request view ---")
@@ -413,7 +448,7 @@ def accept_request(request, request_id):
     new_request_count = author.follow_requests_count()
     
     # Finally, we'll put these counts in the JsonResponse
-    return JsonResponse({'status': 'success', 'follower_count':new_follower_count, 'new_follower': new_follower_info, 'friend_count':new_friend_count, 'request_count':new_request_count}) 
+    return JsonResponse({'status': 'success', 'follow_id_obj': request_id, 'follower_count':new_follower_count, 'new_follower': new_follower_info, 'friend_count':new_friend_count, 'request_count':new_request_count}) 
 
 def reject_request(request, request_id):
     # print(f"--- DEBUG: Inside reject_request view ---")
@@ -432,7 +467,7 @@ def reject_request(request, request_id):
     return JsonResponse({'status': 'success', 'request_count':new_request_count}) 
 
 def remove_follower(request, request_id):
-    #Update the follow object
+    """Unfollow someone by changing the Follower status to DECLINED"""
     follow_request = Follow.objects.get(id=request_id)
     follow_request.status = "DECLINED"
     follow_request.save()
@@ -440,8 +475,26 @@ def remove_follower(request, request_id):
     author = Author.objects.get(user=request.user)
     new_follower_count = author.follower_count()
     new_friend_count = author.friends_count()
-    return JsonResponse({'status': 'success', 'follower_count':new_follower_count, 'friend_count':new_friend_count}) 
+    new_following_count = author.following_count()
+    return JsonResponse({'status': 'success', 'following_count': new_following_count, 'follower_count':new_follower_count, 'friend_count':new_friend_count}) 
 
+def is_friend(request, author_id, asking_author_id):
+    """
+    Checks if a Author object is in the Author's mutual friends list.
+    """ 
+    author = get_object_or_404(Author, id=author_id)
+    other_author = get_object_or_404(Author, id=asking_author_id)
+    friends_list = author.get_friends
+
+    #print(friends_list)
+
+    is_friend_status = other_author in friends_list
+    
+    return JsonResponse({
+        'author_id': author_id,
+        'follower_id': asking_author_id,
+        'is_friend': is_friend_status
+    })
 
 @login_required
 def edit_entry(request, entry_id):
@@ -500,24 +553,7 @@ def delete_entry(request, entry_id):
     entry.save()
 
     return redirect("profile", username=entry.author.user.username)
-
-
-def unfollow(request, request_id):
-    """Unfollow someone by changing status to DECLINED"""
-    follow_request = Follow.objects.get(id=request_id)
-    follow_request.status = "DECLINED"
-    follow_request.save()
-
-    author = Author.objects.get(user=request.user)
-    new_following_count = author.following_count()
-    new_friend_count = author.friends_count()
-    
-    return JsonResponse({
-        'status': 'success', 
-        'following_count': new_following_count, 
-        'friend_count': new_friend_count
-    })
-    
+  
     
 @login_required
 def admin_panel(request):
@@ -531,7 +567,7 @@ def admin_panel(request):
         return HttpResponse("Unauthorized", status=403)
     
     # Get all authors
-    authors = Author.objects.all().order_by('id')
+    authors = Author.objects.filter(is_verified=True).order_by('id')
     
     return render(request, 'admin_panel.html', {
         'authors': authors
@@ -579,7 +615,8 @@ def admin_create_author(request):
                 display_name=display_name,
                 github_url=github_url,
                 password=password,
-                is_admin=is_admin
+                is_admin=is_admin,
+                is_verified=True
             )
             author.save(base_url=f'{request.scheme}://{request.get_host()}')
             
@@ -661,3 +698,36 @@ def admin_delete_author(request, username):
         messages.error(request, f'Error deleting author: {str(e)}')
     
     return redirect('admin_panel')
+
+
+@login_required
+def admin_verify_authors(request):
+    try:
+        admin_author = Author.objects.get(user=request.user)
+        if not admin_author.is_admin:
+            return HttpResponse("Unauthorized - Admin access required", status=403)
+    except Author.DoesNotExist:
+        return HttpResponse("Unauthorized", status=403)
+ 
+    if request.method == 'POST':
+        request_type = request.POST.get('type')
+        username = request.POST.get('username')
+        if not username or not request_type:
+            return JsonResponse({'response': 'error'}, status=400);
+
+        author = get_object_or_404(Author, user__username=username);
+        if request_type == "reject":
+            author.delete()
+            return JsonResponse({'response': 'valid'}, status=200);
+        elif request_type == "accept":
+            author.is_verified = True
+            author.save()
+            return JsonResponse({'response': 'valid'}, status=200);
+   
+    authors = Author.objects.filter(is_verified=False).order_by('id')
+
+    return render(request, 'admin_verify_authors.html', {
+        'authors': authors
+    })
+
+

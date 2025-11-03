@@ -17,14 +17,23 @@ urlpatterns = [
     path('authors/<int:author_serial>/entries/<int:entry_serial>', views.entry_view, name='entry_view'),
 
     #Followers
+
+    #Request drop down
     path('accept_request/<int:request_id>/', views.accept_request, name='accept_request'),
     path('reject_request/<int:request_id>/', views.reject_request, name='reject_request'),
-    path('remove_follower/<int:request_id>/', views.remove_follower, name='remove_follower'),
-    path('unfollow/<int:request_id>/', views.unfollow, name='unfollow'),
+
+    #These two follow buttons are for the main follow/unfollow button on the top right corner of the profile page
     path('follow_author/<int:author_serial>/', views.follow_author, name='follow_author'),
     path('unfollow_author/<int:author_serial>/', views.unfollow_author, name='unfollow_author'),
 
+    path('is_friend/<int:author_id>/<int:asking_author_id>/', views.is_friend, name='is_friend_api'),
+
+    #This is for the followers and friends drop down hover box buttons, unfollow and unfriend
+    path('remove_follower/<int:request_id>/', views.remove_follower, name='remove_follower'),
+  
+    
     # APIs
+
 
     # search by authors
 
@@ -66,10 +75,11 @@ urlpatterns = [
     path('api/liked/<path:like_fqid>', apis.like_fqid, name='like_fqid'),
     
     # Admin Panel
-    path('admin-panel/', views.admin_panel, name='admin_panel'),
-    path('admin-panel/author/create/', views.admin_create_author, name='admin_create_author'),
     path('admin-panel/author/<str:username>/edit/', views.admin_edit_author, name='admin_edit_author'),
     path('admin-panel/author/<str:username>/delete/', views.admin_delete_author, name='admin_delete_author'),
+    path('admin-panel/author/create/', views.admin_create_author, name='admin_create_author'),
+    path('admin-panel/verify/', views.admin_verify_authors, name='admin_verify_authors'),
+    path('admin-panel/', views.admin_panel, name='admin_panel'),
 
     
     path('', views.stream, name='stream'),
