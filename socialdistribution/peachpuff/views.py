@@ -572,7 +572,7 @@ def delete_entry(request, entry_id):
     Sets deleted=True and visibility='DELETED')
     Only the entry author can delete. Accepts POST only
     """
-    entry = get_object_or_404(Entry, pk=entry_id)
+    entry = get_object_or_404(Entry, pk=entry_id, author__user=request.user)
     if request.method != "POST":
         return redirect('stream')
     
