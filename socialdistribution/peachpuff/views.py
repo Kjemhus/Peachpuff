@@ -566,7 +566,7 @@ def admin_panel(request):
         return HttpResponse("Unauthorized", status=403)
     
     # Get all authors
-    authors = Author.objects.all().order_by('id')
+    authors = Author.objects.filter(is_verified=True).order_by('id')
     
     return render(request, 'admin_panel.html', {
         'authors': authors
@@ -614,7 +614,8 @@ def admin_create_author(request):
                 display_name=display_name,
                 github_url=github_url,
                 password=password,
-                is_admin=is_admin
+                is_admin=is_admin,
+                is_verified=True
             )
             author.save(base_url=f'{request.scheme}://{request.get_host()}')
             
