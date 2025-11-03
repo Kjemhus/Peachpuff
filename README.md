@@ -24,8 +24,8 @@ Make a distributed social network!
 > username: user1
 > password: password 1
 
-## our API documentation is in the wiki
-[link](https://github.com/uofa-cmput404/f25-project-peachpuff/wiki)
+## our API documentation is now implemented via Swagger & Swagger UI, so once you are running the server, visit: http://127.0.0.1:8000/api/docs/swagger/ for the API documentation.
+[link](http://127.0.0.1:8000/api/docs/swagger/)
 
 ## Testing
 
