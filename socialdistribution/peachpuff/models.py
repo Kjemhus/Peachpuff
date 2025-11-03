@@ -156,18 +156,22 @@ class Entry(BaseObjectModel):
     def build_fqid(self, base_url):
         return f'{base_url}/api/authors/{self.author.id}/entries/{self.id}'
 
-    def has_read_access(self, user):
-        if self.visibility == "PUBLIC" or self.visibility == "UNLISTED":
+    def has_read_access(self, user, user_knows_url):
+        if self.deleted:
+            return False
+        if self.visibility == "PUBLIC" or (self.visibility == "UNLISTED" and user_knows_url):
             return True
-        if self.visibility == "DELETED" or not user.is_authenticated:
+        if not user.is_authenticated:
             return False
         if self.author.user.username == user.username:
             return True
         requesting_author = Author.objects.get(user__username=user.username)
+        if self.visibility == "UNLISTED":
+            return requesting_author in self.author.followers
         return requesting_author in self.author.get_friends
     
     def has_write_access(self, user):
-        if not user.is_authenticated:
+        if not user.is_authenticated or self.deleted:
             return False
         if self.author.user.username == user.username:
             return True
