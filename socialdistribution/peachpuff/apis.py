@@ -25,11 +25,11 @@ from .serializers import (
 from urllib.parse import quote, unquote
 
 
-def verify_entry_read_access_or_error(entry: Entry, request: Request):
+def verify_entry_read_access_or_error(entry: Entry, request: Request, user_knows_url: bool=False):
     if entry.deleted:
         raise Http404("Requested entry was not found")
 
-    if not entry.has_read_access(request.user):
+    if not entry.has_read_access(request.user, user_knows_url):
         raise PermissionDenied("You do not have access to this entry")
 
 
@@ -128,7 +128,7 @@ def handle_author_entry(request: Request, author_serial: int, ENTRY_SERIAL):
     entry = get_object_or_404(Entry, pk=ENTRY_SERIAL, author__id=author_serial)
 
     if request.method == "GET":
-        verify_entry_read_access_or_error(entry, request)
+        verify_entry_read_access_or_error(entry, request, user_knows_url=True)
 
         return Response(EntrySerializer(entry, context={"request": request}).data)
 
@@ -167,7 +167,7 @@ def handle_entry(request, ENTRY_FQID):
     # friends only must be authenticated
     entry = get_object_or_404(Entry, fqid=ENTRY_FQID)
 
-    verify_entry_read_access_or_error(entry, request)
+    verify_entry_read_access_or_error(entry, request, user_knows_url=True)
 
     return Response(EntrySerializer(entry, context={"request": request}).data)
 
@@ -221,7 +221,7 @@ def handle_author_entries(request, author_serial: int):
 def get_author_image_entry(request, author_serial: int, ENTRY_SERIAL):
     # service/api/authors/{AUTHOR_SERIAL}/entries/{ENTRY_SERIAL}/image
     entry = get_object_or_404(Entry, pk=ENTRY_SERIAL, author__id=author_serial)
-    verify_entry_read_access_or_error(entry, request)
+    verify_entry_read_access_or_error(entry, request, user_knows_url=True)
 
     if not (
         entry.content_type.startswith("image/")
@@ -252,7 +252,7 @@ def get_author_image_entry(request, author_serial: int, ENTRY_SERIAL):
 def get_image_entry(request, entry_fqid):
     # service/api/entries/{ENTRY_FQID}/image
     entry = get_object_or_404(Entry, fqid=entry_fqid)
-    verify_entry_read_access_or_error(entry, request)
+    verify_entry_read_access_or_error(entry, request, user_knows_url=True)
     if not (
         entry.content_type.startswith("image/")
         or entry.content_type.startswith("application/")
@@ -294,12 +294,12 @@ def inbox(request: Request, author_serial: int):
 @permission_classes([AllowAny])
 def comments_serial(request: Request, author_serial: int, entry_serial: int):
     entry = get_object_or_404(Entry, author__id=author_serial, pk=entry_serial)
-    verify_entry_read_access_or_error(entry, request)
+    comments = Comment.objects.filter(entry=entry).order_by("-published")
+    if not request.user.is_authenticated or not comments.filter(author__user=request.user).exists():
+        verify_entry_read_access_or_error(entry, request, user_knows_url=True)
 
     paginator = StandardResultsSetPagination()
-    page = paginator.paginate_queryset(
-        Comment.objects.filter(entry=entry).order_by("-published").all(), request
-    )
+    page = paginator.paginate_queryset(comments, request)
     return paginator.get_paginated_response(
         CommentSerializer(page, many=True, context={"request": request}).data,
         type="comments",
@@ -313,12 +313,12 @@ def comments_serial(request: Request, author_serial: int, entry_serial: int):
 @permission_classes([AllowAny])
 def comments_fqid(request: Request, entry_fqid: str):
     entry = get_object_or_404(Entry, fqid=entry_fqid)
-    verify_entry_read_access_or_error(entry, request)
+    comments = Comment.objects.filter(entry=entry).order_by("-published")
+    if not request.user.is_authenticated or not comments.filter(author__user=request.user).exists():
+        verify_entry_read_access_or_error(entry, request, user_knows_url=True)
 
     paginator = StandardResultsSetPagination()
-    page = paginator.paginate_queryset(
-        Comment.objects.filter(entry=entry).order_by("-published").all(), request
-    )
+    page = paginator.paginate_queryset(comments, request)
 
     return paginator.get_paginated_response(
         CommentSerializer(page, many=True, context={"request": request}).data,
@@ -333,22 +333,30 @@ def comments_fqid(request: Request, entry_fqid: str):
 @permission_classes([AllowAny])
 def comment(request: Request, author_serial: int, entry_serial: int, comment_fqid: str):
     entry = get_object_or_404(Entry, pk=entry_serial, author__id=author_serial)
-    verify_entry_read_access_or_error(entry, request)
-
     comment = get_object_or_404(Comment, fqid=comment_fqid, entry=entry)
+    if request.user != comment.author.user:
+        verify_entry_read_access_or_error(entry, request, user_knows_url=True)
+
     return Response(CommentSerializer(comment, context={"request": request}).data)
 
 
 @api_view(["GET", "POST"])
 @authentication_classes([SessionAuthentication, BasicAuthentication])
-@permission_classes([IsAuthenticated])
+@permission_classes([AllowAny])
 def commented_author_serial(request: Request, author_serial: int):
     author = get_object_or_404(Author, pk=author_serial)
     if request.method == "GET":
+        comments = Comment.objects.filter(author=author).order_by("-published")
+        if request.user != author.user:
+            viewer = Author.objects.filter(user__username=request.user.username).first()
+            accessible_entries = Entry.get_entries(viewer, include_self=True)
+            comments = comments.filter(entry__in=accessible_entries).select_related("entry")
+        else:
+            # if the request is coming from the author themselves, only filter out deleted entries
+            comments = comments.filter(entry__deleted=False).select_related("entry")
+
         paginator = StandardResultsSetPagination()
-        page = paginator.paginate_queryset(
-            Comment.objects.filter(author=author).order_by("-published").all(), request
-        )
+        page = paginator.paginate_queryset(comments, request)
 
         return paginator.get_paginated_response(
             CommentSerializer(page, many=True, context={"request": request}).data,
@@ -366,7 +374,11 @@ def commented_author_serial(request: Request, author_serial: int):
                 {"detail": "Missing required fields: comment, contentType, entry"},
                 status=status.HTTP_400_BAD_REQUEST,
             )
+        if content_type != "text/plain":
+            return Response({"detail": "Only text/plain content is supported for comments"}, status=status.HTTP_400_BAD_REQUEST)
+
         entry = get_object_or_404(Entry, fqid=entry_fqid)
+        verify_entry_read_access_or_error(entry, request, user_knows_url=True)
         if request.user == author.user:
             comment = Comment(
                 author=author,
@@ -385,14 +397,20 @@ def commented_author_serial(request: Request, author_serial: int):
 
 
 @api_view(["GET"])
-@authentication_classes([SessionAuthentication, BasicAuthentication])
-@permission_classes([IsAuthenticated])
+@authentication_classes([SessionAuthentication])
+@permission_classes([AllowAny])
 def commented_author_fqid(request: Request, author_fqid: str):
     author = get_object_or_404(Author, fqid=author_fqid)
+    comments = Comment.objects.filter(author=author).order_by("-published")
+    if request.user != author.user:
+        viewer = Author.objects.filter(user__username=request.user.username).first()
+        accessible_entries = Entry.get_entries(viewer, include_self=True)
+        comments = comments.filter(entry__in=accessible_entries).select_related("entry")
+    else:
+        # if the request is coming from the author themselves, only filter out deleted entries
+        comments = comments.filter(entry__deleted=False).select_related("entry")
     paginator = StandardResultsSetPagination()
-    page = paginator.paginate_queryset(
-        Comment.objects.filter(author=author).all(), request
-    )
+    page = paginator.paginate_queryset(comments, request)
 
     return paginator.get_paginated_response(
         CommentSerializer(page, many=True, context={"request": request}).data,
@@ -404,17 +422,21 @@ def commented_author_fqid(request: Request, author_fqid: str):
 
 @api_view(["GET"])
 @authentication_classes([SessionAuthentication, BasicAuthentication])
-@permission_classes([IsAuthenticated])
+@permission_classes([AllowAny])
 def commented_serial(request: Request, author_serial: int, comment_serial: int):
     comment = get_object_or_404(Comment, author__id=author_serial, pk=comment_serial)
+    if request.user != comment.author.user:
+        verify_entry_read_access_or_error(comment.entry, request, user_knows_url=False)
     return Response(CommentSerializer(comment, context={"request": request}).data)
 
 
 @api_view(["GET"])
 @authentication_classes([SessionAuthentication])
-@permission_classes([IsAuthenticated])
+@permission_classes([AllowAny])
 def commented_fqid(request: Request, comment_fqid: str):
     comment = get_object_or_404(Comment, fqid=comment_fqid)
+    if request.user != comment.author.user:
+        verify_entry_read_access_or_error(comment.entry, request, user_knows_url=False)
     return Response(CommentSerializer(comment, context={"request": request}).data)
 
 
@@ -426,7 +448,7 @@ def commented_fqid(request: Request, comment_fqid: str):
 @permission_classes([AllowAny])
 def likes_entry_serial(request: Request, author_serial: int, entry_serial: int):
     entry = get_object_or_404(Entry, pk=entry_serial, author__id=author_serial)
-    verify_entry_read_access_or_error(entry, request)
+    verify_entry_read_access_or_error(entry, request, user_knows_url=True)
     paginator = StandardResultsSetPagination()
     page = paginator.paginate_queryset(
         Like.objects.filter(
@@ -449,7 +471,7 @@ def likes_entry_serial(request: Request, author_serial: int, entry_serial: int):
 @permission_classes([AllowAny])
 def likes_entry_fqid(request: Request, entry_fqid: str):
     entry = get_object_or_404(Entry, fqid=entry_fqid)
-    verify_entry_read_access_or_error(entry, request)
+    verify_entry_read_access_or_error(entry, request, user_knows_url=True)
     paginator = StandardResultsSetPagination()
     page = paginator.paginate_queryset(
         Like.objects.filter(
@@ -474,7 +496,7 @@ def likes_comment(
     request: Request, author_serial: int, entry_serial: int, comment_fqid: str
 ):
     entry = get_object_or_404(Entry, pk=entry_serial, author__id=author_serial)
-    verify_entry_read_access_or_error(entry, request)
+    verify_entry_read_access_or_error(entry, request, user_knows_url=True)
     comment = get_object_or_404(Comment, fqid=comment_fqid, entry=entry)
     paginator = StandardResultsSetPagination()
     page = paginator.paginate_queryset(
@@ -540,7 +562,7 @@ def like_serial(request: Request, author_serial: int, like_serial: int):
     else:
         entry = like.content_object
     
-    verify_entry_read_access_or_error(entry, request)
+    verify_entry_read_access_or_error(entry, request, user_knows_url=False)
 
     return Response(LikeSerializer(like, context={"request": request}).data)
 
@@ -558,7 +580,7 @@ def like_fqid(request: Request, like_fqid: str):
     else:
         entry = like.content_object
     
-    verify_entry_read_access_or_error(entry, request)
+    verify_entry_read_access_or_error(entry, request, user_knows_url=False)
 
     return Response(LikeSerializer(like, context={"request": request}).data)
 

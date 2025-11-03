@@ -52,8 +52,14 @@ class Author(BaseObjectModel):
     github_last_checked = models.DateTimeField(null=True, blank=True)
     github_last_event_id = models.CharField(max_length=200, blank=True, default="")
 
-    followers = models.ManyToManyField("self", symmetrical=False, through="Follow", related_name="following")
-
+    @property
+    def followers(self):
+        return Author.objects.filter(follows__following=self, follows__status="ACCEPTED")
+    
+    @property
+    def following(self):
+        return Author.objects.filter(followed_by__follower=self, followed_by__status="ACCEPTED")
+    
     def get_class_name(self):
         """Returns the simple name of the class (e.g., 'Author'). for debugging purposes"""
         return self.__class__
@@ -61,14 +67,6 @@ class Author(BaseObjectModel):
     def get_debug_data(self):
         # model_to_dict safely extracts all model field data into a dictionary
         return model_to_dict(self)
-
-    def new_get_followers(self):
-        follower_ids = Follow.objects.filter(following=self, status="ACCEPTED").values_list('follow_id', flat=True)
-        return Author.objects.filter(id__in=follower_ids)
-    
-    def new_get_following(self):
-        following_ids = Follow.objects.filter(follower=self, status="ACCEPTED").values_list('following_id', flat=True)
-        return Author.objects.filter(id__in=following_ids)
     
     def get_followers(self):
         return Follow.objects.filter(following=self, status="ACCEPTED")
@@ -194,18 +192,22 @@ class Entry(BaseObjectModel):
     def build_fqid(self, base_url):
         return f'{base_url}/api/authors/{self.author.id}/entries/{self.id}'
 
-    def has_read_access(self, user):
-        if self.visibility == "PUBLIC" or self.visibility == "UNLISTED":
+    def has_read_access(self, user, user_knows_url):
+        if self.deleted:
+            return False
+        if self.visibility == "PUBLIC" or (self.visibility == "UNLISTED" and user_knows_url):
             return True
-        if self.visibility == "DELETED" or not user.is_authenticated:
+        if not user.is_authenticated:
             return False
         if self.author.user.username == user.username:
             return True
         requesting_author = Author.objects.get(user__username=user.username)
+        if self.visibility == "UNLISTED":
+            return requesting_author in self.author.followers
         return requesting_author in self.author.get_friends
     
     def has_write_access(self, user):
-        if not user.is_authenticated:
+        if not user.is_authenticated or self.deleted:
             return False
         if self.author.user.username == user.username:
             return True
@@ -218,7 +220,7 @@ class Entry(BaseObjectModel):
         # https://stackoverflow.com/questions/5783588/django-filter-on-same-option-with-multiple-possibilities 
         if viewer:
             # in the api, viewer needs to see their own unlisted and friends-only entries, so we add it to following and friends
-            following = chain(viewer.following.all(), [viewer])
+            following = chain(viewer.following, [viewer])
             author_friends = chain(viewer.get_friends, [viewer])   # mutual friends: if user follows another user who follows them back, this is a friend-relationship
         else:
             following = author_friends = []
