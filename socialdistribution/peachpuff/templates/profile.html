@@ -54,19 +54,19 @@
             <p>@{{ author.user.username }}</p>
         </div>
 
-        <!-- Followers, Following, GitHub -->
+        <!-- Followers, Friends, Following, Requests  GitHub -->
         <div class="profile-meta-row">
-            
+
             <div class="following-popover">
                 <span id="following">{{ author.following_count }} Followings</span>
                 <div class="hover-box">   
                     {% for follow in author.follows.all %}
                         {% if follow.status == "ACCEPTED" %}
-                        <div class="request-row">
+                        <div class="request-row" data-request-id="{{ follow.id }}" data-author-id="{{follow.following.user.username}}">
                             <span class="request-name">{{ follow.following.user.username }}</span>
                             {% if user.username == author.user.username %}
                             <div class="request-actions">
-                                <button class="remove-btn-following" data-request-id="{{ follow.id }}">Unfollow</button> 
+                                <button class="remove-btn-following" data-request-id="{{ follow.id }}" data-author-id="{{follow.following.user.username}}">Unfollow</button> 
                             </div>
                             {% endif %}
                         </div>
@@ -78,318 +78,308 @@
             <div class="friends-popover">
                 <span id="friends">{{ author.friends_count }} Friends</span>
                 <div class="hover-box">   
-                    {% for friend in author.get_friends %}
-                    <div class="request-row">
-                        <span class="request-name">{{ friend.user.username }}</span>
+                    {% for friend in author.get_friends_followobj %}
+                    <div class="request-row" data-request-id="{{ friend.id }}" data-author-id="{{friend.follower.user.username}}">
+                        <span class="request-name">{{ friend.follower.user.username }}</span>
+                        {% if user.username == author.user.username %}
+                            <div class="request-actions">
+                                <button class="remove-btn-friend" data-request-id="{{ friend.id }}" data-author-id="{{friend.follower.user.username}}">Unfriend</button> 
+                            </div>
+                        {% endif %}
                     </div>
                     {% endfor %}
                 </div>      
             </div>
 
             <div class="followers-popover">
-                <span id="followers">{{ author.follower_count }}   Followers</span>
-                    <div class="hover-box">   
-                        {% for request in author.get_followers %}
-                            <div class="request-row">
-                                <!-- Shows username, accept button, reject button-->
-                                <span class="request-name">{{ request.follower.user.username }}</span>
-                                    <!-- be careful of for loop, must be user.username now to hide-->
-                                    {% if user.username == author.user.username %}
-                                    <div class="request-actions">
-                                            <button class="remove-btn-follow" data-request-id="{{ request.id }}" >Remove</button> 
-                                    </div>
-                                    {% endif %}
+                <span id="followers">{{ author.follower_count }} Followers</span>
+                <div class="hover-box">   
+                    {% for request in author.get_followers %}
+                        <div class="request-row" data-request-id="{{ request.id }}" data-author-id="{{ request.follower.user.username}}">
+                            <span class="request-name">{{ request.follower.user.username}}</span>
+                            {% if user.username == author.user.username %}
+                            <div class="request-actions">
+                                <button class="remove-btn-follow" data-request-id="{{ request.id }}" data-author-id="{{ request.follower.user.username}}">Remove</button> 
                             </div>
-                        {% endfor %}
-                    </div>      
+                            {% endif %}
+                        </div>
+                    {% endfor %}
+                </div>      
             </div>
 
-
-            <script>
-                // Define csrftoken globally so all scripts can use it
-                function getCookie(name) {
-                    let cookieValue = null;
-                    if (document.cookie && document.cookie !== '') {
-                        const cookies = document.cookie.split(';');
-                        for (let i = 0; i < cookies.length; i++) {
-                            const cookie = cookies[i].trim();
-                            if (cookie.substring(0, name.length + 1) === (name + '=')) {
-                                cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
-                                break;
-                            }
-                        }
-                    }
-                    return cookieValue;
-                }
-                const csrftoken = getCookie('csrftoken');
-            </script>
-
-
-            
-            <script>
-                //Handel REMOVE button
-                const removeButtonFollow = document.querySelectorAll('.remove-btn-follow');
-                // Helper function to get the CSRF token from cookies
-                //The following geCookie() was written with completion assistance from Google, Gemini, 2025-10-18
-                // getCookie is needed for CSRFT token to ensure ensure secure api call is sent
-                function getCookie(name) {
-                    let cookieValue = null;
-                    if (document.cookie && document.cookie !== '') {
-                        const cookies = document.cookie.split(';');
-                        for (let i = 0; i < cookies.length; i++) {
-                            const cookie = cookies[i].trim();
-                            if (cookie.substring(0, name.length + 1) === (name + '=')) {
-                                cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
-                                break;
-                            }
-                        }
-                    }
-                    return cookieValue;
-                }
-                
-                const csrf_token = getCookie('csrftoken');
-                removeButtonFollow.forEach(button => {
-                    // Handels the REMOVE BUTTON
-                    button.addEventListener('click', (event) => {
-                        // Get the ID from the data attribute of the clicked button
-                        let followerId = event.target.dataset.requestId;
-
-                        console.log('Remove button clicked for follower ID:', followerId)
-
-                        // Determine the url of the view we want to go to
-                        const url = `/remove_follower/${followerId}/`;
-
-                        //The following fetch() api call was written with completion assistance from Google, Gemini, 2025-10-18
-                        fetch(url, {
-                            method: 'POST', // Use POST for actions that change data
-                            headers: {
-                                'X-CSRFToken': csrftoken, // Add the security token
-                                'Content-Type': 'application/json'
-                            }
-                        }).then(response => response.json())
-                        .then(data => {
-                                console.log('Success:', data);
-                                // The following closet() was written with completion assistance from Google, Gemini, 2025-10-18
-                                // use closet() inorder to hide the row in hover box after a successful response
-                                event.target.closest('.request-row').style.display = 'none';
-
-                                // Update out on-screen elements after we get a response for accepting a follow request
-                                const followers = document.getElementById('followers');
-                                const friends = document.getElementById('friends');
-
-                                followers.textContent = `${data.follower_count} Followers`;
-                                friends.textContent = `${data.friend_count} Friends`;   
-                            });
-                    });
-                });
-            </script>
-
-            <script>
-                const followBtn = document.getElementById('follow-btn');
-                if (followBtn) {
-                    followBtn.addEventListener('click', (event) => {
-                        const authorId = event.target.dataset.authorId;
-                        const currentText = event.target.textContent.trim();
-                        
-                        // If already following or requested, unfollow
-                        const isActive = currentText === 'Following' || currentText === 'Requested';
-                        const url = isActive ? `/unfollow_author/${authorId}/` : `/follow_author/${authorId}/`;
-                        
-                        fetch(url, {
-                            method: 'POST',
-                            headers: {
-                                'X-CSRFToken': csrftoken,
-                                'Content-Type': 'application/json'
-                            }
-                        }).then(response => response.json())
-                        .then(data => {
-                            console.log('Success:', data);
-                            
-                            if (data.follow_status === 'ACCEPTED') {
-                                event.target.textContent = 'Following';
-                                event.target.classList.add('following');
-                            } else if (data.follow_status === 'REQUESTED') {
-                                event.target.textContent = 'Requested';
-                                event.target.classList.add('requested');
-                            } else {
-                                event.target.textContent = 'Follow';
-                                event.target.classList.remove('following', 'requested');
-                            }
-                        });
-                    });
-                }
-            </script>
-
-
-            <!-- TODO: we must go over this as a team -->
-            <!--{{ request.user.username }}-->
-            <!--{{author.id }}-->
-            
-
-            <!-- User Friends Requests -->
-            <!-- The following HTML friend-requests-popover was written with completion assistance from Google, Gemini, 2025-10-18-->
-
-            <!-- User authentication with cookies, if page request user matches the profile user page we are on-->
             {% if request.user.username == author.user.username %}
-            <div class="friend-requests-popover">
+            <div class="friend-requests-popover" data-author-id="{{author.id}}">
                 <span>Requests</span>
                 <span id="requests_num">{{ author.follow_requests_count }}</span>
-                <!-- If hovering over Requests, show list of users who want to follow the user-->
                 <div class="hover-box">
                     {% for request in author.get_follow_requests %}
-                        <div class="request-row">
-                            <!-- Shows username, accept button, reject button-->
+                        <div class="request-row" data-request-id="{{ request.id }}" data-author-id="{{ request.follower.user.username }}">
                             <span class="request-name">{{ request.follower.user.username }}</span>
                             <div class="request-actions">
-                                <button class="accept-btn" data-request-id="{{ request.id }}" >Accept</button>
-                                <button class="reject-btn" data-request-id="{{ request.id }}" >Reject</button>
+                                <button class="accept-btn" data-request-id="{{ request.id }}" data-author-id="{{ request.follower.user.username }}">Accept</button>
+                                <button class="reject-btn" data-request-id="{{ request.id }}" data-author-id="{{ request.follower.user.username }}">Reject</button>
                             </div>
                         </div>
                     {% endfor %}
                 </div>
             </div>
-
-            <script>
-                // Script to handle the action of request button being accepted or rejected
-
-                const acceptButtons = document.querySelectorAll('.accept-btn');
-                const rejectButtons = document.querySelectorAll('.reject-btn');
-
-                // Handles the ACCEPT BUTTON
-                acceptButtons.forEach(button => {
-                    button.addEventListener('click', (event) => {
-                        // Get the ID from the data attribute of the clicked button
-                        let followerId = event.target.dataset.requestId;
-
-                        console.log('Accept button clicked for follower ID:', followerId)
-
-                        // Determine the url of the view we want to go to
-                        const url = `/accept_request/${followerId}/`;
-
-                        //The following fetch() api call was written with completion assistance from Google, Gemini, 2025-10-18
-                        fetch(url, {
-                            method: 'POST', // Use POST for actions that change data
-                            headers: {
-                                'X-CSRFToken': csrftoken, // Add the security token
-                                'Content-Type': 'application/json'
-                            }
-                        }).then(response => response.json())
-                        .then(data => {
-                                console.log('Success:', data);
-                                // The following closet() was written with completion assistance from Google, Gemini, 2025-10-18
-                                // use closet() inorder to hide the row in hover box after a successful response
-                                event.target.closest('.request-row').style.display = 'none';
-
-                                // Update out on-screen elements after we get a response for accepting a follow request
-                                const followers = document.getElementById('followers');
-                                const friends = document.getElementById('friends');
-                                const request_num = document.getElementById('requests_num');
-
-                                followers.textContent = `${data.follower_count} Followers`;
-                                friends.textContent = `${data.friend_count} Friends`;
-                                request_num.textContent = `${data.request_count} `;
-
-                                // The followingn followersList and newFollowerRow was written with completion assistance from Google, Gemini, 2025-10-18
-                                const followersList = document.querySelector('.followers-popover .hover-box');
-                                const newFollowerRow = document.createElement('div');
-                                newFollowerRow.classList.add('request-row');
-                                // Set its HTML content using the data from the server
-                                newFollowerRow.innerHTML = `
-                                    <span class="request-name">${data.new_follower.name}</span>
-                                    <div class="request-actions">
-                                        <button class="remove-btn-follow" data-follower-id="${data.new_follower.id}">Remove</button>
-                                    </div>
-                                `;
-
-                                followersList.appendChild(newFollowerRow);
-                            });
-                    });
-                });
-
-                //Handels the REJECT BUTTON
-                rejectButtons.forEach(button => {
-                    button.addEventListener('click', (event) => {   
-                        // Get the ID from the data attribute of the clicked button
-                        let followerId = event.target.dataset.requestId;
-
-                        console.log('Reject button clicked for follower ID:', followerId)
-
-                        // Determine the url of the view we want to go to
-                        const url = `/reject_request/${followerId}/`;
-                        
-                        //The following fetch() api call was written with completion assistance from Google, Gemini, 2025-10-18
-                        fetch(url, {
-                            method: 'POST', // Use POST for actions that change data
-                            headers: {
-                                'X-CSRFToken': csrftoken, // Add the security token
-                                'Content-Type': 'application/json'
-                            }
-                        }).then(response => response.json())
-                        .then(data => {
-                                console.log('Success:', data);
-                                // The following closet() was written with completion assistance from Google, Gemini, 2025-10-18
-                                // use closet() inorder to hide the row in hover box after a successful response
-                                event.target.closest('.request-row').style.display = 'none';
-
-                                // Update out on-screen elements after we get a response for rejecting a follow request
-                                const request_num = document.getElementById('requests_num');
-
-                                request_num.textContent = `${data.request_count} `;
-                            });
-                    });
-                });
-            </script>
-
-            <script>
-                // Handle UNFOLLOW button
-                const unfollowButtons = document.querySelectorAll('.remove-btn-following');
-                
-                unfollowButtons.forEach(button => {
-                    button.addEventListener('click', (event) => {
-                        let followId = event.target.dataset.requestId;
-                        
-                        console.log('Unfollow button clicked for follow ID:', followId);
-                        
-                        const url = `/unfollow/${followId}/`;
-                        
-                        fetch(url, {
-                            method: 'POST',
-                            headers: {
-                                'X-CSRFToken': csrftoken,
-                                'Content-Type': 'application/json'
-                            }
-                        }).then(response => response.json())
-                        .then(data => {
-                            console.log('Success:', data);
-                            event.target.closest('.request-row').style.display = 'none';
-                            
-                            const following = document.getElementById('following');
-                            const friends = document.getElementById('friends');
-                            
-                            following.textContent = `${data.following_count} Followings`;
-                            friends.textContent = `${data.friend_count} Friends`;   
-                        });
-                    });
-                });
-            </script>
-
-
-            <!-- End of IF statement for the Request property. Only show if user is logged in and on their page -->
             {% endif %}
 
-        
             {% if author.github_url %}
-                <div class="github-link">
-                    <a href="{{ author.github_url }}" target="_blank">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16"><path d="M8 0C3.58 0 0 3.58 0 8a8 8 0 0 0 5.47 7.59c.4.07.55-.17.55-.38v-1.33c-2.22.48-2.69-1.07-2.69-1.07a2.12 2.12 0 0 0-.89-1.17c-.73-.5.06-.49.06-.49a1.67 1.67 0 0 1 1.22.82 1.7 1.7 0 0 0 2.32.67 1.7 1.7 0 0 1 .5-1.07c-1.77-.2-3.64-.88-3.64-3.9a3.1 3.1 0 0 1 .83-2.16 2.87 2.87 0 0 1 .08-2.13s.67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.03 2.2-.82 2.2-.82a2.87 2.87 0 0 1 .08 2.13 3.1 3.1 0 0 1 .83 2.16c0 3.03-1.88 3.7-3.66 3.9a1.88 1.88 0 0 1 .53 1.46v2.17c0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>
-                        {{ author.github_url|cut:"https://github.com/" }}
-                    </a>
-                </div>
+            <div class="github-link">
+                <a href="{{ author.github_url }}" target="_blank">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16"><path d="M8 0C3.58 0 0 3.58 0 8a8 8 0 0 0 5.47 7.59c.4.07.55-.17.55-.38v-1.33c-2.22.48-2.69-1.07-2.69-1.07a2.12 2.12 0 0 0-.89-1.17c-.73-.5.06-.49.06-.49a1.67 1.67 0 0 1 1.22.82 1.7 1.7 0 0 0 2.32.67 1.7 1.7 0 0 1 .5-1.07c-1.77-.2-3.64-.88-3.64-3.9a3.1 3.1 0 0 1 .83-2.16 2.87 2.87 0 0 1 .08-2.13s.67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.03 2.2-.82 2.2-.82a2.87 2.87 0 0 1 .08 2.13 3.1 3.1 0 0 1 .83 2.16c0 3.03-1.88 3.7-3.66 3.9a1.88 1.88 0 0 1 .53 1.46v2.17c0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>
+                    {{ author.github_url|cut:"https://github.com/" }}
+                </a>
+            </div>
             {% endif %}
 
         </div>
-    </div>  
 
+        <script>
+            // Global CSRF token function
+            function getCookie(name) {
+                let cookieValue = null;
+                if (document.cookie && document.cookie !== '') {
+                    const cookies = document.cookie.split(';');
+                    for (let i = 0; i < cookies.length; i++) {
+                        const cookie = cookies[i].trim();
+                        if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                            cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                            break;
+                        }
+                    }
+                }
+                return cookieValue;
+            }
+            // Get CSRF token - try both common cookie names
+            const csrftoken = getCookie('csrftoken') || getCookie('csrf_token');
+            console.log('CSRF Token loaded:', csrftoken ? 'Found' : 'NOT FOUND');
+
+            // EVENT DELEGATION: Handle all button clicks from parent container
+            document.querySelector('.profile-meta-row').addEventListener('click', (event) => {
+                const target = event.target;
+                
+                // Handle ACCEPT button
+                if (target.classList.contains('accept-btn')) {
+                    const followerId = target.dataset.requestId;
+                    console.log('Accept button clicked for follower ID:', followerId);
+
+                    fetch(`/accept_request/${followerId}/`, {
+                        method: 'POST',
+                        headers: {
+                            'X-CSRFToken': csrftoken,
+                            'Content-Type': 'application/json'
+                        }
+                    }).then(response => response.json())
+                    .then(data => {
+                        console.log('Success:', data);
+                        target.closest('.request-row').style.display = 'none';
+
+                        // Update counters
+                        document.getElementById('followers').textContent = `${data.follower_count} Followers`;
+                        document.getElementById('friends').textContent = `${data.friend_count} Friends`;
+                        document.getElementById('requests_num').textContent = `${data.request_count}`;
+
+                        // Add to followers list
+                        const followersList = document.querySelector('.followers-popover .hover-box');
+
+                        // const rr = followersList.querySelector('request-row')
+                        // conosle.log(rr.data.requestId)
+
+                        const newFollowerRow = document.createElement('div');
+                        newFollowerRow.classList.add('request-row');
+                        newFollowerRow.dataset.requestId = data.follow_id_obj;
+
+                        //conosle.log("building a new request needs name and follow id");
+
+                        // console.log(data.new_follower.name);
+                        // console.log(data.new_follower.id);
+
+                        newFollowerRow.innerHTML = `
+                        <div class="request-row" data-request-id="${data.follow_id_obj}" data-author-id="${data.new_follower.name}">
+                            <span class="request-name">${data.new_follower.name}</span>
+                            <div class="request-actions">
+                                <button class="remove-btn-follow" data-request-id="${data.follow_id_obj}" data-author-id="${data.new_follower.name}">Remove</button>
+                            </div>
+                        </div>
+                        `;
+                        followersList.appendChild(newFollowerRow);
+
+                        // Check if they're now friends and add them too if they are
+                        const authorId = document.querySelector('.friend-requests-popover').dataset.authorId;
+                        fetch(`/is_friend/${authorId}/${data.new_follower.id}/`)
+                        .then(response => response.json())
+                        .then(friendData => {
+                            if (friendData.is_friend) {
+                                console.log("They are mutual friends!");
+
+                                const friendList = document.querySelector('.friends-popover .hover-box');
+                                const newFriendRow = document.createElement('div');
+                                
+                                newFriendRow.classList.add('request-row');
+                                newFriendRow.dataset.requestId = data.follow_id_obj;
+
+                                newFriendRow.innerHTML = `
+                                <div class="request-row" data-request-id="${data.follow_id_obj}" data-author-id="${data.new_follower.name}">
+                                    <span class="request-name">${data.new_follower.name}</span>
+                                    <div class="request-actions">
+                                        <button class="remove-btn-friend" data-request-id="${data.follow_id_obj}" data-author-id="${data.new_follower.name}">Unfriend</button>
+                                    </div>
+                                </div>
+                                `;
+                                friendList.appendChild(newFriendRow);
+                            }
+                        })
+                        .catch(error => console.error("Error checking friendship status:", error));
+                    });
+                }
+                
+                // Handle REJECT button
+                else if (target.classList.contains('reject-btn')) {
+                    const followerId = target.dataset.requestId;
+                    console.log('Reject button clicked for follower ID:', followerId);
+
+                    fetch(`/reject_request/${followerId}/`, {
+                        method: 'POST',
+                        headers: {
+                            'X-CSRFToken': csrftoken,
+                            'Content-Type': 'application/json'
+                        }
+                    }).then(response => response.json())
+                    .then(data => {
+                        console.log('Success:', data);
+                        target.closest('.request-row').style.display = 'none';
+                        document.getElementById('requests_num').textContent = `${data.request_count}`;
+                    });
+                }
+                
+                // Handle REMOVE follower button
+                else if (target.classList.contains('remove-btn-follow')) {
+
+                    const followerId = target.dataset.requestId;
+                    const authorId = target.dataset.authorId;
+
+                    console.log('Remove button clicked with author name:', authorId)
+                    console.log('Remove button clicked for follower ID:', followerId);
+
+                    fetch(`/remove_follower/${followerId}/`, {
+                        method: 'POST',
+                        headers: {
+                            'X-CSRFToken': csrftoken,
+                            'Content-Type': 'application/json'
+                        }
+                    }).then(response => response.json())
+                    .then(data => {
+                        console.log('Success:', data);
+                        target.closest('.request-row').style.display = 'none';
+
+                        // Also hide from friends list if they were a friend
+                        const friendRow = document.querySelector(`.friends-popover .request-row[data-author-id="${authorId}"]`);
+                        if (friendRow) friendRow.style.display = 'none';
+
+                        document.getElementById('followers').textContent = `${data.follower_count} Followers`;
+                        document.getElementById('friends').textContent = `${data.friend_count} Friends`;
+                    });
+                }
+                
+                // Handle UNFOLLOW button - removes you from following them
+                else if (target.classList.contains('remove-btn-following')) {
+                    const followId = target.dataset.requestId;
+                    const authorId = target.dataset.authorId;
+
+                    console.log('Unfollow button clicked for follow ID:', followId);
+                    console.log('Unfollow button clicked with author name:', authorId)
+
+                    fetch(`/remove_follower/${followId}/`, {
+                        method: 'POST',
+                        headers: {
+                            'X-CSRFToken': csrftoken,
+                            'Content-Type': 'application/json'
+                        }
+                    }).then(response => response.json())
+                    .then(data => {
+                        console.log('Success:', data);
+
+                        // Hide from following list
+                        const followingRow = document.querySelector(`.following-popover .request-row[data-author-id="${authorId}"]`);
+                        if (followingRow) followingRow.style.display = 'none';
+                        
+                        // Also hide from friends list if they were a friend
+                        const friendRow = document.querySelector(`.friends-popover .request-row[data-author-id="${authorId}"]`);
+                        if (friendRow) friendRow.style.display = 'none';
+                        
+                        document.getElementById('following').textContent = `${data.following_count} Followings`;
+                        document.getElementById('friends').textContent = `${data.friend_count} Friends`;
+                    });
+                }
+                
+                // Handle UNFRIEND button - removes them as your follower (they can't see friends-only content)
+                else if (target.classList.contains('remove-btn-friend')) {
+                    const followId = target.dataset.requestId;
+                    const authorId = target.dataset.authorId;
+                    console.log('Unfriend button clicked for follow ID:', followId);
+                    console.log('Unfriend button clicked with author name:', authorId)
+
+                    fetch(`/remove_follower/${followId}/`, {
+                        method: 'POST',
+                        headers: {
+                            'X-CSRFToken': csrftoken,
+                            'Content-Type': 'application/json'
+                        }
+                    }).then(response => response.json())
+                    .then(data => {
+                        console.log('Success:', data);
+
+                        // Hide from friends list
+                        const friendRow = document.querySelector(`.friends-popover .request-row[data-author-id="${authorId}"]`);
+                        if (friendRow) friendRow.style.display = 'none';
+                        
+                        // Also hide from followers list
+                        const followerRow = document.querySelector(`.followers-popover .request-row[data-author-id="${authorId}"]`);
+                        if (followerRow) followerRow.style.display = 'none';
+                        
+                        document.getElementById('followers').textContent = `${data.follower_count} Followers`;
+                        document.getElementById('friends').textContent = `${data.friend_count} Friends`;
+                    });
+                }
+            });
+
+            // Handle big Follow button (outside the meta row) on top right corner
+            const followBtn = document.getElementById('follow-btn');
+            if (followBtn) {
+                followBtn.addEventListener('click', (event) => {
+                    const authorId = event.target.dataset.authorId;
+                    const currentText = event.target.textContent.trim();
+                    
+                    const isActive = currentText === 'Following' || currentText === 'Requested';
+                    const url = isActive ? `/unfollow_author/${authorId}/` : `/follow_author/${authorId}/`;
+                    
+                    fetch(url, {
+                        method: 'POST',
+                        headers: {
+                            'X-CSRFToken': csrftoken,
+                            'Content-Type': 'application/json'
+                        }
+                    }).then(response => response.json())
+                    .then(data => {
+                        console.log('Success:', data);
+                        
+                        if (data.follow_status === 'ACCEPTED') {
+                            event.target.textContent = 'Following';
+                            event.target.classList.add('following');
+                        } else if (data.follow_status === 'REQUESTED') {
+                            event.target.textContent = 'Requested';
+                            event.target.classList.add('requested');
+                        } else {
+                            event.target.textContent = 'Follow';
+                            event.target.classList.remove('following', 'requested');
+                        }
+                    });
+                });
+            };
+        </script>
+    </div>  
     <!-- Entry list-->
     {% if entries %}
     <div class="profile-divider">
@@ -406,5 +396,6 @@
         <h2>No posts yet</h2>
     </div>
     {% endif %}
+
 </div>
 {% endblock %}
