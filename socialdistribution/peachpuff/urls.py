@@ -66,10 +66,11 @@ urlpatterns = [
     path('api/liked/<path:like_fqid>', apis.like_fqid, name='like_fqid'),
     
     # Admin Panel
-    path('admin-panel/', views.admin_panel, name='admin_panel'),
-    path('admin-panel/author/create/', views.admin_create_author, name='admin_create_author'),
     path('admin-panel/author/<str:username>/edit/', views.admin_edit_author, name='admin_edit_author'),
     path('admin-panel/author/<str:username>/delete/', views.admin_delete_author, name='admin_delete_author'),
+    path('admin-panel/author/create/', views.admin_create_author, name='admin_create_author'),
+    path('admin-panel/verify/', views.admin_verify_authors, name='admin_verify_authors'),
+    path('admin-panel/', views.admin_panel, name='admin_panel'),
 
     
     path('', views.stream, name='stream'),

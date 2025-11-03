@@ -70,3 +70,12 @@
 .submit-btn:active {
     transform: translateY(1px);
 }
+
+.login-btn {
+    margin-top: 4px;
+    text-align: center;
+}
+
+.login-btn a {
+    color: salmon;
+}
