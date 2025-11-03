@@ -573,9 +573,6 @@ def handle_author_entry(request: Request, author_serial: int, ENTRY_SERIAL):
 @api_view(["GET"])
 @authentication_classes([SessionAuthentication])
 @permission_classes([AllowAny])
-@api_view(["GET"])
-@authentication_classes([SessionAuthentication])
-@permission_classes([AllowAny])
 def handle_entry(request, ENTRY_FQID):
     # service/api/entries/{ENTRY_FQID}
     # GET: (local and remote) get public entry  whos URL is ENTRY_FQID
