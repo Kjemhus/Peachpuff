@@ -4,7 +4,7 @@ from django.contrib.auth.forms import AuthenticationForm
 from django.contrib.auth.decorators import login_required
 from django.contrib.contenttypes.models import ContentType
 from django.db.utils import IntegrityError
-from django.http import HttpResponse, JsonResponse
+from django.http import HttpResponse, JsonResponse, FileResponse
 from .models import Author, Entry, Comment, Follow, Like
 from .serializers import AuthorSerializer
 from .github_activity import create_github_entries
@@ -12,7 +12,7 @@ from django.http import JsonResponse
 from functools import wraps
 from django.contrib.auth.models import User
 from django.contrib import messages
-
+from io import BytesIO
 import base64
 
 def login_required_401(view_func):
@@ -243,6 +243,34 @@ def entry_view(request, author_serial: int, entry_serial: int):
     
     return render(request, 'entry_view.html', {'item': item})
 
+def entry_view_image(request, author_serial: int, entry_serial: int):
+    """View a single entry."""
+    entry = get_object_or_404(Entry, pk=entry_serial, author__id=author_serial)
+    
+    # Check if entry is deleted
+    if entry.visibility == 'DELETED':
+        return HttpResponse(status=404)
+    
+    # Check visibility permissions
+    if entry.visibility == 'FRIENDS':
+        if not request.user.is_authenticated:
+            return redirect('login')
+        author = get_object_or_404(Author, user=request.user)
+        if entry.author not in author.get_friends and entry.author != author:
+            return HttpResponse(status=403)
+    
+    if not (entry.content_type.startswith("image") or entry.content_type.startswith("application")):
+        return HttpResponse(status=404)
+    content_str = entry.content.strip()
+    # ensure padding is good, it should be, but might as well check
+    missing_padding = len(content_str) % 4
+    if missing_padding:
+        content_str += "=" * (4 - missing_padding)
+    try:
+        image_bytes = base64.b64decode(content_str)
+        return FileResponse(BytesIO(image_bytes), content_type=entry.content_type)
+    except Exception:
+        return HttpResponse(status=500)
 
 @login_required
 def edit_profile(request, username: str):

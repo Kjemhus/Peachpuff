@@ -15,6 +15,7 @@ urlpatterns = [
     path('entry/<int:entry_id>/edit', views.edit_entry, name='edit_entry'),
     path('entry/<int:entry_id>/delete', views.delete_entry, name='delete_entry'),
     path('authors/<int:author_serial>/entries/<int:entry_serial>', views.entry_view, name='entry_view'),
+    path('authors/<int:author_serial>/entries/<int:entry_serial>/image', views.entry_view_image, name='entry_view_image'),
 
     #Followers
     path('accept_request/<int:request_id>/', views.accept_request, name='accept_request'),
