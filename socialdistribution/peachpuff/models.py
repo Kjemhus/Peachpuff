@@ -172,6 +172,21 @@ class Like (BaseObjectModel):
         model_class = self.object_type.model_class()
         return model_class.objects.filter(fqid=self.object).first()
 
+    @staticmethod
+    def get_accessible_author_likes(author, request_user):
+        if request_user != author.user:
+            viewer = Author.objects.filter(user__username=request_user.username).first()
+            accessible_entries = Entry.get_entries(viewer, include_self=True)
+        else:
+            accessible_entries = Entry.objects.filter(deleted=False)
+        entry_type = ContentType.objects.get_for_model(Entry)
+        comment_type = ContentType.objects.get_for_model(Comment)
+        accessible_comments = Comment.objects.filter(entry__in=accessible_entries).select_related("entry")
+        entry_likes = Like.objects.filter(author=author, object_type=entry_type, object__in=accessible_entries.values_list("fqid", flat=True))
+        comment_likes = Like.objects.filter(author=author, object_type=comment_type, object__in=accessible_comments.values_list("fqid", flat=True))
+
+        return entry_likes.union(comment_likes).order_by("-published")
+
     def build_fqid(self, base_url):
         return f'{base_url}/api/authors/{self.author.id}/liked/{self.id}'
     

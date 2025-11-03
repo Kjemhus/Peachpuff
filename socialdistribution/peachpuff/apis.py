@@ -520,22 +520,9 @@ def likes_comment(
 @permission_classes([AllowAny])
 def liked_author_serial(request: Request, author_serial: int):
     author = get_object_or_404(Author, pk=author_serial)
-    
-    if request.user != author.user:
-        viewer = Author.objects.filter(user__username=request.user.username).first()
-        accessible_entries = Entry.get_entries(viewer, include_self=True)
-    else:
-        accessible_entries = Entry.objects.filter(deleted=False)
-    entry_type = ContentType.objects.get_for_model(Entry)
-    comment_type = ContentType.objects.get_for_model(Comment)
-    accessible_comments = Comment.objects.filter(entry__in=accessible_entries).select_related("entry")
-    entry_likes = Like.objects.filter(author=author, object_type=entry_type, object__in=accessible_entries.values_list("fqid", flat=True))
-    comment_likes = Like.objects.filter(author=author, object_type=comment_type, object__in=accessible_comments.values_list("fqid", flat=True))
-
-    likes = entry_likes.union(comment_likes).order_by("-published")
 
     paginator = StandardResultsSetPagination()
-    page = paginator.paginate_queryset(likes, request)
+    page = paginator.paginate_queryset(Like.get_accessible_author_likes(author, request.user), request)
     return paginator.get_paginated_response(
         LikeSerializer(page, many=True, context={"request": request}).data,
         "likes",
@@ -550,21 +537,8 @@ def liked_author_serial(request: Request, author_serial: int):
 def liked_author_fqid(request: Request, author_fqid: str):
     author = get_object_or_404(Author, fqid=author_fqid)
 
-    if request.user != author.user:
-        viewer = Author.objects.filter(user__username=request.user.username).first()
-        accessible_entries = Entry.get_entries(viewer, include_self=True)
-    else:
-        accessible_entries = Entry.objects.filter(deleted=False)
-    entry_type = ContentType.objects.get_for_model(Entry)
-    comment_type = ContentType.objects.get_for_model(Comment)
-    accessible_comments = Comment.objects.filter(entry__in=accessible_entries).select_related("entry")
-    entry_likes = Like.objects.filter(author=author, object_type=entry_type, object__in=accessible_entries.values_list("fqid", flat=True))
-    comment_likes = Like.objects.filter(author=author, object_type=comment_type, object__in=accessible_comments.values_list("fqid", flat=True))
-
-    likes = entry_likes.union(comment_likes).order_by("-published")
-
     paginator = StandardResultsSetPagination()
-    page = paginator.paginate_queryset(likes, request)
+    page = paginator.paginate_queryset(Like.get_accessible_author_likes(author, request.user), request)
     return paginator.get_paginated_response(
         LikeSerializer(page, many=True, context={"request": request}).data,
         "likes",
