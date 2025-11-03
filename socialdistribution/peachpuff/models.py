@@ -3,6 +3,10 @@ from django.contrib.auth.models import User
 from django.contrib.contenttypes.models import ContentType
 from django.contrib.contenttypes.fields import GenericForeignKey
 
+#for debugging purposes this import, model_to_dict allows us to print the follow object we get back in 
+#detail so we can see the atrtributes we can work with
+from django.forms.models import model_to_dict
+
 VISIBILITY_CHOICES = [
     ("PUBLIC", "Public"),
     ("FRIENDS", "Friends"),
@@ -45,6 +49,14 @@ class Author(BaseObjectModel):
 
     followers = models.ManyToManyField("self", symmetrical=False, through="Follow", related_name="following")
 
+    def get_class_name(self):
+        """Returns the simple name of the class (e.g., 'Author'). for debugging purposes"""
+        return self.__class__
+
+    def get_debug_data(self):
+        # model_to_dict safely extracts all model field data into a dictionary
+        return model_to_dict(self)
+
     def get_followers(self):
         return Follow.objects.filter(following=self, status="ACCEPTED")
 
@@ -65,11 +77,29 @@ class Author(BaseObjectModel):
     # So, this "@property" is calculated on the fly, but I also want to add it to the admin panel
     @property
     def get_friends(self):
-        """returns mutual followers (friends)"""
+        """returns Author object list of mutual followers (friends)"""
         follower_ids = Follow.objects.filter(following=self, status="ACCEPTED").values_list('follower_id', flat=True)
         following_ids = Follow.objects.filter(follower=self, status="ACCEPTED").values_list('following_id', flat=True)
         mutual_friends = Author.objects.filter(id__in=follower_ids).filter(id__in=following_ids)
         return mutual_friends # returns list (flat=True) of mutual friends of this author by ID
+
+    def get_friends_followobj(self):
+        """returns Follower object list of mutual followers (friends)"""
+        follower_ids = Follow.objects.filter(following=self, status="ACCEPTED").values_list('follower_id', flat=True)
+        following_ids = Follow.objects.filter(follower=self, status="ACCEPTED").values_list('following_id', flat=True)
+        # find the set of Author IDs that are in BOTH lists (mutual friends)
+        mutual_friend_ids = set(follower_ids) & set(following_ids)
+        
+        #Query the Follow objects
+        #    a) This author is the 'follower' (outbound follow)
+        #    b) The 'following' author's ID is one of the mutual_friend_ids
+        #    c) The status is 'ACCEPTED'
+        mutual_follows = Follow.objects.filter(
+            follower=self, 
+            following_id__in=list(mutual_friend_ids),
+            status="ACCEPTED"
+        )
+        return mutual_follows
     
     def friends_count(self):
         follower_ids = Follow.objects.filter(following=self, status="ACCEPTED").values_list('follower_id', flat=True)
@@ -89,11 +119,17 @@ class Author(BaseObjectModel):
         follow_request.status = "ACCEPTED"
         follow_request.save()
 
+    #def is following. Return true if userid is following this user.
+
 class Follow(models.Model):
     follower = models.ForeignKey(Author, related_name="follows", on_delete=models.CASCADE)
     following = models.ForeignKey(Author, related_name="followed_by", on_delete=models.CASCADE)
     status = models.CharField(choices=FOLLOW_STATUS_CHOICES, default="REQUESTED")
     published = models.DateTimeField(auto_now_add=True)
+
+    def get_debug_data(self):
+        # model_to_dict safely extracts all model field data into a dictionary
+        return model_to_dict(self)
 
 class Like (BaseObjectModel):
     author = models.ForeignKey(Author, on_delete=models.CASCADE, to_field='fqid')

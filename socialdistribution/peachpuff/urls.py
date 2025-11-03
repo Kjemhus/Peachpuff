@@ -17,14 +17,22 @@ urlpatterns = [
     path('authors/<str:author_id>/entries/<int:entry_id>', views.entry_view, name='entry_view'),
 
     #Followers
+
+    #Request drop down
     path('accept_request/<str:request_id>/', views.accept_request, name='accept_request'),
     path('reject_request/<str:request_id>/', views.reject_request, name='reject_request'),
-    path('remove_follower/<str:request_id>/', views.remove_follower, name='remove_follower'),
-    path('unfollow/<str:request_id>/', views.unfollow, name='unfollow'),
+
+    #These two follow buttons are for the main follow/unfollow button on the top right corner of the profile page
     path('follow_author/<str:author_id>/', views.follow_author, name='follow_author'),
     path('unfollow_author/<str:author_id>/', views.unfollow_author, name='unfollow_author'),
 
+    path('is_friend/<str:author_id>/<str:asking_author_id>/', views.is_friend, name='is_friend_api'),
+
+    #This is for the followers and friends drop down hover box buttons, unfollow and unfriend
+    path('remove_follower/<str:request_id>/', views.remove_follower, name='remove_follower'),
+    
     # APIs
+
 
     # search by authors
 
