@@ -8,7 +8,7 @@ from django.http import HttpResponse, JsonResponse, FileResponse
 from django.shortcuts import render, redirect, get_object_or_404
 
 from ..models import Author, Entry, Comment, Like
-from ..utils import login_required_401
+from .utils import login_required_401
 
 
 @login_required
