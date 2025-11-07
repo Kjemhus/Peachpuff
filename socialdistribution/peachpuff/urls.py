@@ -1,36 +1,45 @@
 from django.urls import path
-from . import views, apis
+
+from . import apis
+from .views import (
+    admin_views,
+    auth_views,
+    entry_views,
+    follower_views,
+    profile_views,
+    stream_views,
+)
 
 urlpatterns = [
-    path('create/', views.create, name='create'),
-    path('authors/<str:username>/edit/', views.edit_profile, name='edit_profile'),
-    path('authors/<str:username>/', views.profile, name='profile'),
-    path('login/', views.login_view, name='login'),
-    path('logout/', views.logout_view, name='logout'),
-    path('register/', views.register, name='register'),
-    path('entry/<path:fqid>/like', views.like_entry, name='like_entry'),
-    path('comment/<path:fqid>/like', views.like_comment, name='like_comment'),
-    path('entry/<path:fqid>/comment', views.comment_entry, name='comment_entry'),
-    path('entry/<path:fqid>/comments', views.entry_comments, name='comment_entry'),
-    path('entry/<int:entry_id>/edit', views.edit_entry, name='edit_entry'),
-    path('entry/<int:entry_id>/delete', views.delete_entry, name='delete_entry'),
-    path('authors/<int:author_serial>/entries/<int:entry_serial>', views.entry_view, name='entry_view'),
-    path('authors/<int:author_serial>/entries/<int:entry_serial>/image', views.entry_view_image, name='entry_view_image'),
+    path('create/', entry_views.create, name='create'),
+    path('authors/<str:username>/edit/', profile_views.edit_profile, name='edit_profile'),
+    path('authors/<str:username>/', profile_views.profile, name='profile'),
+    path('login/', auth_views.login_view, name='login'),
+    path('logout/', auth_views.logout_view, name='logout'),
+    path('register/', auth_views.register, name='register'),
+    path('entry/<path:fqid>/like', entry_views.like_entry, name='like_entry'),
+    path('comment/<path:fqid>/like', entry_views.like_comment, name='like_comment'),
+    path('entry/<path:fqid>/comment', entry_views.comment_entry, name='comment_entry'),
+    path('entry/<path:fqid>/comments', entry_views.entry_comments, name='comment_entry'),
+    path('entry/<int:entry_id>/edit', entry_views.edit_entry, name='edit_entry'),
+    path('entry/<int:entry_id>/delete', entry_views.delete_entry, name='delete_entry'),
+    path('authors/<int:author_serial>/entries/<int:entry_serial>', entry_views.entry_view, name='entry_view'),
+    path('authors/<int:author_serial>/entries/<int:entry_serial>/image', entry_views.entry_view_image, name='entry_view_image'),
 
     #Followers
 
     #Request drop down
-    path('accept_request/<int:request_id>/', views.accept_request, name='accept_request'),
-    path('reject_request/<int:request_id>/', views.reject_request, name='reject_request'),
+    path('accept_request/<int:request_id>/', follower_views.accept_request, name='accept_request'),
+    path('reject_request/<int:request_id>/', follower_views.reject_request, name='reject_request'),
 
     #These two follow buttons are for the main follow/unfollow button on the top right corner of the profile page
-    path('follow_author/<int:author_serial>/', views.follow_author, name='follow_author'),
-    path('unfollow_author/<int:author_serial>/', views.unfollow_author, name='unfollow_author'),
+    path('follow_author/<int:author_serial>/', follower_views.follow_author, name='follow_author'),
+    path('unfollow_author/<int:author_serial>/', follower_views.unfollow_author, name='unfollow_author'),
 
-    path('is_friend/<int:author_id>/<int:asking_author_id>/', views.is_friend, name='is_friend_api'),
+    path('is_friend/<int:author_id>/<int:asking_author_id>/', follower_views.is_friend, name='is_friend_api'),
 
     #This is for the followers and friends drop down hover box buttons, unfollow and unfriend
-    path('remove_follower/<int:request_id>/', views.remove_follower, name='remove_follower'),
+    path('remove_follower/<int:request_id>/', follower_views.remove_follower, name='remove_follower'),
   
     
     # APIs
@@ -76,12 +85,12 @@ urlpatterns = [
     path('api/liked/<path:like_fqid>', apis.like_fqid, name='like_fqid'),
     
     # Admin Panel
-    path('admin-panel/author/<str:username>/edit/', views.admin_edit_author, name='admin_edit_author'),
-    path('admin-panel/author/<str:username>/delete/', views.admin_delete_author, name='admin_delete_author'),
-    path('admin-panel/author/create/', views.admin_create_author, name='admin_create_author'),
-    path('admin-panel/verify/', views.admin_verify_authors, name='admin_verify_authors'),
-    path('admin-panel/', views.admin_panel, name='admin_panel'),
+    path('admin-panel/author/<str:username>/edit/', admin_views.admin_edit_author, name='admin_edit_author'),
+    path('admin-panel/author/<str:username>/delete/', admin_views.admin_delete_author, name='admin_delete_author'),
+    path('admin-panel/author/create/', admin_views.admin_create_author, name='admin_create_author'),
+    path('admin-panel/verify/', admin_views.admin_verify_authors, name='admin_verify_authors'),
+    path('admin-panel/', admin_views.admin_panel, name='admin_panel'),
 
     
-    path('', views.stream, name='stream'),
+    path('', stream_views.stream, name='stream'),
 ]
