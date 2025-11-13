@@ -37,7 +37,6 @@ for i in range(1, 16):
         user=user,
         display_name=f'User {i}',
         github_url=f'https://github.com/user{i}',
-        password=f'password{i}',
         profile_image=f'https://i.pravatar.cc/150?img={i}',
         is_admin=(i == 1),
         is_verified=(i <= 10)

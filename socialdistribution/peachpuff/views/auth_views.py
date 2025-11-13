@@ -24,7 +24,6 @@ def register(request):
         author = Author(
             user=user,
             display_name=username,
-            password=password,
         )
         author.save(base_url="http://127.0.0.1:8000")
 
