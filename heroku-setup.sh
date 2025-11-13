@@ -4,6 +4,10 @@
 # 1. Create an app through your heroku dashboard
 # 2. Login to heroku CLI using heroku login
 
+# Usage
+# ./heroku-setup.sh <heroku-app-name> [remote-name]
+# Remote name defaults to 'heroku', so you shouldn't need to provide it in most cases
+
 APP_NAME="$1"
 REMOTE_NAME="${2:-heroku}"
 
