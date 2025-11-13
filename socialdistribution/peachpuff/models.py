@@ -41,11 +41,15 @@ class BaseObjectModel(models.Model):
             self.fqid = self.build_fqid(base_url)
             super().save(update_fields=["fqid"])
 
-class Author(BaseObjectModel):
+class ForeignNode(BaseObjectModel):
     user = models.OneToOneField(User, on_delete=models.CASCADE)
+    url = models.URLField()
+
+
+class Author(BaseObjectModel):
+    user = models.OneToOneField(User, on_delete=models.CASCADE, null=True)
     display_name = models.CharField(max_length=200) # display name must not be blank/empty
     github_url = models.URLField(blank=True) # don't have to include github url - set blank=True?
-    password = models.CharField(max_length=128) # max_length=128: safe margin for hashing schemes
     profile_image = models.ImageField(blank=True) # can be empty - set blank=True later on?
     is_admin = models.BooleanField(default=False)
     is_verified = models.BooleanField(default=False)
