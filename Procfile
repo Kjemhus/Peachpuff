@@ -1,1 +1,1 @@
-web: gunicorn peachpuff.wsgi --chdir socialdistribution
+web: gunicorn socialdistribution.wsgi --chdir socialdistribution
