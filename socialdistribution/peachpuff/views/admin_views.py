@@ -64,7 +64,6 @@ def admin_create_author(request):
                 user=user,
                 display_name=display_name,
                 github_url=github_url,
-                password=password,
                 is_admin=is_admin,
                 is_verified=True,
             )

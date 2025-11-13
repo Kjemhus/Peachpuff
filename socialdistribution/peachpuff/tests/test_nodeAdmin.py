@@ -22,7 +22,6 @@ def make_author(user, is_admin=False, is_verified=True):
         display_name=user.username,
         is_admin=is_admin,
         is_verified=is_verified,
-        password="testpassword"
     )
     author.save(base_url="http://testserver")
     return author
