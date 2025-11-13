@@ -20,4 +20,9 @@ heroku buildpacks:clear --app "$APP_NAME"
 heroku buildpacks:add --app "$APP_NAME" heroku/nodejs
 heroku buildpacks:add --app "$APP_NAME" heroku/python
 
-echo "Heroku setup complete for app '$APP_NAME' using remote '$REMOTE_NAME'"
+HEROKU_URL=$(heroku apps:info --app "$APP_NAME" | grep "Web URL" | awk '{print $3}')
+# Remove trailing slash if present
+HEROKU_URL="${HEROKU_URL%/}"
+heroku config:set BASE_URL="$HEROKU_URL" --app "$APP_NAME"
+
+echo "Heroku setup complete for app '$APP_NAME' using remote '$REMOTE_NAME'. BASE_URL set to $HEROKU_URL"
