@@ -2,5 +2,8 @@
   "devDependencies": {
     "esbuild": "^0.25.11",
     "marked": "^16.4.1"
+  },
+  "scripts": {
+    "build": "npx esbuild ./webapp/**/*.js --outdir=./socialdistribution/peachpuff/static --bundle --minify --sourcemap --entry-names='[dir]/[name].min'"
   }
 }
