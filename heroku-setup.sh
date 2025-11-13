@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+
+# Prerequisites
+# 1. Create an app through your heroku dashboard
+# 2. Login to heroku CLI using heroku login
+
+APP_NAME="$1"
+REMOTE_NAME="${2:-heroku}"
+
+if [ -z "$APP_NAME" ]; then
+  echo "Usage: $0 <heroku-app-name> [remote-name]"
+  exit 1
+fi
+
+heroku git:remote -a "$APP_NAME" -r "$REMOTE_NAME"
+
+heroku addons:create heroku-postgresql:essential-0 --app "$APP_NAME"
+
+heroku buildpacks:clear --app "$APP_NAME"
+heroku buildpacks:add --app "$APP_NAME" heroku/nodejs
+heroku buildpacks:add --app "$APP_NAME" heroku/python
+
+echo "Heroku setup complete for app '$APP_NAME' using remote '$REMOTE_NAME'"
