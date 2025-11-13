@@ -24,6 +24,8 @@ Follow.objects.all().delete()
 Author.objects.all().delete()
 User.objects.all().delete()
 
+BASE_URL = os.environ.get("BASE_URL", "http://127.0.0.1:8000")
+
 authors = []
 for i in range(1, 16):
     user = User.objects.create_user(
@@ -37,12 +39,11 @@ for i in range(1, 16):
         user=user,
         display_name=f'User {i}',
         github_url=f'https://github.com/user{i}',
-        password=f'password{i}',
         profile_image=f'https://i.pravatar.cc/150?img={i}',
         is_admin=(i == 1),
         is_verified=(i <= 10)
     )
-    author.save(base_url='http://127.0.0.1:8000')
+    author.save(base_url=BASE_URL)
     if (i <= 10):
         authors.append(author)
     print(f"Created {author.user.username}")
@@ -77,7 +78,7 @@ for i in range(1, 21):
         deleted=False,
         published=timezone.now() - timedelta(hours=hours_ago)
     )
-    entry.save(base_url='http://127.0.0.1:8000')
+    entry.save(base_url=BASE_URL)
     entries.append(entry)
     print(f"Created {entry.title} by {author.display_name}")
 
@@ -94,7 +95,7 @@ for entry in entries[:10]:
             content_type='text/plain',
             published=entry.published - timedelta(minutes=minutes_after)
         )
-        comment.save(base_url='http://127.0.0.1:8000')
+        comment.save(base_url=BASE_URL)
         comments.append(comment)
         print(f"Created comment by {commenter.display_name}")
 
@@ -109,7 +110,7 @@ for entry in entries:
             object=entry.fqid,
             published=entry.published - timedelta(minutes=random.randint(5, 300))
         )
-        like.save(base_url='http://127.0.0.1:8000')
+        like.save(base_url=BASE_URL)
     print(f"Created {len(likers)} likes for {entry.title}")
 
 for comment in comments:
@@ -124,7 +125,7 @@ for comment in comments:
             published=comment.published - timedelta(minutes=random.randint(5, 300))
         )
 
-        like.save(base_url='http://127.0.0.1:8000')
+        like.save(base_url=BASE_URL)
     print(f"Created {len(likers)} comments likes for comment {comment.id}")
 
 print("\nTest data generation complete!")

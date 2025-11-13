@@ -1,36 +1,38 @@
 from django.urls import path
-from . import views, apis
+
+from .apis import author_api, comment_api, entry_api, follower_api, inbox_api, like_api
+from .views import admin_views, auth_views, entry_views, follower_views, profile_views, stream_views
 
 urlpatterns = [
-    path('create/', views.create, name='create'),
-    path('authors/<str:username>/edit/', views.edit_profile, name='edit_profile'),
-    path('authors/<str:username>/', views.profile, name='profile'),
-    path('login/', views.login_view, name='login'),
-    path('logout/', views.logout_view, name='logout'),
-    path('register/', views.register, name='register'),
-    path('entry/<path:fqid>/like', views.like_entry, name='like_entry'),
-    path('comment/<path:fqid>/like', views.like_comment, name='like_comment'),
-    path('entry/<path:fqid>/comment', views.comment_entry, name='comment_entry'),
-    path('entry/<path:fqid>/comments', views.entry_comments, name='comment_entry'),
-    path('entry/<int:entry_id>/edit', views.edit_entry, name='edit_entry'),
-    path('entry/<int:entry_id>/delete', views.delete_entry, name='delete_entry'),
-    path('authors/<int:author_serial>/entries/<int:entry_serial>', views.entry_view, name='entry_view'),
-    path('authors/<int:author_serial>/entries/<int:entry_serial>/image', views.entry_view_image, name='entry_view_image'),
+    path('create/', entry_views.create, name='create'),
+    path('authors/<str:username>/edit/', profile_views.edit_profile, name='edit_profile'),
+    path('authors/<str:username>/', profile_views.profile, name='profile'),
+    path('login/', auth_views.login_view, name='login'),
+    path('logout/', auth_views.logout_view, name='logout'),
+    path('register/', auth_views.register, name='register'),
+    path('entry/<path:fqid>/like', entry_views.like_entry, name='like_entry'),
+    path('comment/<path:fqid>/like', entry_views.like_comment, name='like_comment'),
+    path('entry/<path:fqid>/comment', entry_views.comment_entry, name='comment_entry'),
+    path('entry/<path:fqid>/comments', entry_views.entry_comments, name='entry_comments'),
+    path('entry/<int:entry_id>/edit', entry_views.edit_entry, name='edit_entry'),
+    path('entry/<int:entry_id>/delete', entry_views.delete_entry, name='delete_entry'),
+    path('authors/<int:author_serial>/entries/<int:entry_serial>', entry_views.entry_view, name='entry_view'),
+    path('authors/<int:author_serial>/entries/<int:entry_serial>/image', entry_views.entry_view_image, name='entry_view_image'),
 
     #Followers
 
     #Request drop down
-    path('accept_request/<int:request_id>/', views.accept_request, name='accept_request'),
-    path('reject_request/<int:request_id>/', views.reject_request, name='reject_request'),
+    path('accept_request/<int:request_id>/', follower_views.accept_request, name='accept_request'),
+    path('reject_request/<int:request_id>/', follower_views.reject_request, name='reject_request'),
 
     #These two follow buttons are for the main follow/unfollow button on the top right corner of the profile page
-    path('follow_author/<int:author_serial>/', views.follow_author, name='follow_author'),
-    path('unfollow_author/<int:author_serial>/', views.unfollow_author, name='unfollow_author'),
+    path('follow_author/<int:author_serial>/', follower_views.follow_author, name='follow_author'),
+    path('unfollow_author/<int:author_serial>/', follower_views.unfollow_author, name='unfollow_author'),
 
-    path('is_friend/<int:author_id>/<int:asking_author_id>/', views.is_friend, name='is_friend_api'),
+    path('is_friend/<int:author_id>/<int:asking_author_id>/', follower_views.is_friend, name='is_friend_api'),
 
     #This is for the followers and friends drop down hover box buttons, unfollow and unfriend
-    path('remove_follower/<int:request_id>/', views.remove_follower, name='remove_follower'),
+    path('remove_follower/<int:request_id>/', follower_views.remove_follower, name='remove_follower'),
   
     
     # APIs
@@ -39,49 +41,49 @@ urlpatterns = [
     # search by authors
 
     # followers
-    path('api/authors/<int:author_serial>/followers/<path:foreign_author_fqid>', apis.specific_follower, name='specific-follower'),
+    path('api/authors/<int:author_serial>/followers/<path:foreign_author_fqid>', follower_api.specific_follower, name='specific-follower'),
 
     # commented
-    path('api/authors/<int:author_serial>/commented/<int:comment_serial>', apis.commented_serial, name='commented_serial'),
+    path('api/authors/<int:author_serial>/commented/<int:comment_serial>', comment_api.commented_serial, name='commented_serial'),
 
     # entries
-    path('api/authors/<int:author_serial>/entries/<int:entry_serial>/comments/<path:comment_fqid>/likes', apis.likes_comment, name='likes_comment'),
-    path('api/authors/<int:author_serial>/entries/<int:entry_serial>/comment/<path:comment_fqid>', apis.comment, name='comment'),
-    path('api/authors/<int:author_serial>/entries/<int:entry_serial>/likes', apis.likes_entry_serial, name='like_entry_serial'),
-    path('api/authors/<int:author_serial>/entries/<int:ENTRY_SERIAL>/image', apis.get_author_image_entry, name='author_image_entry'),
-    path('api/authors/<int:author_serial>/entries/<int:entry_serial>/comments', apis.comments_serial, name='comments_serial'),
-    path('api/authors/<int:author_serial>/entries/<int:ENTRY_SERIAL>', apis.handle_author_entry, name='author_entry'),
-    path('api/authors/<int:author_serial>/liked/<int:like_serial>', apis.like_serial, name='like_serial'),
-    path('api/authors/<int:author_serial>/followers', apis.follower_list, name='follower-list'),
-    path('api/authors/<int:author_serial>/inbox', apis.inbox, name='inbox'),
-    path('api/authors/<int:author_serial>/commented', apis.commented_author_serial, name='commented_author_serial'),
-    path('api/authors/<int:author_serial>/liked', apis.liked_author_serial, name='liked_author_serial'),
-    path('api/authors/<int:author_serial>/entries', apis.handle_author_entries, name='author_entries'),
-    path('api/authors/<int:author_serial>', apis.author_serial, name='author_serial'),
+    path('api/authors/<int:author_serial>/entries/<int:entry_serial>/comments/<path:comment_fqid>/likes', like_api.likes_comment, name='likes_comment'),
+    path('api/authors/<int:author_serial>/entries/<int:entry_serial>/comment/<path:comment_fqid>', comment_api.comment, name='comment'),
+    path('api/authors/<int:author_serial>/entries/<int:entry_serial>/likes', like_api.likes_entry_serial, name='like_entry_serial'),
+    path('api/authors/<int:author_serial>/entries/<int:ENTRY_SERIAL>/image', entry_api.get_author_image_entry, name='author_image_entry'),
+    path('api/authors/<int:author_serial>/entries/<int:entry_serial>/comments', comment_api.comments_serial, name='comments_serial'),
+    path('api/authors/<int:author_serial>/entries/<int:ENTRY_SERIAL>', entry_api.handle_author_entry, name='author_entry'),
+    path('api/authors/<int:author_serial>/liked/<int:like_serial>', like_api.like_serial, name='like_serial'),
+    path('api/authors/<int:author_serial>/followers', follower_api.follower_list, name='follower-list'),
+    path('api/authors/<int:author_serial>/inbox', inbox_api.inbox, name='inbox'),
+    path('api/authors/<int:author_serial>/commented', comment_api.commented_author_serial, name='commented_author_serial'),
+    path('api/authors/<int:author_serial>/liked', like_api.liked_author_serial, name='liked_author_serial'),
+    path('api/authors/<int:author_serial>/entries', entry_api.handle_author_entries, name='author_entries'),
+    path('api/authors/<int:author_serial>', author_api.author_serial, name='author_serial'),
 
     # author using fqid
-    path('api/authors/<path:author_fqid>/commented', apis.commented_author_fqid, name='commented_author_fqid'),
-    path('api/authors/<path:author_fqid>/liked', apis.liked_author_fqid, name='liked_author_fqid'),
-    path('api/authors/<path:author_fqid>', apis.author_fqid, name='author_fqid'),
+    path('api/authors/<path:author_fqid>/commented', comment_api.commented_author_fqid, name='commented_author_fqid'),
+    path('api/authors/<path:author_fqid>/liked', like_api.liked_author_fqid, name='liked_author_fqid'),
+    path('api/authors/<path:author_fqid>', author_api.author_fqid, name='author_fqid'),
 
-    path('api/authors', apis.author_list, name='author_list'),
+    path('api/authors', author_api.author_list, name='author_list'),
 
-    path('api/entries/<path:entry_fqid>/comments', apis.comments_fqid, name='comments_fqid'),
-    path('api/entries/<path:entry_fqid>/image', apis.get_image_entry, name='get_image_entry'),
-    path('api/entries/<path:entry_fqid>/likes', apis.likes_entry_fqid, name='like_entry_fqid'),
-    path('api/entries/<path:ENTRY_FQID>', apis.handle_entry, name='entry'),
+    path('api/entries/<path:entry_fqid>/comments', comment_api.comments_fqid, name='comments_fqid'),
+    path('api/entries/<path:entry_fqid>/image', entry_api.get_image_entry, name='get_image_entry'),
+    path('api/entries/<path:entry_fqid>/likes', like_api.likes_entry_fqid, name='like_entry_fqid'),
+    path('api/entries/<path:ENTRY_FQID>', entry_api.handle_entry, name='entry'),
 
-    path('api/commented/<path:comment_fqid>', apis.commented_fqid, name='commented_fqid'),
+    path('api/commented/<path:comment_fqid>', comment_api.commented_fqid, name='commented_fqid'),
 
-    path('api/liked/<path:like_fqid>', apis.like_fqid, name='like_fqid'),
+    path('api/liked/<path:like_fqid>', like_api.like_fqid, name='like_fqid'),
     
     # Admin Panel
-    path('admin-panel/author/<str:username>/edit/', views.admin_edit_author, name='admin_edit_author'),
-    path('admin-panel/author/<str:username>/delete/', views.admin_delete_author, name='admin_delete_author'),
-    path('admin-panel/author/create/', views.admin_create_author, name='admin_create_author'),
-    path('admin-panel/verify/', views.admin_verify_authors, name='admin_verify_authors'),
-    path('admin-panel/', views.admin_panel, name='admin_panel'),
+    path('admin-panel/author/<str:username>/edit/', admin_views.admin_edit_author, name='admin_edit_author'),
+    path('admin-panel/author/<str:username>/delete/', admin_views.admin_delete_author, name='admin_delete_author'),
+    path('admin-panel/author/create/', admin_views.admin_create_author, name='admin_create_author'),
+    path('admin-panel/verify/', admin_views.admin_verify_authors, name='admin_verify_authors'),
+    path('admin-panel/', admin_views.admin_panel, name='admin_panel'),
 
     
-    path('', views.stream, name='stream'),
+    path('', stream_views.stream, name='stream'),
 ]
