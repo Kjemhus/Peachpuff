@@ -8,8 +8,50 @@
 {% block content %}
 <div class="admin-container">
     <div class="admin-header">
+        <h1>Node Management</h1>
+        <div class="manage-btns" >
+            <a href="{% url 'admin_create_author' %}" class="btn-create">
+                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/>
+                    <circle cx="9" cy="7" r="4"/>
+                    <line x1="19" x2="19" y1="8" y2="14"/>
+                    <line x1="22" x2="16" y1="11" y2="11"/>
+                </svg>
+                Add New Node
+            </a>
+        </div>
+    </div>
+
+    <div class="admin-card">
+        <table class="author-table">
+            <thead>
+                <tr>
+                    <th>url</th>
+                    <th>login username</th>
+                    <th>login password</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for node in nodes %}
+                <tr>
+                    <td><strong>{{ node.url }}</strong> </td>
+                    <td>{{ node.username }}</td>
+                    <td>{{ node.password }}</td>
+                {% empty %}
+                <tr>
+                    <td colspan="7" class="text-center">No nodes found.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <br><br>
+    
+
+    <div class="admin-header">
         <h1>Author Management</h1>
-        <div class="manage-authors-btns" >
+        <div class="manage-btns" >
             <a href="{% url 'admin_create_author' %}" class="btn-create">
                 <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/>
