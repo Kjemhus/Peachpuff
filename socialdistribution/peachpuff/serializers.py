@@ -74,26 +74,16 @@ class AuthorSerializer(BaseSerializer):
     displayName = serializers.CharField(source="display_name", help_text="Human-readable display name for the author (used in UI).")
     github = serializers.CharField(source="github_url", help_text="The public Github URL for the author (optional).", required=False, allow_null=True)
     profileImage = serializers.ImageField(source="profile_image", allow_null=True, required=False, help_text="URL of the author's profile image (recommended to be an absolute URL).")
-    web = serializers.SerializerMethodField(help_text="HTML profile page for the author.")
 
     class Meta:
         model = Author
         fields = ['type', 'id', 'host', 'displayName', 'github', 'profileImage', 'web']
-        read_only_fields = ['type', 'id', 'web', 'user', 'is_admin']
+        read_only_fields = ['id', 'user', 'is_admin']
     
     # Return the full API URL for the author's node
     # Format: "http://<node>/api/"
     def get_host(self, author_obj) -> str:
-        request = self.context.get("request")
-        base_url = request.build_absolute_uri("/").rstrip("/")
-        return f"{base_url}/api/"
-    
-    # Return the full URL to author's HTML profile page
-    # Format: "http://<node>/authors/<id>"
-    def get_web(self, author_obj):
-        request = self.context.get("request")
-        base_url = request.build_absolute_uri("/").rstrip("/")
-        return f"{base_url}/authors/{author_obj.user.username}/"
+        return f"{author_obj.host}/api/"
     
     def get_type(self, obj):
         return 'author'
@@ -161,7 +151,8 @@ class EntrySerializer(BaseSerializer):
     
     def create(self, validated_data):
         request = self.context.get('request')
-        validated_data['author'] = Author.objects.get(user=request.user)
+        if not validated_data.get('author'):
+            validated_data['author'] = Author.objects.get(user=request.user)
         entry = Entry(**validated_data)
         entry.save(base_url=f"{request.scheme}://{request.get_host()}")
         return entry
