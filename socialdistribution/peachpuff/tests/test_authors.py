@@ -55,6 +55,7 @@ class AuthorAPITests(APITestCase):
 
         # Edit authors public fields
         edit_request = {
+            "type": "author",
             "displayName": "Ned Stark",
             "github": "https://github.com/stark",
         }
@@ -160,6 +161,7 @@ class AuthorAPITests(APITestCase):
         self.client.login(username="eddard", password="WinterIsComing")
 
         edit_request = {
+            "type": "author",
             "displayName": "Warden of the North",
             "github": "https://github.com/bytewalker",
         }
@@ -187,6 +189,7 @@ class AuthorAPITests(APITestCase):
         self.client.login(username="eddard", password="WinterIsComing")
 
         edit_request = {
+            "type": "author",
             "id": "lannister",
             "user": "lannister",
             "is_admin": "True",
@@ -217,6 +220,7 @@ class AuthorAPITests(APITestCase):
         original_display_name = Author.objects.get(user__username="eddard").display_name
 
         edit_request = {
+            "type": "author",
             "displayName": "Not Ned",
         }
 
