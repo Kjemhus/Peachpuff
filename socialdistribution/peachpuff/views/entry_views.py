@@ -6,8 +6,11 @@ from django.contrib.contenttypes.models import ContentType
 from django.db.utils import IntegrityError
 from django.http import HttpResponse, JsonResponse, FileResponse
 from django.shortcuts import render, redirect, get_object_or_404
+from rest_framework.request import Request
 
+from ..apis.utils import send_to_remote_followers
 from ..models import Author, Entry, Comment, Like
+from ..serializers import EntrySerializer
 from .utils import login_required_401
 
 
@@ -51,6 +54,11 @@ def create(request):
             deleted=False,
         )
         entry.save(base_url=f"{request.scheme}://{request.get_host()}")
+
+        # Send entry to inbox of all remote followers
+        drf_request = Request(request) # Convert Django request to DRF request so serializer pagination works
+        payload = EntrySerializer(entry, context={"request": drf_request}).data
+        send_to_remote_followers(author, payload)
 
         return redirect("stream")
 
@@ -168,6 +176,12 @@ def edit_entry(request, entry_id):
 
         # updated_at entry attribute auto-updates on save because of auto_now=True
         entry.save()
+
+        # Send updated entry to inbox of all remote followers
+        drf_request = Request(request) # Convert Django request to DRF request so serializer pagination works
+        payload = EntrySerializer(entry, context={"request": drf_request}).data
+        send_to_remote_followers(entry.author, payload)
+
         return redirect("profile", username=entry.author.user.username)
 
     return render(request, "edit_entry.html", {"entry": entry})
@@ -186,6 +200,11 @@ def delete_entry(request, entry_id):
     entry.deleted = True
     entry.visibility = "DELETED"
     entry.save()
+    
+    # Send deleted entry update to inbox of all remote followers
+    drf_request = Request(request) # Convert Django request to DRF request so serializer pagination works
+    payload = EntrySerializer(entry, context={"request": drf_request}).data
+    send_to_remote_followers(entry.author, payload)
 
     return redirect("profile", username=entry.author.user.username)
 

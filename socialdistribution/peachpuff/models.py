@@ -41,7 +41,7 @@ class BaseObjectModel(models.Model):
             self.fqid = self.build_fqid(base_url)
             super().save(update_fields=["fqid"])
 
-class ForeignNode(BaseObjectModel):
+class ForeignNode(models.Model):
     user = models.OneToOneField(User, on_delete=models.CASCADE)
     url = models.URLField(unique=True)
     # Max length comes from Django User
@@ -67,6 +67,11 @@ class Author(BaseObjectModel):
     @property
     def following(self):
         return Author.objects.filter(followed_by__follower=self, followed_by__status="ACCEPTED")
+    
+    @property
+    def remote_followers(self):
+        """Returns all followers from remote nodes."""
+        return Author.objects.filter(follows__following=self, follows__status="ACCEPTED", user__isnull=True)
     
     def get_class_name(self):
         """Returns the simple name of the class (e.g., 'Author'). for debugging purposes"""
