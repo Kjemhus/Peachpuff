@@ -174,3 +174,11 @@ def admin_verify_authors(request):
     authors = Author.objects.filter(is_verified=False).order_by("id")
 
     return render(request, "admin_verify_authors.html", {"authors": authors})
+
+
+@login_required
+def admin_add_node(request):
+    if request.method == "POST":
+        pass
+
+    return render(request, "admin_add_node.html")
