@@ -5,7 +5,7 @@ from rest_framework.response import Response
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.exceptions import NotFound
 
-from .models import Author, Entry, Like, Comment, BaseObjectModel
+from .models import Author, Entry, Like, Comment
 
 from django.contrib.contenttypes.models import ContentType
 from django.http import Http404
