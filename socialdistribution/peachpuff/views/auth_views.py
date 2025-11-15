@@ -21,11 +21,13 @@ def register(request):
             username=username,
             password=password,
         )
+        base_url = f"{request.scheme}://{request.get_host()}"
         author = Author(
             user=user,
             display_name=username,
+            host=f"{base_url}/api/"
         )
-        author.save(base_url="http://127.0.0.1:8000")
+        author.save(base_url=base_url)
 
         return JsonResponse({"response": "valid"}, status=200)
 

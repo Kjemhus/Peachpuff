@@ -351,6 +351,7 @@ class CommentsAPITest(BaseAPITestCase):
         base_url = get_test_base_url()
 
         good_payload = {
+            "type": "comment",
             "comment": "Nice post",
             "contentType": "text/plain",
             "entry": self.public_entry.fqid,

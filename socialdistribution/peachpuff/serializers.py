@@ -8,6 +8,7 @@ from rest_framework.exceptions import NotFound
 from .models import Author, Entry, Like, Comment
 
 from django.contrib.contenttypes.models import ContentType
+from django.http import Http404
 
 from urllib.parse import quote
 
@@ -57,45 +58,65 @@ class StandardResultsSetPagination(PageNumberPagination):
             response['id'] = id
         return Response(response)
     
-class AuthorSerializer(serializers.ModelSerializer):
-    type = serializers.CharField(default="author", read_only=True)
+class BaseSerializer(serializers.ModelSerializer):
+    type = serializers.SerializerMethodField()
+
+    def get_type(self, obj):
+        raise NotImplementedError("Child serializers must implement get_type")
+    
+    def validate(self, attrs):
+        if (self.initial_data.get('type') != self.get_type(None)):
+            raise serializers.ValidationError("Invalid or missing type")
+        return attrs
+    
+class AuthorSerializer(BaseSerializer):
     id = serializers.URLField(source="fqid", read_only=True, help_text="Fully-qualified ID URL for this author (must match GET URL).")
-    host = serializers.SerializerMethodField(help_text="The host base URL where this author is located (e.g. http://nodeaaaa/api/).")
+    host = serializers.URLField(help_text="The host base URL where this author is located (e.g. http://nodeaaaa/api/).")
     displayName = serializers.CharField(source="display_name", help_text="Human-readable display name for the author (used in UI).")
     github = serializers.CharField(source="github_url", help_text="The public Github URL for the author (optional).", required=False, allow_null=True)
     profileImage = serializers.ImageField(source="profile_image", allow_null=True, required=False, help_text="URL of the author's profile image (recommended to be an absolute URL).")
-    web = serializers.SerializerMethodField(help_text="HTML profile page for the author.")
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if self.instance:
+            # prevent host and web updating if author already exists
+            self.fields['host'].read_only = True
+            self.fields['web'].read_only=True
 
     class Meta:
         model = Author
         fields = ['type', 'id', 'host', 'displayName', 'github', 'profileImage', 'web']
-        read_only_fields = ['type', 'id', 'web', 'user', 'is_admin']
+        read_only_fields = ['id', 'user', 'is_admin']
     
-    # Return the full API URL for the author's node
-    # Format: "http://<node>/api/"
-    def get_host(self, author_obj) -> str:
-        request = self.context.get("request")
-        base_url = request.build_absolute_uri("/").rstrip("/")
-        return f"{base_url}/api/"
+    def get_type(self, obj):
+        return 'author'
     
-    # Return the full URL to author's HTML profile page
-    # Format: "http://<node>/authors/<id>"
-    def get_web(self, author_obj):
-        request = self.context.get("request")
-        base_url = request.build_absolute_uri("/").rstrip("/")
-        return f"{base_url}/authors/{author_obj.user.username}/"
-    
-class LikeSerializer(serializers.ModelSerializer):
-    type = serializers.CharField(default='like', read_only=True)
+class LikeSerializer(BaseSerializer):
     id = serializers.URLField(source='fqid', read_only=True)
     author = AuthorSerializer(read_only=True)
+
+    def get_type(self, obj):
+        return 'like'
+    
+    def validate(self, data):
+        data = super().validate(data)
+        obj_fqid = data.get("object")
+        entry_instance = Entry.objects.filter(fqid=obj_fqid).first()
+        comment_instance = Comment.objects.filter(fqid=obj_fqid).first()
+        if not entry_instance and not comment_instance:
+            raise Http404("Target object not found")
+        
+        if entry_instance:
+            data["object_type"] = ContentType.objects.get_for_model(Entry)
+        else:
+            data["object_type"] = ContentType.objects.get_for_model(Comment)
+        return data
 
     class Meta:
         model = Like
         fields = ['type', 'author', 'published', 'id', 'object']
 
-class EntrySerializer(serializers.ModelSerializer):
-    type = serializers.CharField(default='entry', read_only=True)
+class EntrySerializer(BaseSerializer):
     id = serializers.URLField(source='fqid', read_only=True)
     web = serializers.SerializerMethodField()
     contentType = serializers.CharField(source='content_type')
@@ -142,9 +163,13 @@ class EntrySerializer(serializers.ModelSerializer):
         web_url = obj.fqid.replace('/api/', '/', 1)
         return web_url
     
+    def get_type(self, obj):
+            return 'entry'
+    
     def create(self, validated_data):
         request = self.context.get('request')
-        validated_data['author'] = Author.objects.get(user=request.user)
+        if not validated_data.get('author'):
+            validated_data['author'] = Author.objects.get(user=request.user)
         entry = Entry(**validated_data)
         entry.save(base_url=f"{request.scheme}://{request.get_host()}")
         return entry
@@ -166,12 +191,11 @@ class EntrySerializer(serializers.ModelSerializer):
                   ]
 
 
-class CommentSerializer(serializers.ModelSerializer):
-    type = serializers.CharField(default='comment', read_only=True)
+class CommentSerializer(BaseSerializer):
     id = serializers.URLField(source='fqid', read_only=True)
     author = AuthorSerializer(read_only=True)
     comment = serializers.CharField(source='content')
-    contentType = serializers.CharField(source='content_type')
+    contentType = serializers.CharField(source='content_type', default='text/plain')
     likes = serializers.SerializerMethodField()
 
     def get_likes(self, obj):
@@ -191,6 +215,24 @@ class CommentSerializer(serializers.ModelSerializer):
             web_url
         )
         return response.data
+    
+    def get_type(self, obj):
+        return 'comment'
+    
+    def validate(self, attrs):
+        attrs = super().validate(attrs)
+
+        if attrs.get("content_type") != "text/plain" and attrs.get("content_type") is not None:
+            raise serializers.ValidationError("Only text content is supported for comments")
+        return attrs
+    
+    def create(self, validated_data):
+        request = self.context.get('request')
+        if not validated_data.get('author'):
+            validated_data['author'] = Author.objects.get(user=request.user)
+        comment = Comment(**validated_data)
+        comment.save(base_url=f"{request.scheme}://{request.get_host()}")
+        return comment
 
     class Meta:
         model = Comment

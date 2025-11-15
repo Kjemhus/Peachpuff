@@ -353,39 +353,27 @@ def commented_author_serial(request: Request, author_serial: int):
             web=author.get_web(),
         )
     elif request.method == "POST":
-        data = request.data
-        comment_text = data.get("comment")
-        content_type = data.get("contentType")
-        entry_fqid = data.get("entry")
-        if not (comment_text or content_type or entry_fqid):
-            return Response(
-                {"detail": "Missing required fields: comment, contentType, entry"},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-        if content_type != "text/plain":
-            return Response(
-                {"detail": "Only text/plain content is supported for comments"},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-
-        entry = get_object_or_404(Entry, fqid=entry_fqid)
-        verify_entry_read_access_or_error(entry, request, user_knows_url=True)
-        if request.user == author.user:
-            comment = Comment(
-                author=author,
-                entry=entry,
-                content_type=content_type,
-                content=comment_text,
-            )
-            comment.save(base_url=f"{request.scheme}://{request.get_host()}")
-            serializer = CommentSerializer(comment, context={"request": request})
-            return Response(serializer.data, status=status.HTTP_201_CREATED)
-        else:
+        if request.user != author.user:
             return Response(
                 {"error": "Permission denied — cannot post as another author"},
                 status=403,
             )
+        
+        serializer = CommentSerializer(data=request.data, context={"request": request}, many=False)
+        if serializer.initial_data.get('entry') is None:
+            return Response({"error": "Missing comment entry"}, status=status.HTTP_400_BAD_REQUEST)
 
+        entry = get_object_or_404(Entry, fqid=serializer.initial_data.get('entry'))
+        verify_entry_read_access_or_error(entry, request, user_knows_url=True)
+
+        if not serializer.is_valid():
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+        comment = serializer.save()
+
+        return Response(
+                CommentSerializer(comment, context={"request": request}).data,
+                status=status.HTTP_201_CREATED,
+            )
 
 # ---------------------------------------------------------------------------- #
 #                          Author comment list by FQID                         #

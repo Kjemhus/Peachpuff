@@ -34,7 +34,7 @@ class AuthorAdmin(admin.ModelAdmin):
     list_display = ('display_name', 'github_url', 'is_admin', 'follower_count', 'following_count')
     # readonly fields only show on the detail view:
     readonly_fields = ('display_friends', 'github_last_checked', 'github_last_event_id') 
-    fields = ('user', 'display_name', 'password', 'github_url', 'profile_image', 'is_admin', 'display_friends', 'github_last_checked', 'github_last_event_id')
+    fields = ('user', 'display_name', 'github_url', 'profile_image', 'is_admin', 'display_friends', 'github_last_checked', 'github_last_event_id')
     inlines = [FollowInlineFollowers, FollowInlineFollowing]
 
     #Created by Sandra: display_friends is uses the admin.friends property and displays it visually on the admin dashboard

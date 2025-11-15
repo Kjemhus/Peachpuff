@@ -151,7 +151,7 @@ def author_serial(request: Request, author_serial: int):
                 status=status.HTTP_403_FORBIDDEN,
             )
         # check for attempts to modify read-only/protected fields
-        protected = {"type", "id", "web", "user", "is_admin"}
+        protected = {"id", "web", "user", "is_admin"}
         incoming_keys = {str(key) for key in request.data.keys()}
         forbidden = protected.intersection(incoming_keys)
         if forbidden:
