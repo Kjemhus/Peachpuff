@@ -17,8 +17,8 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.serializers import ValidationError
 
-from ..models import Author, Like, Entry, Comment
-from ..serializers import AuthorSerializer, EntrySerializer, CommentSerializer
+from ..models import Author, Like, Entry, Comment, Follow
+from ..serializers import AuthorSerializer, EntrySerializer, CommentSerializer, LikeSerializer
 
 @api_view(["POST"])
 @authentication_classes([BasicAuthentication])
@@ -64,8 +64,27 @@ def inbox(request: Request, author_serial: int):
             return Response(data={"success": "The comment was received by the inbox"}, status=status.HTTP_200_OK)
         elif type == 'like':
             author = update_author('author')
+            create_or_update_obj(request.data, Like, LikeSerializer, author=author)
+            return Response(data={"success": "The like was received by the inbox"}, status=status.HTTP_200_OK)
         elif type == 'follow':
             actor = update_author('actor')
-            object = update_author('object')
+            object = request.data.get('object')
+            if not object:
+                raise ValidationError("object is required")
+            
+            object_fqid = object.get('id')
+            if not object_fqid:
+                raise ValidationError("object id is required")
+            
+            if object_fqid != local_author.fqid:
+                return Response(data={"error": "Cannot send a follow request to another author's inbox"}, status=status.HTTP_403_FORBIDDEN)
+            
+            follow, _ = Follow.objects.get_or_create(follower=actor, following=local_author)
+            if follow.status == "ACCEPTED":
+                return Response(data={"error": "Actor already follows object"}, status=status.HTTP_409_CONFLICT)
+            
+            follow.status = "REQUESTED"
+            follow.save(update_fields=["status"])
+            return Response(data={"success": "The follow request was received by the inbox"}, status=status.HTTP_200_OK)
     
     return Response(data={"error": "Invalid object type"}, status=status.HTTP_400_BAD_REQUEST)
