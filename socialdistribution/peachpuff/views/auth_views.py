@@ -25,7 +25,7 @@ def register(request):
         author = Author(
             user=user,
             display_name=username,
-            host=base_url
+            host=f"{base_url}/api/"
         )
         author.save(base_url=base_url)
 

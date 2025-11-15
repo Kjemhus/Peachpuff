@@ -35,7 +35,7 @@ def inbox(request: Request, author_serial: int):
     def create_or_update_obj(data, obj_cls, serializer_cls, **kwargs):
         fqid = data.get('id')
         if not fqid:
-            raise ValidationError(f"{obj_cls.__name__.lower()} is required")
+            raise ValidationError(f"{obj_cls.__name__.lower()} id is required")
         existing_obj = obj_cls.objects.filter(fqid=fqid).first()
         if existing_obj:
             serializer = serializer_cls(existing_obj, data=data, context={"request": request}, partial=True, many=False)
@@ -51,7 +51,7 @@ def inbox(request: Request, author_serial: int):
         
         return create_or_update_obj(author_data, Author, AuthorSerializer)
     
-    # atomic transaction will rollback author update if entry/like/comment objects aren't valid
+    # atomic transaction will rollback author update if entry/like/comment/follow objects aren't valid
     with transaction.atomic():
         if type == 'entry':
             author = update_author('author')
@@ -75,7 +75,6 @@ def inbox(request: Request, author_serial: int):
             object_fqid = object.get('id')
             if not object_fqid:
                 raise ValidationError("object id is required")
-            
             if object_fqid != local_author.fqid:
                 return Response(data={"error": "Cannot send a follow request to another author's inbox"}, status=status.HTTP_403_FORBIDDEN)
             

@@ -42,7 +42,7 @@ for i in range(1, 16):
         profile_image=f'https://i.pravatar.cc/150?img={i}',
         is_admin=(i == 1),
         is_verified=(i <= 10),
-        host=BASE_URL,
+        host=f"{BASE_URL}/api/",
         web=f'{BASE_URL}/authors/user{i}'
     )
     author.save(base_url=BASE_URL)
