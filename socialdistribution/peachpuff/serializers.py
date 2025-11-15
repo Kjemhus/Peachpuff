@@ -5,7 +5,7 @@ from rest_framework.response import Response
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.exceptions import NotFound
 
-from .models import Author, Entry, Like, Comment
+from .models import Author, Entry, ForeignNode, Like, Comment
 
 from django.contrib.contenttypes.models import ContentType
 from django.http import Http404
@@ -237,6 +237,12 @@ class CommentSerializer(BaseSerializer):
     class Meta:
         model = Comment
         fields = ['type', 'author', 'comment', 'contentType', 'published', 'id', 'entry', 'likes']
+
+
+class NodeSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = ForeignNode
+        fields = ['url', 'username', 'password']
 
 """
 paginator = StandardResultsSetPagination()
