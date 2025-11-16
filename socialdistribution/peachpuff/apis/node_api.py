@@ -9,9 +9,6 @@ Endpoints:
 """
 
 
-from django.contrib.contenttypes.models import ContentType
-from django.shortcuts import get_object_or_404
-
 from rest_framework import status
 from rest_framework.decorators import api_view
 from rest_framework.request import Request
@@ -21,8 +18,8 @@ from drf_spectacular.utils import extend_schema, OpenApiExample, OpenApiResponse
 from drf_spectacular.types import OpenApiTypes
 
 from ..serializers import NodeSerializer
-from ..models import ForeignNode
 from django.contrib.auth.models import User
+from ..models import ForeignNode
 
 
 @extend_schema(
@@ -39,52 +36,43 @@ from django.contrib.auth.models import User
      responses={
         201: OpenApiResponse(
             response=OpenApiTypes.OBJECT,
-            description="Other server successfully added",
+            description="Node successfully added",
             examples=[
                 OpenApiExample(
-                    "Node valid response",
-                    value={"status": "completed"},
+                    "Successful response",
+                    value={"url": "node-a.example.com",
+                           "username": "nodeA",
+                           "password": "pass123"
+                           },
                     response_only=True,
                 )
             ],
         ),
         400: OpenApiResponse(
             response=OpenApiTypes.OBJECT,
-            description="Invalid message sent",
+            description="Validation error",
             examples=[
                 OpenApiExample(
-                    "Node invalid response",
-                    value={"status": "Authentication credentials were not provided."},
+                    "Invalid URL",
+                    value={"url": ["URL must start with http://"]},
                     response_only=True,
-                )
+                ),
+                OpenApiExample(
+                    "Username taken",
+                    value={"username": ["Username is already taken. Please choose another."]},
+                    response_only=True,
+                ),
             ],
-        ),
-        409: OpenApiResponse(
-            response=OpenApiTypes.OBJECT,
-            description="Username already taken",
-            examples=[
-                OpenApiExample(
-                    "Username already taken",
-                    value={"status": "username taken"},
-                    response_only=True,
-                )
-            ]
         )
-    },
+    }
 )
 @api_view(["POST"])
 def add_node(request: Request):
-    print(request.data)
     serializer = NodeSerializer(data=request.data)
     if serializer.is_valid():
-        username = serializer.validated_data.get("username")
-        if User.objects.filter(username=username).exists():
-            return Response(data=request.data, status=status.HTTP_409_CONFLICT)
-        else:
-            serializer.save()
+        serializer.save()
         return Response(data=request.data,
                         status=status.HTTP_201_CREATED)
     else:
-        print(serializer.errors)
         return Response(serializer.errors,
                         status=status.HTTP_400_BAD_REQUEST)
