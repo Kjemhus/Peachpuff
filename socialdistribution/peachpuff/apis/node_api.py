@@ -9,9 +9,6 @@ Endpoints:
 """
 
 
-from django.contrib.contenttypes.models import ContentType
-from django.shortcuts import get_object_or_404
-
 from rest_framework import status
 from rest_framework.decorators import api_view
 from rest_framework.request import Request
@@ -21,7 +18,6 @@ from drf_spectacular.utils import extend_schema, OpenApiExample, OpenApiResponse
 from drf_spectacular.types import OpenApiTypes
 
 from ..serializers import NodeSerializer
-from ..models import ForeignNode
 from django.contrib.auth.models import User
 
 
@@ -54,7 +50,7 @@ from django.contrib.auth.models import User
             examples=[
                 OpenApiExample(
                     "Node invalid response",
-                    value={"status": "Authentication credentials were not provided."},
+                    value={"status": "unable to be completed"},
                     response_only=True,
                 )
             ],
