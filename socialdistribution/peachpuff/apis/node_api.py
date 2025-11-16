@@ -11,9 +11,11 @@ Endpoints:
 
 from django.contrib.contenttypes.models import ContentType
 from django.shortcuts import get_object_or_404
+
 from rest_framework import status
 from rest_framework.decorators import api_view
 from rest_framework.request import Request
+from rest_framework.response import Response
 
 from drf_spectacular.utils import extend_schema, OpenApiExample, OpenApiResponse
 from drf_spectacular.types import OpenApiTypes
@@ -34,7 +36,7 @@ from ..models import ForeignNode
     ),
     request=NodeSerializer,
      responses={
-        200: OpenApiResponse(
+        201: OpenApiResponse(
             response=OpenApiTypes.OBJECT,
             description="Other server successfully added",
             examples=[
@@ -60,4 +62,13 @@ from ..models import ForeignNode
 )
 @api_view(["POST"])
 def add_node(request: Request):
-    pass
+    print(request.data)
+    serializer = NodeSerializer(data=request.data)
+    if serializer.is_valid():
+        serializer.save()
+        return Response(data=request.data,
+                        status=status.HTTP_201_CREATED)
+    else:
+        print(serializer.errors)
+        return Response(serializer.errors,
+                        status=status.HTTP_400_BAD_REQUEST)

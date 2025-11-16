@@ -5,8 +5,7 @@ from django.http import HttpResponse, JsonResponse
 from django.shortcuts import render, redirect, get_object_or_404
 import requests
 
-
-from ..models import Author
+from ..models import Author, ForeignNode
 
 
 @login_required
@@ -185,22 +184,37 @@ def admin_add_node(request):
         username = request.POST.get("username")
         password = request.POST.get("password")
         hostname = request.get_host()
-        post_data = {'url': hostname,
+        post_data = {'url': 'http://' + hostname,
                      'username': username,
                      'password': password
                      }
-
+        if not url.startswith("http://"):
+            messages.error(request, f'URL must start with http://')
+            return render(request, "admin_add_node.html")
+        host = url.split("//")[1]
+        if "/" in host:
+            messages.error(request, f'URL must be the node\'s base URL.')
+            return render(request, "admin_add_node.html")
         try:
-            request = requests.post(url, data=post_data)
-            if request.status_code == 200:
-                print("success")
-            else:
-                print("error")
-            print(request.status_code)
+            response = requests.post(url+"/api/nodes", json=post_data)
         except requests.exceptions.MissingSchema:
-            print("missing schema")
+            messages.error(request, f'URL must start with http://')
+            return render(request, "admin_add_node.html")
         except requests.exceptions.ConnectionError:
-            print("invalid url")
+            messages.error(request, f'Could not establish connectionInvalid URL')
+            return render(request, "admin_add_node.html")
+        except requests.exceptions.InvalidURL:
+            messages.error(request, f'Invalid URL')
+            return render(request, "admin_add_node.html")
+
+        if response.status_code == 201:
+            user = User.objects.create_user(username=username, password=password)
+            ForeignNode.objects.create(url=url, user=user, username=username, password=password)
+            messages.success(request, f'Successfully added {url}')
+            return redirect(request, 'admin_panel.html')
+        else:
+            messages.error(request, f'Could not add node')
+            return render(request, "admin_add_node.html")
 
 
     return render(request, "admin_add_node.html")
