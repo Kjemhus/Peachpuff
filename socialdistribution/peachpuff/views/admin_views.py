@@ -3,6 +3,8 @@ from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import render, redirect, get_object_or_404
+import requests
+
 
 from ..models import Author
 
@@ -179,6 +181,26 @@ def admin_verify_authors(request):
 @login_required
 def admin_add_node(request):
     if request.method == "POST":
-        pass
+        url = request.POST.get("url")
+        username = request.POST.get("username")
+        password = request.POST.get("password")
+        hostname = request.get_host()
+        post_data = {'url': hostname,
+                     'username': username,
+                     'password': password
+                     }
+
+        try:
+            request = requests.post(url, data=post_data)
+            if request.status_code == 200:
+                print("success")
+            else:
+                print("error")
+            print(request.status_code)
+        except requests.exceptions.MissingSchema:
+            print("missing schema")
+        except requests.exceptions.ConnectionError:
+            print("invalid url")
+
 
     return render(request, "admin_add_node.html")
