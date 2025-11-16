@@ -189,6 +189,12 @@ def admin_add_node(request):
                      'username': username,
                      'password': password
                      }
+
+        # ensure only one login per url / node
+        if ForeignNode.objects.filter(url=url).exists():
+            messages.error(request, 'URL already in database')
+            return render(request, 'admin_add_node.html')
+
         # return error if this username is already in DB
         if User.objects.filter(username=username).exists():
             messages.error(request, f'Username "{username}" already exists.')
