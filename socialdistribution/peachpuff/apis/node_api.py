@@ -22,6 +22,7 @@ from drf_spectacular.types import OpenApiTypes
 
 from ..serializers import NodeSerializer
 from ..models import ForeignNode
+from django.contrib.auth.models import User
 
 
 @extend_schema(
@@ -58,6 +59,17 @@ from ..models import ForeignNode
                 )
             ],
         ),
+        409: OpenApiResponse(
+            response=OpenApiTypes.OBJECT,
+            description="Username already taken",
+            examples=[
+                OpenApiExample(
+                    "Username already taken",
+                    value={"status": "username taken"},
+                    response_only=True,
+                )
+            ]
+        )
     },
 )
 @api_view(["POST"])
@@ -65,7 +77,11 @@ def add_node(request: Request):
     print(request.data)
     serializer = NodeSerializer(data=request.data)
     if serializer.is_valid():
-        serializer.save()
+        username = serializer.validated_data.get("username")
+        if User.objects.filter(username=username).exists():
+            return Response(data=request.data, status=status.HTTP_409_CONFLICT)
+        else:
+            serializer.save()
         return Response(data=request.data,
                         status=status.HTTP_201_CREATED)
     else:

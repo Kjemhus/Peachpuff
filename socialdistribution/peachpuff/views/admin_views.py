@@ -188,13 +188,22 @@ def admin_add_node(request):
                      'username': username,
                      'password': password
                      }
+        # return error if this username is already in DB
+        if User.objects.filter(username=username).exists():
+            messages.error(request, f'Username "{username}" already exists.')
+            return render(request, "admin_add_node.html")
+
+        # must start with http, (not s)
         if not url.startswith("http://"):
             messages.error(request, f'URL must start with http://')
             return render(request, "admin_add_node.html")
+
+        # ensure we are given only the base hostname
         host = url.split("//")[1]
         if "/" in host:
             messages.error(request, f'URL must be the node\'s base URL.')
             return render(request, "admin_add_node.html")
+
         try:
             response = requests.post(url+"/api/nodes", json=post_data)
         except requests.exceptions.MissingSchema:
@@ -211,7 +220,10 @@ def admin_add_node(request):
             user = User.objects.create_user(username=username, password=password)
             ForeignNode.objects.create(url=url, user=user, username=username, password=password)
             messages.success(request, f'Successfully added {url}')
-            return redirect(request, 'admin_panel.html')
+            return redirect("admin_panel")
+        elif response.status_code == 409:
+            messages.error(request, f'Username "{username}" already taken on other node')
+            return render(request, "admin_add_node.html")
         else:
             messages.error(request, f'Could not add node')
             return render(request, "admin_add_node.html")
