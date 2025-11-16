@@ -10,7 +10,7 @@ from django.core.exceptions import PermissionDenied
 from django.http import Http404
 from rest_framework.request import Request
 
-from ..models import Author, Entry, ForeignNode
+from ..models import Author, DeliveryRecord, Entry, ForeignNode
 
 
 def verify_entry_read_access_or_error(entry: Entry, request: Request, user_knows_url: bool = False):
@@ -68,9 +68,25 @@ def send_to_inbox(remote_author: Author, payload: dict):
         print(f"Failed to POST to inbox '{inbox_url}' | {e}")
 
 
-def send_to_remote_followers(author: Author, payload: dict):
-    """Send the payload (entry/comment/like/follow) to the inbox of each remote follower of the given author."""
-    remote_followers = author.remote_followers
+def send_entry_to_remote_followers(author: Author, entry: Entry, payload: dict, is_update=False):
+    """Send the given entry to the inbox of the appropriate remote followers of the given author."""
 
-    for remote_author in remote_followers:
-        send_to_inbox(remote_author, payload)
+    # Entry creation
+    if not is_update:
+
+        # Send entry to inbox of all remote followers
+        remote_followers = author.remote_followers
+        for remote_author in remote_followers:
+            send_to_inbox(remote_author, payload)
+
+            # Track that this remote author has received the entry
+            DeliveryRecord.objects.create(entry=entry, remote_author=remote_author)
+
+    # Entry update
+    else:
+
+        # Only send update to remote followers who received the original
+        records = DeliveryRecord.objects.filter(entry=entry)
+        for record in records:
+            send_to_inbox(record.remote_author, payload)
+

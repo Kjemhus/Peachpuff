@@ -40,7 +40,7 @@ from drf_spectacular.utils import extend_schema, OpenApiParameter, OpenApiExampl
 
 from ..models import Author, Entry
 from ..serializers import EntrySerializer, StandardResultsSetPagination 
-from .utils import verify_entry_read_access_or_error, verify_entry_write_access_or_error, send_to_remote_followers
+from .utils import verify_entry_read_access_or_error, verify_entry_write_access_or_error, send_entry_to_remote_followers
 
 
 # ---------------------------------------------------------------------------- #
@@ -224,7 +224,7 @@ def handle_author_entry(request: Request, author_serial: int, ENTRY_SERIAL):
 
             # Send deleted entry update to inbox of all remote followers
             payload = EntrySerializer(entry, context={"request": request}).data
-            send_to_remote_followers(entry.author, payload)
+            send_entry_to_remote_followers(entry.author, entry, payload, is_update=True)
 
             return Response(
                 {"message": "Entry successfully deleted"},
@@ -240,7 +240,7 @@ def handle_author_entry(request: Request, author_serial: int, ENTRY_SERIAL):
                 
                 # Send updated entry to inbox of all remote followers
                 payload = serializer.data
-                send_to_remote_followers(entry.author, payload)
+                send_entry_to_remote_followers(entry.author, entry, payload, is_update=True)
 
                 return Response(serializer.data, status=status.HTTP_200_OK)
             
@@ -519,7 +519,7 @@ def handle_author_entries(request, author_serial: int):
 
             # Send entry to inbox of all remote followers
             payload = EntrySerializer(entry, context={"request": request}).data
-            send_to_remote_followers(author, payload)
+            send_entry_to_remote_followers(author, entry, payload)
 
             return Response(
                 EntrySerializer(entry, context={"request": request}).data,

@@ -262,6 +262,13 @@ class Entry(BaseObjectModel):
 
         # exclude author's own entries in their stream
         return entries.exclude(author=viewer).all()
+    
+class DeliveryRecord(models.Model):
+    entry = models.ForeignKey(Entry, on_delete=models.CASCADE)
+    remote_author = models.ForeignKey(Author, on_delete=models.CASCADE)
+
+    class Meta:
+        unique_together = ('entry', 'remote_author')
 
 class Comment(BaseObjectModel):
     author = models.ForeignKey(Author, on_delete=models.CASCADE, to_field='fqid')
