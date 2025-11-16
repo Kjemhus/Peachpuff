@@ -41,7 +41,7 @@ class BaseObjectModel(models.Model):
             self.fqid = self.build_fqid(base_url)
             super().save(update_fields=["fqid"])
 
-class ForeignNode(BaseObjectModel):
+class ForeignNode(models.Model):
     user = models.OneToOneField(User, on_delete=models.CASCADE)
     url = models.URLField(unique=True)
     # Max length comes from Django User

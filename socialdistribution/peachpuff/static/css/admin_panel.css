@@ -254,8 +254,11 @@
     background-color: #d1fae5;
 }
 
+.manage-btns {
+    display: block;
+}
 
-.manage-authors-btns a {
+.manage-btns a {
     display: inline;
     margin-left: 20px;
 }
