@@ -40,7 +40,7 @@ from drf_spectacular.utils import extend_schema, OpenApiParameter, OpenApiExampl
 
 from ..models import Author, Entry
 from ..serializers import EntrySerializer, StandardResultsSetPagination 
-from .utils import verify_entry_read_access_or_error, verify_entry_write_access_or_error
+from .utils import verify_entry_read_access_or_error, verify_entry_write_access_or_error, send_entry_to_remote_followers
 
 
 # ---------------------------------------------------------------------------- #
@@ -221,6 +221,11 @@ def handle_author_entry(request: Request, author_serial: int, ENTRY_SERIAL):
             entry.deleted = True
             entry.visibility = "DELETED"
             entry.save(update_fields=["deleted", "visibility"])
+
+            # Send deleted entry update to inbox of all remote followers
+            payload = EntrySerializer(entry, context={"request": request}).data
+            send_entry_to_remote_followers(entry.author, entry, payload, is_update=True)
+
             return Response(
                 {"message": "Entry successfully deleted"},
                 status=status.HTTP_204_NO_CONTENT,
@@ -232,7 +237,13 @@ def handle_author_entry(request: Request, author_serial: int, ENTRY_SERIAL):
             )
             if serializer.is_valid():
                 serializer.save()
+                
+                # Send updated entry to inbox of all remote followers
+                payload = serializer.data
+                send_entry_to_remote_followers(entry.author, entry, payload, is_update=True)
+
                 return Response(serializer.data, status=status.HTTP_200_OK)
+            
             else:
                 return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
@@ -503,7 +514,13 @@ def handle_author_entries(request, author_serial: int):
 
         serializer = EntrySerializer(data=request.data, context={"request": request})
         if serializer.is_valid():
+            # Save entry to local database
             entry = serializer.save()
+
+            # Send entry to inbox of all remote followers
+            payload = EntrySerializer(entry, context={"request": request}).data
+            send_entry_to_remote_followers(author, entry, payload)
+
             return Response(
                 EntrySerializer(entry, context={"request": request}).data,
                 status=status.HTTP_201_CREATED,
