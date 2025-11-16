@@ -21,8 +21,9 @@ def admin_panel(request):
 
     # Get all authors
     authors = Author.objects.filter(is_verified=True).order_by("id")
+    nodes = ForeignNode.objects.all().order_by("username")
 
-    return render(request, "admin_panel.html", {"authors": authors})
+    return render(request, "admin_panel.html", {"nodes": nodes, "authors": authors})
 
 
 @login_required
