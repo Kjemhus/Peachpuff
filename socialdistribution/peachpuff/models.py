@@ -45,7 +45,7 @@ class ForeignNode(models.Model):
     user = models.OneToOneField(User, on_delete=models.CASCADE)
     url = models.URLField(unique=True)
     # Max length comes from Django User
-    username = models.CharField(max_length=150)
+    username = models.CharField(unique=True, max_length=150)
     password = models.CharField(max_length=128)
 
 class Author(BaseObjectModel):
