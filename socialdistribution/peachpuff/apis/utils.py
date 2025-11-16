@@ -68,15 +68,27 @@ def send_to_inbox(remote_author: Author, payload: dict):
         print(f"Failed to POST to inbox '{inbox_url}' | {e}")
 
 
+def get_remote_recipients(author: Author, entry: Entry):
+    """Return the correct list of remote authors who should receive this entry upon creation."""
+
+    # Public or unlisted entry
+    if entry.visibility in ["PUBLIC", "UNLISTED"]:
+        return author.remote_followers
+
+    # Friends-only entry
+    if entry.visibility in ["FRIENDS"]:
+        return author.get_friends.filter(user__isnull=True)
+
+
 def send_entry_to_remote_followers(author: Author, entry: Entry, payload: dict, is_update=False):
     """Send the given entry to the inbox of the appropriate remote followers of the given author."""
 
     # Entry creation
     if not is_update:
+        recipients = get_remote_recipients(author, entry)
 
-        # Send entry to inbox of all remote followers
-        remote_followers = author.remote_followers
-        for remote_author in remote_followers:
+        # Send entry to the appropriate remote recipients based on entry visibility
+        for remote_author in recipients:
             send_to_inbox(remote_author, payload)
 
             # Track that this remote author has received the entry
@@ -84,9 +96,7 @@ def send_entry_to_remote_followers(author: Author, entry: Entry, payload: dict, 
 
     # Entry update
     else:
-
         # Only send update to remote followers who received the original
         records = DeliveryRecord.objects.filter(entry=entry)
         for record in records:
             send_to_inbox(record.remote_author, payload)
-
