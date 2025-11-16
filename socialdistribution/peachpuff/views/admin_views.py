@@ -217,7 +217,7 @@ def admin_add_node(request):
             messages.error(request, f'URL must start with http://')
             return render(request, "admin_add_node.html")
         except requests.exceptions.ConnectionError:
-            messages.error(request, f'Could not establish connectionInvalid URL')
+            messages.error(request, f'Could not establish connection to node')
             return render(request, "admin_add_node.html")
         except requests.exceptions.InvalidURL:
             messages.error(request, f'Invalid URL')
@@ -228,11 +228,17 @@ def admin_add_node(request):
             ForeignNode.objects.create(url=url, user=user, username=username, password=password)
             messages.success(request, f'Successfully added {url}')
             return redirect("admin_panel")
-        elif response.status_code == 409:
-            messages.error(request, f'Username "{username}" already taken on other node')
+        elif response.status_code == 400:
+            errors = response.json()
+            if "url" in errors:
+                messages.error(request, errors["url"][0])
+            if "username" in errors:
+                messages.error(request, errors["username"][0])
+            else:
+                messages.error(request, f'Invalid data. Please check over your input.')
             return render(request, "admin_add_node.html")
         else:
-            messages.error(request, f'Could not add node')
+            messages.error(request, f'Could not add node, unexpected response')
             return render(request, "admin_add_node.html")
 
 
