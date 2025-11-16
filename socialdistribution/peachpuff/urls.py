@@ -1,6 +1,6 @@
 from django.urls import path
 
-from .apis import author_api, comment_api, entry_api, follower_api, inbox_api, like_api
+from .apis import author_api, comment_api, entry_api, follower_api, inbox_api, like_api, node_api
 from .views import admin_views, auth_views, entry_views, follower_views, profile_views, stream_views
 
 urlpatterns = [
@@ -76,12 +76,15 @@ urlpatterns = [
     path('api/commented/<path:comment_fqid>', comment_api.commented_fqid, name='commented_fqid'),
 
     path('api/liked/<path:like_fqid>', like_api.like_fqid, name='like_fqid'),
+
+    path('api/nodes', node_api.add_node, name='add_node'),
     
     # Admin Panel
     path('admin-panel/author/<str:username>/edit/', admin_views.admin_edit_author, name='admin_edit_author'),
     path('admin-panel/author/<str:username>/delete/', admin_views.admin_delete_author, name='admin_delete_author'),
     path('admin-panel/author/create/', admin_views.admin_create_author, name='admin_create_author'),
     path('admin-panel/verify/', admin_views.admin_verify_authors, name='admin_verify_authors'),
+    path('admin-panel/node/add', admin_views.admin_add_node, name='admin_add_node'),
     path('admin-panel/', admin_views.admin_panel, name='admin_panel'),
 
     
