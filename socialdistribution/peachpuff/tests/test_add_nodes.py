@@ -28,31 +28,97 @@ class AddNodeAPiTests(APITestCase):
     
     def test_invalid_user(self):
         # test jon
+        payload = {
+            "url": "http://127.0.0.1:8000",
+            "username": "jon",
+            "password": "test"
+        }
+        response = self.client.post(self.url, payload, format="json")
+        self.assertEqual(response.status_code, 400)
 
         # test joffrey
+        payload = {
+            "url": "http://127.0.0.1:8000",
+            "username": "joffrey",
+            "password": "test"
+        }
+        response = self.client.post(self.url, payload, format="json")
+        self.assertEqual(response.status_code, 400)
 
-        pass
+    def test_same_url(self):
+        payload = {
+            "url": "http://127.0.0.1:5000",
+            "username": "helena",
+            "password": "test"
+        }
+        response = self.client.post(self.url, payload, format="json")
+        self.assertEqual(response.status_code, 201)
+
+        # test stephen
+        payload = {
+            "url": "http://127.0.0.1:5000",
+            "username": "stephen",
+            "password": "test"
+        }
+        response = self.client.post(self.url, payload, format="json")
+        self.assertEqual(response.status_code, 400)
 
     def test_valid_user(self):
         # test helena
+        payload = {
+            "url": "http://127.0.0.1:5000",
+            "username": "helena",
+            "password": "test"
+        }
+        response = self.client.post(self.url, payload, format="json")
+        self.assertEqual(response.status_code, 201)
 
         # test stephen
+        payload = {
+            "url": "http://127.0.0.1:8000",
+            "username": "stephen",
+            "password": "test"
+        }
+        response = self.client.post(self.url, payload, format="json")
+        self.assertEqual(response.status_code, 201)
 
-        pass
 
     def test_missing_fields(self):
         # should have url, username, password
-        
+       
         # omit username
+        payload = {
+            "url": "http://127.0.0.1:5000",
+            "password": "test"
+        }
+        response = self.client.post(self.url, payload, format="json")
+        self.assertEqual(response.status_code, 400)
 
         # omit password
+        payload = {
+            "url": "http://127.0.0.1:5000",
+            "username": "helena",
+        }
+        response = self.client.post(self.url, payload, format="json")
+        self.assertEqual(response.status_code, 400)
 
         # omit url
-
-        pass
+        payload = {
+            "username": "helena",
+            "password": "test"
+        }
+        response = self.client.post(self.url, payload, format="json")
+        self.assertEqual(response.status_code, 400)
 
 
     def test_too_many_fields(self):
-        # add field "a"
+        # should still work if there is an extra field
+        payload = {
+            "url": "http://127.0.0.1:5000",
+            "username": "helena",
+            "password": "test",
+            "bad thingy": "abcdef"
+        }
+        response = self.client.post(self.url, payload, format="json")
+        self.assertEqual(response.status_code, 201)
 
-        pass
