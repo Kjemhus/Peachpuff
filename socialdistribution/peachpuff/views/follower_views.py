@@ -99,7 +99,9 @@ def accept_request(request, request_id):
         }
 
         # Send to remote follower's inbox
-        send_to_inbox(follower, payload)
+        print(f"[DEBUG] Sending Accept to {follower.fqid}")
+        result = send_to_inbox(follower, payload)
+        print(f"[DEBUG] Accept result: {result}")
 
     # The following dictionary was written with completion assistance from Google, Gemini, 2025-10-18
     # inorder to help me create a new element in the hover box of followers
