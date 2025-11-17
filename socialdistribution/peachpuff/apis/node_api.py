@@ -13,6 +13,8 @@ from rest_framework import status
 from rest_framework.decorators import api_view
 from rest_framework.request import Request
 from rest_framework.response import Response
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.authentication import BasicAuthentication
 
 from drf_spectacular.utils import OpenApiParameter, extend_schema, OpenApiExample, OpenApiResponse
 from drf_spectacular.types import OpenApiTypes
@@ -26,6 +28,21 @@ class NodeView(APIView):
     """
     Adding and removing nodes
     """
+    authentication_classes = []
+    permission_classes = []
+
+    def get_authenticators(self):
+        if self.request and self.request.method == "DELETE":
+            return [BasicAuthentication()]
+        else:
+            return []
+
+    def get_permissions(self):
+        if self.request and self.request.method == "DELETE":
+            return [IsAuthenticated()]
+        else:
+            return []
+
 
     @extend_schema(
         tags=["Nodes"],
@@ -69,7 +86,7 @@ class NodeView(APIView):
             )
         }
     )
-    def post(self, request):
+    def post(self, request: Request):
         serializer = NodeSerializer(data=request.data)
         if serializer.is_valid():
             serializer.save()
@@ -101,8 +118,27 @@ class NodeView(APIView):
             204: OpenApiResponse(description="Node deleted"),
             400: OpenApiResponse(description="Invalid URL"),
             401: OpenApiResponse(description="Authentication required"),
+            403: OpenApiResponse(description="your credentials don't match the URL"),
             404: OpenApiResponse(description="Node not found"),
         }
     )
-    def delete(self, request):
-        pass
+    def delete(self, request: Request):
+        # authenticate
+        if not request.user.is_authenticated:
+            return Response({"detail": "Authentication required"}, status=status.HTTP_401_UNAUTHORIZED)
+        url = request.query_params.get("url")
+        if not url:
+            return Response({"detail": "No URL specified"}, status=status.HTTP_400_BAD_REQUEST)
+        url = str(url)
+        if not url.startswith("http://"):
+            return Response({"detail": "URL must start with http://"}, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            node = ForeignNode.objects.get(url=url)
+        except ForeignNode.DoesNotExist:
+            return Response({"detail": "Node not found"}, status=status.HTTP_404_NOT_FOUND)
+        if node.user != request.user:
+            return Response({"detail": "You are not the owner"}, status=status.HTTP_403_FORBIDDEN)
+
+        node.delete()
+        node.user.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
