@@ -405,15 +405,15 @@ def likes_comment(request: Request, author_serial: int, entry_serial: int, comme
 
 # ---------------------------------------------------------------------------- #
 #                          Author like list by serial                          #
-#                                     (GET)                                    #
+#                                  (GET, POST)                                 #
 # ---------------------------------------------------------------------------- #
 
 @extend_schema(
     tags=["Likes"],
-    summary="List things liked by an author",
+    summary="List things liked by an author or like a new thing",
     description=(
         "Return a paginated list of objects the author has liked (their 'liked' collection)."
-        "Why to use: to see things liked by an author (AUTHOR_SERIAL), i.e. their liked collection."
+        "Why to use: to see things liked by an author (AUTHOR_SERIAL), i.e. their liked collection. or to make a new like if you are the author"
         "How to use: GET http://127.0.0.1:8000/api/authors/{AUTHOR_SERIAL}/liked"
         "Example usage: GET http://127.0.0.1:8000/api/authors/1/liked"
     ),
@@ -794,6 +794,77 @@ def like_fqid(request: Request, like_fqid: str):
 #                           Single like by object FQID                         #
 #                                     (GET)                                    #
 # ---------------------------------------------------------------------------- #
+@extend_schema(
+    tags=["Likes"],
+    summary="Get a like object of an author on an object (by fqid) or delete that like object",
+    description=(
+        "Return a single like object if the author has liked the object identified by an fqid, or return 204 if the object was deleted."
+        "How to use: GET http://127.0.0.1:8000/api/authors/{AUTHOR_SERIAL}/liked/{OBJECT_FQID}"
+        "Example usage: GET http://127.0.0.1:8000/api/authors/1/liked/http://127.0.0.1:8000/api/authors/2/entries/1"
+    ),
+    parameters=[OpenApiParameter("author_serial", OpenApiTypes.INT, OpenApiParameter.PATH), OpenApiParameter("object_fqid", OpenApiTypes.STR, OpenApiParameter.PATH)],
+    responses={
+        200: OpenApiResponse(
+            response=OpenApiTypes.OBJECT,
+            description="Like object",
+            examples=[
+                OpenApiExample(
+                    "Like by object FQID",
+                    value={
+                        "type": "like",
+                        "author": {
+                            "type": "author",
+                            "id": "http://127.0.0.1:8000/api/authors/5",
+                            "host": "http://127.0.0.1:8000/api/",
+                            "displayName": "User 5",
+                            "github": "https://github.com/user5",
+                            "profileImage": "http://127.0.0.1:8000/https%3A/i.pravatar.cc/150%3Fimg%3D5",
+                            "web": "http://127.0.0.1:8000/authors/user5/",
+                        },
+                        "published": "2025-11-03T19:04:58.964869Z",
+                        "id": "http://127.0.0.1:8000/api/authors/5/liked/450",
+                        "object": "http://127.0.0.1:8000/api/authors/8/commented/33",
+                    },
+                    response_only=True,
+                )
+            ],
+        ),
+        204: OpenApiResponse(
+            response=OpenApiTypes.OBJECT,
+            description="Either the author has not liked that object or it was successfully deleted",
+            examples=[OpenApiExample("No content", value="", response_only=True)]
+        ),
+        400: OpenApiResponse(
+            response=OpenApiTypes.OBJECT,
+            description="Invalid like (missing content_object)",
+            examples=[
+                OpenApiExample("Bad like", value={"status": "bad like object"}, response_only=True)
+            ],
+        ),
+        401: OpenApiResponse(
+            response=OpenApiTypes.OBJECT,
+            description="Authentication required",
+            examples=[
+                OpenApiExample(
+                    "Unauthenticated",
+                    value={"detail": "Authentication credentials were not provided."},
+                    response_only=True,
+                )
+            ],
+        ),
+        404: OpenApiResponse(
+            response=OpenApiTypes.OBJECT,
+            description="Like not found",
+            examples=[
+                OpenApiExample(
+                    "Not found",
+                    value={"detail": "No Like matches the given query."},
+                    response_only=True,
+                )
+            ],
+        ),
+    },
+)
 @api_view(["GET", "DELETE"])
 @authentication_classes([SessionAuthentication])
 @permission_classes([AllowAny])
