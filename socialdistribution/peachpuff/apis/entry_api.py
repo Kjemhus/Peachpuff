@@ -798,7 +798,6 @@ def get_image_entry(request, entry_fqid):
         ),
     },
 )
-# endpoint: POST to share existing local entry to remote inboxes
 @api_view(["POST"])
 @authentication_classes([SessionAuthentication, BasicAuthentication])
 @permission_classes([AllowAny])
