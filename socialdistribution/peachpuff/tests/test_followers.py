@@ -6,6 +6,9 @@ import urllib.parse
 from urllib.parse import quote
 import uuid
 
+
+#The vast majority of these tests were co-created with Microsoft co-pilot (14, 15, 17) / 11 / 2025
+
 class FollowersAPITest(APITestCase):
     '''
     A TestCase wraps each individual test method in a database 
@@ -351,6 +354,48 @@ class FollowersAPITest(APITestCase):
 
         self.client.logout()
     
+    def test_follower_delete_soft_deletes_accepted_follower(self):
+        """
+        Test that DELETE on an ACCEPTED follower sets status to DECLINED (soft delete).
+        The follower record should still exist in database but with DECLINED status.
+        """
+        self.client.login(username="stannis", password="stormborn")
+        
+        # davos is already a follower from setUp
+        fq_davos = urllib.parse.quote(self.follower.fqid, safe='')
+        url = f"/api/authors/{self.author.id}/followers/{fq_davos}"
+        
+        # DELETE the follower
+        resp = self.client.delete(url)
+        self.assertEqual(resp.status_code, 204)
+        
+        # Verify the Follow object still exists but with DECLINED status
+        follow = Follow.objects.get(follower=self.follower, following=self.author)
+        self.assertEqual(follow.status, 'DECLINED')
+        
+        # Verify GET now returns 404 (since status is not ACCEPTED)
+        resp_get = self.client.get(url)
+        self.assertEqual(resp_get.status_code, 404)
+        
+        self.client.logout()
+
+    def test_follower_delete_nonexistent_returns_404(self):
+        """
+        Test that DELETE on a non-existent follower relationship returns 404.
+        """
+        new_user = User.objects.create_user(username="mel", password="shadow")
+        new_author = make_author(new_user)
+        fq_mel = urllib.parse.quote(new_author.fqid, safe='')
+        
+        self.client.login(username="stannis", password="stormborn")
+        url = f"/api/authors/{self.author.id}/followers/{fq_mel}"
+        
+        # Try to delete a follower that doesn't exist
+        resp = self.client.delete(url)
+        self.assertEqual(resp.status_code, 404)
+        
+        self.client.logout()
+    
     def test_remove_follower_success(self):
         
         """
@@ -547,6 +592,129 @@ class FollowersAPITest(APITestCase):
         self.assertIn("github", follower_data, "Field 'github' is missing")
         self.assertIn("profileImage", follower_data, "Field 'profileImage' is missing")
 
+    def test_follower_put_requires_owner_authorization(self):
+        """
+        Test that only the author who owns the followers list can PUT (add followers).
+        Another authenticated user should get 403.
+        """
+        new_user = User.objects.create_user(username="mel", password="shadow")
+        new_author = make_author(new_user)
+        fq_mel = urllib.parse.quote(new_author.fqid, safe='')
+        
+        # Login as davos (not the owner)
+        self.client.login(username="davos", password="onionknight")
+        url = f"/api/authors/{self.author.id}/followers/{fq_mel}"
+        
+        # Try to add mel as a follower of stannis (logged in as davos)
+        resp = self.client.put(url)
+        self.assertEqual(resp.status_code, 403)
+        
+        # Verify no follow was created
+        self.assertFalse(
+            Follow.objects.filter(follower=new_author, following=self.author, status='ACCEPTED').exists()
+        )
+        
+        self.client.logout()
+
+    def test_follower_delete_requires_owner_authorization(self):
+        """
+        Test that only the author who owns the followers list can DELETE (remove followers).
+        Another authenticated user should get 403.
+        """
+        # Login as davos (not the owner)
+        self.client.login(username="davos", password="onionknight")
+        fq_davos = urllib.parse.quote(self.follower.fqid, safe='')
+        url = f"/api/authors/{self.author.id}/followers/{fq_davos}"
+        
+        # Try to remove davos as a follower of stannis (logged in as davos)
+        resp = self.client.delete(url)
+        self.assertEqual(resp.status_code, 403)
+        
+        # Verify follow still exists
+        self.assertTrue(
+            Follow.objects.filter(follower=self.follower, following=self.author, status='ACCEPTED').exists()
+        )
+        
+        self.client.logout()
+
+    def test_follower_get_requires_owner_authorization(self):
+        """
+        Test that only the author who owns the followers list can GET specific follower status.
+        Another authenticated user should get 403.
+        """
+        # Login as davos (not the owner) 
+        self.client.login(username="davos", password="onionknight")
+        fq_davos = urllib.parse.quote(self.follower.fqid, safe='')
+        url = f"/api/authors/{self.author.id}/followers/{fq_davos}"
+        
+        # Try to check if davos is a follower of stannis (logged in as davos)
+        resp = self.client.get(url)
+        self.assertEqual(resp.status_code, 403)
+        
+        self.client.logout()
+
+    def test_follower_put_on_declined_relationship_reaccepts(self):
+        """
+        Test that PUT on a DECLINED follower relationship updates status to ACCEPTED.
+        This allows re-accepting a previously removed follower.
+        """
+        # Create a DECLINED follow (previously removed)
+        follow = Follow.objects.get(follower=self.follower, following=self.author)
+    
+        #set the status to DECLINED
+        follow.status = 'DECLINED'
+        follow.save()
+        
+        self.client.login(username="stannis", password="stormborn")
+        fq_davos = urllib.parse.quote(self.follower.fqid, safe='')
+        url = f"/api/authors/{self.author.id}/followers/{fq_davos}"
+        
+        # PUT should update status to ACCEPTED
+        resp = self.client.put(url)
+        self.assertEqual(resp.status_code, 204)
+        
+        # Verify status is now ACCEPTED
+        follow = Follow.objects.get(follower=self.follower, following=self.author)
+        self.assertEqual(follow.status, 'ACCEPTED')
+        
+        # Verify GET now returns 200
+        resp_get = self.client.get(url)
+        self.assertEqual(resp_get.status_code, 200)
+        
+        self.client.logout()
+
+    def test_follower_get_only_shows_accepted_status(self):
+        """
+        Test that GET for a specific follower only returns 200 if status is ACCEPTED.
+        REQUESTED or DECLINED status should return 404.
+        """
+        new_user = User.objects.create_user(username="mel", password="shadow")
+        new_author = make_author(new_user)
+        fq_mel = urllib.parse.quote(new_author.fqid, safe='')
+        
+        self.client.login(username="stannis", password="stormborn")
+        url = f"/api/authors/{self.author.id}/followers/{fq_mel}"
+        
+        # Test REQUESTED status - should return 404
+        Follow.objects.create(follower=new_author, following=self.author, status='REQUESTED')
+        resp = self.client.get(url)
+        self.assertEqual(resp.status_code, 404)
+        
+        # Update to ACCEPTED - should return 200
+        follow = Follow.objects.get(follower=new_author, following=self.author)
+        follow.status = 'ACCEPTED'
+        follow.save()
+        resp = self.client.get(url)
+        self.assertEqual(resp.status_code, 200)
+        
+        # Update to DECLINED - should return 404
+        follow.status = 'DECLINED'
+        follow.save()
+        resp = self.client.get(url)
+        self.assertEqual(resp.status_code, 404)
+        
+        self.client.logout()
+
 
 # ---------------------------------------------------------------------------- #
 #                      FOLLOWING ENDPOINT TESTS                                #
@@ -736,6 +904,41 @@ class FollowingAPITest(APITestCase):
         
         self.client.logout()
 
+    def test_delete_nonexistent_following_returns_404(self):
+        """
+        Test that DELETE on a non-existent following relationship returns 404.
+        """
+        self.client.login(username="stannis", password="stormborn")
+        fq_author2 = urllib.parse.quote(self.author2.fqid, safe='')
+        url = f"/api/authors/{self.author1.id}/following/{fq_author2}"
+        
+        # Try to delete a follow that doesn't exist
+        resp = self.client.delete(url)
+        self.assertEqual(resp.status_code, 404)
+        
+        self.client.logout()
+
+    def test_delete_requested_following_sets_to_declined(self):
+        """
+        Test that DELETE on a REQUESTED follow (canceling a follow request) sets status to DECLINED.
+        """
+        # Create a REQUESTED follow (pending follow request)
+        Follow.objects.create(follower=self.author1, following=self.author2, status='REQUESTED')
+        
+        self.client.login(username="stannis", password="stormborn")
+        fq_author2 = urllib.parse.quote(self.author2.fqid, safe='')
+        url = f"/api/authors/{self.author1.id}/following/{fq_author2}"
+        
+        # DELETE should cancel the request and set to DECLINED
+        resp = self.client.delete(url)
+        self.assertEqual(resp.status_code, 204)
+        
+        # Verify status is DECLINED
+        follow = Follow.objects.get(follower=self.author1, following=self.author2)
+        self.assertEqual(follow.status, 'DECLINED')
+        
+        self.client.logout()
+
     def test_cannot_modify_another_users_following_list(self):
         """
         Test that a user cannot modify another user's following list.
@@ -754,6 +957,101 @@ class FollowingAPITest(APITestCase):
         self.assertFalse(
             Follow.objects.filter(follower=self.author1, following=self.author3).exists()
         )
+        
+        self.client.logout()
+
+    def test_following_put_creates_requested_status(self):
+        """
+        Test that PUT /api/authors/{id}/following/{fqid} creates a follow with status='REQUESTED'.
+        """
+        self.client.login(username="stannis", password="stormborn")
+        
+        fq_author2 = urllib.parse.quote(self.author2.fqid, safe='')
+        url = f"/api/authors/{self.author1.id}/following/{fq_author2}"
+        
+        resp = self.client.put(url)
+        self.assertEqual(resp.status_code, 204)
+        
+        # Verify the follow was created with REQUESTED status
+        follow = Follow.objects.get(follower=self.author1, following=self.author2)
+        self.assertEqual(follow.status, 'REQUESTED')
+        
+        self.client.logout()
+
+    def test_following_get_requires_accepted_status(self):
+        """
+        Test that GET /api/authors/{id}/following/{fqid} only returns 200 for ACCEPTED follows.
+        REQUESTED follows should return 404.
+        """
+        self.client.login(username="stannis", password="stormborn")
+        
+        # Create a REQUESTED follow
+        Follow.objects.create(follower=self.author1, following=self.author2, status='REQUESTED')
+        
+        fq_author2 = urllib.parse.quote(self.author2.fqid, safe='')
+        url = f"/api/authors/{self.author1.id}/following/{fq_author2}"
+        
+        # GET should return 404 since status is not ACCEPTED
+        resp = self.client.get(url)
+        self.assertEqual(resp.status_code, 404)
+        
+        # Update to ACCEPTED and try again
+        follow = Follow.objects.get(follower=self.author1, following=self.author2)
+        follow.status = 'ACCEPTED'
+        follow.save()
+        
+        resp = self.client.get(url)
+        self.assertEqual(resp.status_code, 200)
+        
+        self.client.logout()
+
+    def test_following_put_idempotent_with_requested_status(self):
+        """
+        Test that multiple PUT requests with REQUESTED status remain idempotent.
+        The follow should be created with REQUESTED status and stay that way.
+        """
+        self.client.login(username="stannis", password="stormborn")
+        
+        fq_author2 = urllib.parse.quote(self.author2.fqid, safe='')
+        url = f"/api/authors/{self.author1.id}/following/{fq_author2}"
+        
+        # First PUT
+        resp1 = self.client.put(url)
+        self.assertEqual(resp1.status_code, 204)
+        follow1 = Follow.objects.get(follower=self.author1, following=self.author2)
+        self.assertEqual(follow1.status, 'REQUESTED')
+        
+        # Second PUT - should remain REQUESTED and be idempotent
+        resp2 = self.client.put(url)
+        self.assertEqual(resp2.status_code, 204)
+        self.assertEqual(
+            Follow.objects.filter(follower=self.author1, following=self.author2).count(), 1
+        )
+        follow2 = Follow.objects.get(follower=self.author1, following=self.author2)
+        self.assertEqual(follow2.status, 'REQUESTED')
+        
+        self.client.logout()
+
+    def test_following_put_on_declined_follow_sets_to_requested(self):
+        """
+        Test that PUT on a previously DECLINED follow updates status back to REQUESTED.
+        This allows users to re-request follows after unfollowing.
+        """
+        self.client.login(username="stannis", password="stormborn")
+        
+        # Create a DECLINED follow (user previously unfollowed)
+        Follow.objects.create(follower=self.author1, following=self.author2, status='DECLINED')
+        
+        fq_author2 = urllib.parse.quote(self.author2.fqid, safe='')
+        url = f"/api/authors/{self.author1.id}/following/{fq_author2}"
+        
+        # PUT should update status to REQUESTED
+        resp = self.client.put(url)
+        self.assertEqual(resp.status_code, 204)
+        
+        # Verify status is now REQUESTED
+        follow = Follow.objects.get(follower=self.author1, following=self.author2)
+        self.assertEqual(follow.status, 'REQUESTED')
         
         self.client.logout()
 
