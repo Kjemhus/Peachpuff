@@ -2,31 +2,52 @@ window.addEventListener('load', main);
 
 function initLikeButtons(selector, csrfToken, type, likesElementGetter, likesElementFormatter) {
     document.querySelectorAll(selector).forEach(btn => {
-        const liked = btn.dataset.liked === "True";
+        const liked = btn.dataset.liked.toLowerCase() === "true";
         if (liked) btn.classList.add('liked');
 
         btn.addEventListener('click', async () => {
-            const fqid = encodeURIComponent(btn.dataset.fqid);
-            const url = `/${type}/${fqid}/like`;
+            const authorSerial = document.getElementById('author-serial');
+            if (!authorSerial) return;
+
+            const fqid = btn.dataset.fqid;
+            const liking = !btn.classList.contains('liked');
+            const url = liking ? `/api/authors/${authorSerial.value}/liked` : `/api/authors/${authorSerial.value}/liked/${encodeURIComponent(fqid)}`;
+            const method = liking ? 'POST' : 'DELETE';
+            const body = liking ? new URLSearchParams({ 'type': 'like', 'object': fqid }).toString() : '';
 
             const response = await fetch(url, {
-                method: 'POST',
+                method: method,
                 headers: {
                     'Content-Type': 'application/x-www-form-urlencoded',
                     'X-CSRFToken': csrfToken
                 },
-                body: new URLSearchParams({ 'like': !btn.classList.contains('liked') }).toString()
+                body: body
             });
 
             if (!response.ok) return;
-
-            const json = await response.json();
             btn.classList.toggle('liked');
 
             // Find and update the like count element
             const likesEl = likesElementGetter(btn);
             if (likesEl) {
-                likesEl.textContent = likesElementFormatter(json['like_count']);
+                let url;
+                if (type === 'entry') {
+                    url = `${fqid}/likes?`;
+                }
+                else {
+                    const entryFqid = btn.closest('.post-card')?.querySelector('.comment-btn')?.dataset.fqid;
+                    url = `${entryFqid}/comments/${encodeURIComponent(fqid)}/likes?`;
+                }
+                const response = await fetch(url + new URLSearchParams({'size': 1}), {
+                    method: 'GET',
+                    headers: {
+                        'X-CSRFToken': csrfToken
+                    }
+                });
+                if (response.ok) {
+                    const json = await response.json();
+                    likesEl.textContent = likesElementFormatter(json.count);
+                }
             }
         });
     });
@@ -143,18 +164,64 @@ function createCopyInput(displayUrl) {
     return container;
 }
 
+async function createCommentDOM(comment, csrfToken) {
+    const authorSerial = document.getElementById('author-serial');
+    let liked = false;
+    if (authorSerial) {
+        liked = (await fetch(`/api/authors/${document.getElementById('author-serial').value}/liked/${comment.id}`, {
+                    method: 'GET',
+                    headers: {
+                        'X-CSRFToken': csrfToken
+                    }
+                })).status === 200;
+    }
+    return `
+    <div class="comment">
+        <div class="comment-info">
+                <span>
+                    <strong>${comment.author.displayName}</strong> <span class="comment-time">${formatTimeSince(comment.published)}</span> <br>
+                    ${ comment.comment }
+                </span>
+            </div>
+            <div class="comment-actions">
+                <button class="comment-like-btn like-btn" data-fqid="${ comment.id }" data-liked="${ liked }">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-heart-icon lucide-heart"><path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5"/></svg>
+                </button>
+                <span class="comment-likes">${ comment.likes.count }</span>
+            </div>
+    </div>
+    `
+}
 
-async function loadComments(entryFqid, csrfToken) {
-    const url = `/entry/${encodeURIComponent(entryFqid)}/comments`
+async function loadComments(page, entryEl, entryFqid, csrfToken) {
+    const url = `/api/entries/${encodeURIComponent(entryFqid)}/comments?size=10&page=${page}`
 
     return await fetch(url, {
         method: 'GET',
         headers: {
             'X-CSRFToken': csrfToken
         },
-    }).then(response => { 
+    }).then(async (response) => { 
         if(response.ok) { 
-            return response.text();
+            const commentsData = await response.json();
+            const container = document.createElement('div');
+            container.classList.add('comment-list');
+            container.dataset.pageNumber = commentsData.page_number;
+            container.innerHTML = `
+            <div class="comment-editor">
+                <textarea class="comment-input" placeholder="Add a comment..."></textarea>
+                <button class="comment-submit-btn">Post</button>
+            </div>`;
+            container.innerHTML += await Promise.all(commentsData.src.map(async (comment) => await createCommentDOM(comment, csrfToken))).then(comments => comments.join(''));
+            const nPages = Math.ceil(commentsData.count / commentsData.size);
+            container.innerHTML += `
+            <div class="pagination-controls">
+                <button class="prev-btn" ${commentsData.page_number === 1 ? 'disabled' : ''}>Previous</button>
+                <span class="page-info">${commentsData.page_number}/${nPages}</span>
+                <button class="next-btn" ${commentsData.page_number === nPages ? 'disabled' : ''}>Next</button>
+            </div>`;
+            entryEl.querySelector('.comments-shares').innerText = `${commentsData.count} comments`;
+            return container;
         } 
         else {
             return null;
@@ -163,28 +230,43 @@ async function loadComments(entryFqid, csrfToken) {
 }
 
 async function initCommentSection(entryEl, entryFqid, csrfToken) {
+    const refresh = async function(pageNumber) {
+        const comments = await loadComments(pageNumber, entryEl, entryFqid, csrfToken);
+        commentList.replaceWith(comments)
+        initCommentSection(entryEl, entryFqid, csrfToken);
+    };
+
     const commentList = entryEl.querySelector('.comment-list');
     const commentInput = commentList.querySelector('.comment-input');
     const commentPostBtn = commentList.querySelector('.comment-submit-btn');
     commentPostBtn.addEventListener('click', async () => {
-        if (commentInput.value.trim().length === 0)
+        const authorSerial = document.getElementById('author-serial');
+        if (commentInput.value.trim().length === 0 || !authorSerial)
             return;
-        const url = `/entry/${encodeURIComponent(entryFqid)}/comment`
+        const url = `/api/authors/${authorSerial.value}/commented`;
         const response = await fetch(url, {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/x-www-form-urlencoded',
                 'X-CSRFToken': csrfToken
             },
-            body: new URLSearchParams({ 'content_type': 'text/plain', 'content': commentInput.value.trim()}).toString()
+            body: new URLSearchParams({ 'type': 'comment', 'content_type': 'text/plain', 'comment': commentInput.value.trim(), 'entry': entryFqid}).toString()
         });
         if (response.ok) {
             commentInput.value = '';
-            const json = await response.json();
-            commentList.outerHTML = json['html'];
-            entryEl.querySelector('.comments-shares').innerText = `${json['comment_count']} comments`;
-            initCommentSection(entryEl, entryFqid, csrfToken);
+            refresh(1);
         }
+    });
+
+    const pageNumber = parseInt(commentList.dataset.pageNumber);
+    const prevBtn = commentList.querySelector('.prev-btn');
+    const nextBtn = commentList.querySelector('.next-btn');
+    prevBtn.addEventListener('click', async () => {
+        refresh(pageNumber - 1);
+    });
+
+    nextBtn.addEventListener('click', async() => {
+        refresh(pageNumber + 1);
     });
 
     initLikeButtons('.comment-like-btn', csrfToken, 'comment', (btn) => btn.closest('.comment-actions').querySelector('.comment-likes'), (count) => `${count}`);
@@ -214,9 +296,9 @@ function main() {
         commentBtn.addEventListener('click', async () => {
             const placeholder = entryEl.querySelector('.comment-placeholder')
             if (placeholder) {
-                const comments = await loadComments(entryFqid, csrfToken);
+                const comments = await loadComments(1, entryEl, entryFqid, csrfToken);
                 if(comments) {
-                    placeholder.outerHTML = comments;
+                    placeholder.replaceWith(comments);
                     initCommentSection(entryEl, entryFqid, csrfToken);
                 }
             }

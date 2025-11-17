@@ -45,7 +45,7 @@ class ForeignNode(models.Model):
     user = models.OneToOneField(User, on_delete=models.CASCADE)
     url = models.URLField(unique=True)
     # Max length comes from Django User
-    username = models.CharField(max_length=150)
+    username = models.CharField(unique=True, max_length=150)
     password = models.CharField(max_length=128)
 
 class Author(BaseObjectModel):
@@ -67,6 +67,11 @@ class Author(BaseObjectModel):
     @property
     def following(self):
         return Author.objects.filter(followed_by__follower=self, followed_by__status="ACCEPTED")
+    
+    @property
+    def remote_followers(self):
+        """Returns all followers from remote nodes."""
+        return Author.objects.filter(follows__following=self, follows__status="ACCEPTED", user__isnull=True)
     
     def get_class_name(self):
         """Returns the simple name of the class (e.g., 'Author'). for debugging purposes"""
@@ -257,6 +262,13 @@ class Entry(BaseObjectModel):
 
         # exclude author's own entries in their stream
         return entries.exclude(author=viewer).all()
+    
+class DeliveryRecord(models.Model):
+    entry = models.ForeignKey(Entry, on_delete=models.CASCADE)
+    remote_author = models.ForeignKey(Author, on_delete=models.CASCADE)
+
+    class Meta:
+        unique_together = ('entry', 'remote_author')
 
 class Comment(BaseObjectModel):
     author = models.ForeignKey(Author, on_delete=models.CASCADE, to_field='fqid')

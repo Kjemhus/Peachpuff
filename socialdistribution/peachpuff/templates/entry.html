@@ -44,7 +44,9 @@
                         <!-- Remote author: link to profile on their node (opens in new tab) -->
                         <li><a href="{{ entry.author.web }}" target="_blank" rel="noopener noreferrer">👤 View remote profile</a></li>
                     {% endif %}
+
                     <li><a href="{% url 'entry_view' entry.author.id entry.id %}">📄 View this post</a></li>
+                    
                 {% endif %}
             </ul>
         </details>

@@ -92,67 +92,69 @@
             </thead>
             <tbody>
                 {% for author in authors %}
-                <tr>
-                    <td>
-                        <div class="author-cell">
-                            {% if author.profile_image %}
-                            <img src="{{ author.profile_image }}" alt="Profile Picture" class="author-avatar-small">
+                    {% if author.user %}
+                    <tr>
+                        <td>
+                            <div class="author-cell">
+                                {% if author.profile_image %}
+                                <img src="{{ author.profile_image }}" alt="Profile Picture" class="author-avatar-small">
+                                {% else %}
+                                <div class="author-avatar-small">{{ author.display_name|first|upper }}</div>
+                                {% endif %}
+                                <strong>{{ author.user.username }}</strong>
+                            </div>
+                        </td>
+                        <td>{{ author.display_name }}</td>
+                        <td>
+                            {% if author.github_url %}
+                                <a href="{{ author.github_url }}" target="_blank" class="github-link-table">
+                                    {{ author.github_url|slice:":30" }}{% if author.github_url|length > 30 %}...{% endif %}
+                                </a>
                             {% else %}
-                            <div class="author-avatar-small">{{ author.display_name|first|upper }}</div>
+                                <span class="text-muted">-</span>
                             {% endif %}
-                            <strong>{{ author.user.username }}</strong>
-                        </div>
-                    </td>
-                    <td>{{ author.display_name }}</td>
-                    <td>
-                        {% if author.github_url %}
-                            <a href="{{ author.github_url }}" target="_blank" class="github-link-table">
-                                {{ author.github_url|slice:":30" }}{% if author.github_url|length > 30 %}...{% endif %}
-                            </a>
-                        {% else %}
-                            <span class="text-muted">-</span>
-                        {% endif %}
-                    </td>
-                    <td>
-                        {% if author.is_admin %}
-                            <span class="badge badge-admin">Admin</span>
-                        {% else %}
-                            <span class="badge badge-user">User</span>
-                        {% endif %}
-                    </td>
-                    <td>{{ author.follower_count }}</td>
-                    <td>{{ author.following_count }}</td>
-                    <td>
-                        <div class="action-buttons">
-                            <a href="{% url 'profile' author.user.username %}" class="btn-action btn-view" title="View Profile">
-                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                    <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/>
-                                    <circle cx="12" cy="12" r="3"/>
-                                </svg>
-                            </a>
-                            <a href="{% url 'admin_edit_author' author.user.username %}" class="btn-action btn-edit" title="Edit">
-                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                    <path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/>
-                                    <path d="m15 5 4 4"/>
-                                </svg>
-                            </a>
-                            <form method="POST" action="{% url 'admin_delete_author' author.user.username %}" style="display: inline;" onsubmit="return confirm('Are you sure you want to delete {{ author.user.username }}? This action cannot be undone.');">
-                                {% csrf_token %}
-                                <button type="submit" class="btn-action btn-delete" title="Delete" {% if author.user.username == user.username %}disabled{% endif %}>
+                        </td>
+                        <td>
+                            {% if author.is_admin %}
+                                <span class="badge badge-admin">Admin</span>
+                            {% else %}
+                                <span class="badge badge-user">User</span>
+                            {% endif %}
+                        </td>
+                        <td>{{ author.follower_count }}</td>
+                        <td>{{ author.following_count }}</td>
+                        <td>
+                            <div class="action-buttons">
+                                <a href="{% url 'profile' author.user.username %}" class="btn-action btn-view" title="View Profile">
                                     <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                        <path d="M3 6h18"/>
-                                        <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/>
-                                        <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>
+                                        <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/>
+                                        <circle cx="12" cy="12" r="3"/>
                                     </svg>
-                                </button>
-                            </form>
-                        </div>
-                    </td>
-                </tr>
+                                </a>
+                                <a href="{% url 'admin_edit_author' author.user.username %}" class="btn-action btn-edit" title="Edit">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                        <path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/>
+                                        <path d="m15 5 4 4"/>
+                                    </svg>
+                                </a>
+                                <form method="POST" action="{% url 'admin_delete_author' author.user.username %}" style="display: inline;" onsubmit="return confirm('Are you sure you want to delete {{ author.user.username }}? This action cannot be undone.');">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn-action btn-delete" title="Delete" {% if author.user.username == user.username %}disabled{% endif %}>
+                                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                            <path d="M3 6h18"/>
+                                            <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/>
+                                            <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>
+                                        </svg>
+                                    </button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endif %}
                 {% empty %}
-                <tr>
-                    <td colspan="7" class="text-center">No authors found.</td>
-                </tr>
+                    <tr>
+                        <td colspan="7" class="text-center">No authors found.</td>
+                    </tr>
                 {% endfor %}
             </tbody>
         </table>

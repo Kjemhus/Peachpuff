@@ -64,6 +64,9 @@
     </nav>
 
     <main class="main-content">
+        {% if user.is_authenticated %}
+            <input type="hidden" id="author-serial" value="{{ user.author.id }}">
+        {% endif %}
         {% block content %}
         {% endblock %}
     </main>

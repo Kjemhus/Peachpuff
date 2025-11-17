@@ -4,6 +4,8 @@
 Helper functions for the api files.
 """
 
+import requests
+from requests.auth import HTTPBasicAuth
 from django.core.exceptions import PermissionDenied
 from django.http import Http404
 from rest_framework.request import Request

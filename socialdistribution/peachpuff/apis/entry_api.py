@@ -40,7 +40,7 @@ from drf_spectacular.utils import extend_schema, OpenApiParameter, OpenApiExampl
 
 from ..models import Author, Entry, DeliveryRecord
 from ..serializers import EntrySerializer, StandardResultsSetPagination 
-from .utils import verify_entry_read_access_or_error, verify_entry_write_access_or_error, send_entry_to_remote_followers, send_to_inbox, push_entry_to_all_connected_nodes, get_remote_author_fqids
+from .utils import verify_entry_read_access_or_error, verify_entry_write_access_or_error, send_entry_to_remote_followers
 
 
 # ---------------------------------------------------------------------------- #
@@ -232,13 +232,13 @@ def handle_author_entry(request: Request, author_serial: int, ENTRY_SERIAL):
             )
             if serializer.is_valid():
                 serializer.save()
-
+                
                 # Send updated entry to inbox of all remote followers
                 payload = serializer.data
                 send_entry_to_remote_followers(entry.author, entry, payload, is_update=True)
 
                 return Response(serializer.data, status=status.HTTP_200_OK)
-
+            
             else:
                 return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
