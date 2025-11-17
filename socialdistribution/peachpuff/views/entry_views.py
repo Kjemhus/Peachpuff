@@ -7,6 +7,9 @@ from django.db.utils import IntegrityError
 from django.http import HttpResponse, JsonResponse, FileResponse
 from django.shortcuts import render, redirect, get_object_or_404
 from rest_framework.request import Request
+from ..apis.utils import send_entry_to_remote_followers
+from ..serializers import EntrySerializer
+
 
 from ..apis.utils import send_entry_to_remote_followers
 from ..models import Author, Entry, Comment, Like

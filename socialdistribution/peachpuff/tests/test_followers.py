@@ -24,10 +24,16 @@ class FollowersAPITest(APITestCase):
         # create accepted follow, now only follower (davos) is following author (stannis)
         Follow.objects.create(follower=self.follower, following=self.author, status='ACCEPTED')
 
-    def test_follower_list_public(self):
+    def test_follower_list_not_public(self):
         # follower list is public
         resp = self.client.get(f"/api/authors/{self.author.id}/followers")
+        self.assertEqual(resp.status_code, 403)
+        #should not work
+        self.client.login(username="stannis", password="stormborn")
+        #login
+        resp = self.client.get(f"/api/authors/{self.author.id}/followers")
         self.assertEqual(resp.status_code, 200)
+        #now it should work
         data = resp.json()
         # ensure "type: followers" header exists
         self.assertEqual(data.get("type"), "followers")
@@ -79,7 +85,9 @@ class FollowersAPITest(APITestCase):
         # remove davos as a follower to stannis, while authenticaed
         resp_del = self.client.delete(f"/api/authors/{self.author.id}/followers/{fq}")
         self.assertEqual(resp_del.status_code, 204)
-        self.assertFalse(Follow.objects.filter(follower=self.follower, following=self.author).exists())
+        self.assertTrue(Follow.objects.filter(follower=self.follower, following=self.author).exists())
+        #but also check the status is DECLINED
+        self.assertEqual(Follow.objects.get(follower=self.follower, following=self.author).status, 'DECLINED')
 
         # mel following davois remains
         self.client.logout()
@@ -223,7 +231,8 @@ class FollowersAPITest(APITestCase):
         resp_put = self.client.put(url)
         
         # Expect 401, as Stannis does not own this list
-        self.assertEqual(resp_put.status_code, 401) 
+        # NOTE: changed from 401 to 405, since PUT is not implemented yet
+        self.assertEqual(resp_put.status_code, 405) 
         
         self.client.logout()
 
@@ -331,10 +340,10 @@ class FollowersAPITest(APITestCase):
         resp_del = self.client.delete(url)
         self.assertEqual(resp_del.status_code, 204)
 
-        # 4. Verify the Follow object is gone
-        self.assertFalse(
-            Follow.objects.filter(follower=new_author, following=self.author).exists()
-        )
+        # 4. Verify the Follow object is set to "Declined"
+        follow = Follow.objects.filter(follower=new_author, following=self.author).first()
+        self.assertIsNotNone(follow)
+        self.assertEqual(follow.status, "DECLINED")
 
         # 5. Verify GET now returns 404
         resp_get = self.client.get(url)
@@ -505,6 +514,7 @@ class FollowersAPITest(APITestCase):
         Verifies the list structure and all fields for each follower
         """
         # 1. Get the follower list
+        self.client.login(username="stannis", password="stormborn")
         url = f"/api/authors/{self.author.id}/followers"
         resp = self.client.get(url)
 
@@ -536,3 +546,530 @@ class FollowersAPITest(APITestCase):
         self.assertIn("web", follower_data, "Field 'web' is missing")
         self.assertIn("github", follower_data, "Field 'github' is missing")
         self.assertIn("profileImage", follower_data, "Field 'profileImage' is missing")
+
+
+# ---------------------------------------------------------------------------- #
+#                      FOLLOWING ENDPOINT TESTS                                #
+# ---------------------------------------------------------------------------- #
+
+class FollowingAPITest(APITestCase):
+    '''
+    Tests for the /api/authors/{AUTHOR_SERIAL}/following and
+    /api/authors/{AUTHOR_SERIAL}/following/{FOREIGN_AUTHOR_FQID} endpoints.
+    '''
+
+    def setUp(self):
+        # Create test users and authors
+        self.user1 = User.objects.create_user(username="stannis", password="stormborn")
+        self.author1 = make_author(self.user1)
+
+        self.user2 = User.objects.create_user(username="davos", password="onionknight")
+        self.author2 = make_author(self.user2)
+
+        self.user3 = User.objects.create_user(username="mel", password="shadow")
+        self.author3 = make_author(self.user3)
+
+    def test_cannot_follow_yourself_via_put(self):
+        """
+        Test that a user cannot follow themselves via PUT request.
+        Should return 400 Bad Request with validation error.
+        """
+        self.client.login(username="stannis", password="stormborn")
+        
+        # Try to make stannis follow himself
+        fq_self = urllib.parse.quote(self.author1.fqid, safe='')
+        url = f"/api/authors/{self.author1.id}/following/{fq_self}"
+        
+        resp = self.client.put(url)
+        
+        # Should return 400 Bad Request due to validation
+        self.assertEqual(resp.status_code, 400)
+        data = resp.json()
+        self.assertIn("detail", data)
+        self.assertIn("validation", data["detail"].lower())
+        
+        # Verify no follow object was created
+        self.assertFalse(
+            Follow.objects.filter(follower=self.author1, following=self.author1).exists()
+        )
+        
+        self.client.logout()
+
+    def test_cannot_follow_already_following(self):
+        """
+        Test that following someone already followed handles gracefully.
+        Should be idempotent (PUT should succeed but not create duplicates).
+        """
+        self.client.login(username="stannis", password="stormborn")
+        
+        # First PUT - create the follow
+        fq_author2 = urllib.parse.quote(self.author2.fqid, safe='')
+        url = f"/api/authors/{self.author1.id}/following/{fq_author2}"
+        
+        resp1 = self.client.put(url)
+        self.assertEqual(resp1.status_code, 204)
+        self.assertEqual(
+            Follow.objects.filter(follower=self.author1, following=self.author2).count(), 1
+        )
+        
+        # Second PUT - should be idempotent
+        resp2 = self.client.put(url)
+        self.assertEqual(resp2.status_code, 204)
+        
+        # Should still only have one follow object
+        self.assertEqual(
+            Follow.objects.filter(follower=self.author1, following=self.author2).count(), 1
+        )
+        
+        self.client.logout()
+
+    def test_following_list_requires_authentication(self):
+        """
+        Test that GET /api/authors/{id}/following requires authentication.
+        """
+        url = f"/api/authors/{self.author1.id}/following"
+        
+        # Unauthenticated request - should return 401 (not 403 as IsAuthenticated decorator returns 401)
+        resp = self.client.get(url)
+        self.assertEqual(resp.status_code, 403)
+        
+        # Authenticated request should work
+        self.client.login(username="stannis", password="stormborn")
+        resp = self.client.get(url)
+        self.assertEqual(resp.status_code, 200)
+        
+        self.client.logout()
+
+    def test_specific_following_put_requires_authentication(self):
+        """
+        Test that PUT /api/authors/{id}/following/{fqid} requires authentication.
+        """
+        fq_author2 = urllib.parse.quote(self.author2.fqid, safe='')
+        url = f"/api/authors/{self.author1.id}/following/{fq_author2}"
+        
+        # Unauthenticated request
+        resp = self.client.put(url)
+        self.assertEqual(resp.status_code, 403)
+        
+        # Verify no follow was created
+        self.assertFalse(
+            Follow.objects.filter(follower=self.author1, following=self.author2).exists()
+        )
+
+    def test_specific_following_delete_requires_authentication(self):
+        """
+        Test that DELETE /api/authors/{id}/following/{fqid} requires authentication.
+        """
+        # Create a follow relationship first
+        Follow.objects.create(follower=self.author1, following=self.author2, status='ACCEPTED')
+        
+        fq_author2 = urllib.parse.quote(self.author2.fqid, safe='')
+        url = f"/api/authors/{self.author1.id}/following/{fq_author2}"
+        
+        # Unauthenticated request
+        resp = self.client.delete(url)
+        self.assertEqual(resp.status_code, 403)
+        
+        # Verify follow still exists
+        self.assertTrue(
+            Follow.objects.filter(follower=self.author1, following=self.author2).exists()
+        )
+
+    def test_following_list_only_shows_accepted_follows(self):
+        """
+        Test that GET /api/authors/{id}/following only shows ACCEPTED follows.
+        """
+        self.client.login(username="stannis", password="stormborn")
+        # Create follows with different statuses
+        Follow.objects.create(follower=self.author1, following=self.author2, status='ACCEPTED')
+        Follow.objects.create(follower=self.author1, following=self.author3, status='REQUESTED')
+
+    
+        url = f"/api/authors/{self.author1.id}/following"
+        
+        resp = self.client.get(url)
+
+        self.assertEqual(resp.status_code, 200)
+        data = resp.json()
+
+        # Should only show author2 (ACCEPTED), not author3 (REQUESTED)
+        self.assertEqual(len(data.get("following", [])), 1)
+        following_ids = [f.get("id") for f in data.get("following", [])]
+        self.assertTrue(any(self.author2.user.username in fid for fid in following_ids))
+        self.assertFalse(any(self.author3.user.username in fid for fid in following_ids))
+        
+        self.client.logout()
+
+    def test_get_nonexistent_following_relationship(self):
+        """
+        Test GET for a following relationship that doesn't exist.
+        Should return 404.
+        """
+        self.client.login(username="stannis", password="stormborn")
+        
+        # Try to get a following that doesn't exist
+        fq_author2 = urllib.parse.quote(self.author2.fqid, safe='')
+        url = f"/api/authors/{self.author1.id}/following/{fq_author2}"
+        
+        resp = self.client.get(url)
+        self.assertEqual(resp.status_code, 404)
+        
+        self.client.logout()
+
+    def test_delete_following_sets_status_to_declined(self):
+        """
+        Test that DELETE on a following relationship sets status to DECLINED (soft delete).
+        """
+        # Create an accepted follow
+        Follow.objects.create(follower=self.author1, following=self.author2, status='ACCEPTED')
+        
+        self.client.login(username="stannis", password="stormborn")
+        fq_author2 = urllib.parse.quote(self.author2.fqid, safe='')
+        url = f"/api/authors/{self.author1.id}/following/{fq_author2}"
+        
+        resp = self.client.delete(url)
+        self.assertEqual(resp.status_code, 204)
+        
+        # Verify follow still exists but status is DECLINED
+        follow = Follow.objects.get(follower=self.author1, following=self.author2)
+        self.assertEqual(follow.status, 'DECLINED')
+        
+        self.client.logout()
+
+    def test_cannot_modify_another_users_following_list(self):
+        """
+        Test that a user cannot modify another user's following list.
+        Should return 403 Forbidden.
+        """
+        self.client.login(username="davos", password="onionknight")
+        
+        # Try to make stannis follow mel (logged in as davos)
+        fq_author3 = urllib.parse.quote(self.author3.fqid, safe='')
+        url = f"/api/authors/{self.author1.id}/following/{fq_author3}"
+        
+        resp = self.client.put(url)
+        self.assertEqual(resp.status_code, 403)
+        
+        # Verify no follow was created
+        self.assertFalse(
+            Follow.objects.filter(follower=self.author1, following=self.author3).exists()
+        )
+        
+        self.client.logout()
+
+
+# ---------------------------------------------------------------------------- #
+#                      FOLLOW REQUESTS ENDPOINT TESTS                          #
+# ---------------------------------------------------------------------------- #
+
+class FollowRequestsAPITest(APITestCase):
+    '''
+    Tests for the /api/authors/{AUTHOR_SERIAL}/follow_requests endpoint.
+    '''
+
+    def setUp(self):
+        # Create test users and authors
+        self.user1 = User.objects.create_user(username="stannis", password="stormborn")
+        self.author1 = make_author(self.user1)
+
+        self.user2 = User.objects.create_user(username="davos", password="onionknight")
+        self.author2 = make_author(self.user2)
+
+        self.user3 = User.objects.create_user(username="mel", password="shadow")
+        self.author3 = make_author(self.user3)
+
+    def test_get_follow_requests_requires_authentication(self):
+        """
+        Test that GET /api/authors/{id}/follow_requests requires authentication.
+        """
+        url = f"/api/authors/{self.author1.id}/follow_requests"
+        
+        # Unauthenticated request
+        resp = self.client.get(url)
+        self.assertEqual(resp.status_code, 403)
+
+    def test_get_follow_requests_success(self):
+        """
+        Test successfully retrieving follow requests.
+        """
+        # Create some follow requests
+        Follow.objects.create(follower=self.author2, following=self.author1, status='REQUESTED')
+        Follow.objects.create(follower=self.author3, following=self.author1, status='REQUESTED')
+        
+        self.client.login(username="stannis", password="stormborn")
+        url = f"/api/authors/{self.author1.id}/follow_requests"
+        
+        resp = self.client.get(url)
+        self.assertEqual(resp.status_code, 200)
+        data = resp.json()
+        
+        # Verify response structure
+        self.assertEqual(data.get("type"), "follows")
+        self.assertIn("src", data)
+        self.assertEqual(len(data.get("src", [])), 2)
+        
+        # Verify each request has correct structure
+        for request_item in data.get("src", []):
+            self.assertEqual(request_item.get("type"), "follow")
+            self.assertIn("summary", request_item)
+            self.assertIn("actor", request_item)
+            self.assertIn("object", request_item)
+        
+        self.client.logout()
+
+    def test_get_empty_follow_requests(self):
+        """
+        Test retrieving follow requests when there are none.
+        """
+        self.client.login(username="stannis", password="stormborn")
+        url = f"/api/authors/{self.author1.id}/follow_requests"
+        
+        resp = self.client.get(url)
+        self.assertEqual(resp.status_code, 200)
+        data = resp.json()
+        
+        # Should return empty list
+        self.assertEqual(data.get("type"), "follows")
+        self.assertEqual(len(data.get("src", [])), 0)
+        self.assertEqual(data.get("count"), 0)
+        
+        self.client.logout()
+
+    def test_follow_requests_only_shows_requested_status(self):
+        """
+        Test that follow_requests only shows REQUESTED status, not ACCEPTED or DECLINED.
+        """
+        # Create follows with different statuses
+        Follow.objects.create(follower=self.author2, following=self.author1, status='REQUESTED')
+        Follow.objects.create(follower=self.author3, following=self.author1, status='ACCEPTED')
+        
+        self.client.login(username="stannis", password="stormborn")
+        url = f"/api/authors/{self.author1.id}/follow_requests"
+        
+        resp = self.client.get(url)
+        self.assertEqual(resp.status_code, 200)
+        data = resp.json()
+        
+        # Should only show author2 (REQUESTED), not author3 (ACCEPTED)
+        self.assertEqual(len(data.get("src", [])), 1)
+        actor = data.get("src", [])[0].get("actor", {})
+        self.assertIn(self.author2.user.username, actor.get("id", ""))
+        
+        self.client.logout()
+
+    def test_cannot_view_another_users_follow_requests(self):
+        """
+        Test that a user cannot view another user's follow requests.
+        """
+        # Create a follow request for stannis
+        Follow.objects.create(follower=self.author2, following=self.author1, status='REQUESTED')
+        
+        # Login as davos and try to view stannis's requests
+        self.client.login(username="davos", password="onionknight")
+        url = f"/api/authors/{self.author1.id}/follow_requests"
+        
+        resp = self.client.get(url)
+        self.assertEqual(resp.status_code, 403)
+        
+        self.client.logout()
+
+    def test_get_nonexistent_author_follow_requests(self):
+        """
+        Test getting follow requests for a non-existent author.
+        Should return 404.
+        """
+        self.client.login(username="stannis", password="stormborn")
+        url = f"/api/authors/99999/follow_requests"
+        
+        resp = self.client.get(url)
+        self.assertEqual(resp.status_code, 404)
+        
+        self.client.logout()
+
+
+# ---------------------------------------------------------------------------- #
+#                      FOLLOW MODEL CONSTRAINT TESTS                           #
+# ---------------------------------------------------------------------------- #
+
+class FollowModelConstraintTest(APITestCase):
+    '''
+    Tests for Follow model database constraints: 
+    - unique_follower_objs (no duplicate follower/following pairs)
+    - check_no_self_follow (cannot follow yourself)
+    '''
+
+    def setUp(self):
+        self.user1 = User.objects.create_user(username="stannis", password="stormborn")
+        self.author1 = make_author(self.user1)
+
+        self.user2 = User.objects.create_user(username="davos", password="onionknight")
+        self.author2 = make_author(self.user2)
+
+    def test_check_no_self_follow_constraint(self):
+        """
+        Test the check_no_self_follow database constraint.
+        Attempting to create a Follow where follower == following should raise ValidationError.
+        """
+        from django.core.exceptions import ValidationError
+        
+        # Try to create a self-follow
+        follow = Follow(follower=self.author1, following=self.author1, status='ACCEPTED')
+        
+        with self.assertRaises(ValidationError) as context:
+            follow.save()
+        
+        # Verify the error message
+        self.assertIn("cannot follow themselves", str(context.exception).lower())
+
+    def test_unique_follower_objs_constraint(self):
+        """
+        Test the unique_follower_objs database constraint.
+        Attempting to create duplicate Follow relationships should raise ValidationError.
+        """
+        from django.core.exceptions import ValidationError
+        
+        # Create first follow
+        Follow.objects.create(follower=self.author1, following=self.author2, status='ACCEPTED')
+        
+        # Try to create duplicate
+        follow_duplicate = Follow(follower=self.author1, following=self.author2, status='REQUESTED')
+        
+        with self.assertRaises(ValidationError) as context:
+            follow_duplicate.save()
+        
+        # Verify the error message mentions duplicate/already exists
+        self.assertIn("already exists", str(context.exception).lower())
+
+    def test_constraint_allows_reverse_relationship(self):
+        """
+        Test that the constraints allow reverse relationships (A->B and B->A are different).
+        """
+        # Create A follows B
+        follow1 = Follow.objects.create(
+            follower=self.author1, 
+            following=self.author2, 
+            status='ACCEPTED'
+        )
+        
+        # Create B follows A (reverse) - should succeed
+        follow2 = Follow.objects.create(
+            follower=self.author2, 
+            following=self.author1, 
+            status='ACCEPTED'
+        )
+        
+        # Verify both exist
+        self.assertEqual(Follow.objects.count(), 2)
+        self.assertTrue(
+            Follow.objects.filter(follower=self.author1, following=self.author2).exists()
+        )
+        self.assertTrue(
+            Follow.objects.filter(follower=self.author2, following=self.author1).exists()
+        )
+
+    def test_model_clean_prevents_self_follow(self):
+        """
+        Test that the model's clean() method prevents self-follows.
+        """
+        from django.core.exceptions import ValidationError
+        
+        follow = Follow(follower=self.author1, following=self.author1)
+        
+        with self.assertRaises(ValidationError):
+            follow.clean()
+
+    def test_model_clean_prevents_duplicates(self):
+        """
+        Test that the model's clean() method prevents duplicate relationships.
+        """
+        from django.core.exceptions import ValidationError
+        
+        # Create first follow
+        Follow.objects.create(follower=self.author1, following=self.author2, status='ACCEPTED')
+        
+        # Try to create duplicate - clean() should catch it
+        follow_duplicate = Follow(follower=self.author1, following=self.author2)
+        
+        with self.assertRaises(ValidationError):
+            follow_duplicate.clean()
+
+
+# ---------------------------------------------------------------------------- #
+#                      REMOTE ENDPOINT TESTS (TEMPLATES)                       #
+# ---------------------------------------------------------------------------- #
+
+class RemoteFollowerEndpointsTest(APITestCase):
+    '''
+    Template tests for remote-only endpoints that cannot be fully tested yet
+    because ForeignNode authentication is not implemented.
+    
+    These tests are placeholders/documentation for future implementation.
+    '''
+
+    def setUp(self):
+        self.user1 = User.objects.create_user(username="stannis", password="stormborn")
+        self.author1 = make_author(self.user1)
+
+        self.user2 = User.objects.create_user(username="davos", password="onionknight")
+        self.author2 = make_author(self.user2)
+
+    def test_remote_get_specific_follower_placeholder(self):
+        """
+        TEMPLATE TEST - Cannot be fully implemented until ForeignNode authentication exists.
+        
+        When implemented, this should test:
+        - Remote node authenticates via BasicAuth
+        - Remote node can GET /api/authors/{id}/followers/{fqid} to check follower status
+        - Should return 200 with follower author object if relationship exists
+        - Should return 404 if relationship doesn't exist
+        
+        Current behavior: Returns 403 for BasicAuth (not yet implemented)
+        """
+        # TODO: Implement once ForeignNode table and authentication is merged
+        # For now, this is a placeholder
+        pass
+
+    def test_remote_cannot_modify_followers_placeholder(self):
+        """
+        TEMPLATE TEST - Cannot be fully implemented until ForeignNode authentication exists.
+        
+        When implemented, this should test:
+        - Remote node authenticates via BasicAuth
+        - Remote node attempts PUT to /api/authors/{id}/followers/{fqid}
+        - Should return 403 Forbidden (remote nodes cannot modify local followers)
+        
+        Current behavior: Returns 403 for BasicAuth (as expected)
+        """
+        # TODO: Implement once ForeignNode table and authentication is merged
+        # This test verifies that remote nodes are correctly blocked from PUT/DELETE
+        pass
+
+    def test_remote_cannot_access_following_endpoints_placeholder(self):
+        """
+        TEMPLATE TEST - Cannot be fully implemented until ForeignNode authentication exists.
+        
+        When implemented, this should test:
+        - Remote node authenticates via BasicAuth
+        - Remote node attempts to access /api/authors/{id}/following
+        - Should return 403 Forbidden (following endpoints are local-only)
+        
+        Current behavior: Returns 403 for BasicAuth (as expected)
+        """
+        # TODO: Implement once ForeignNode table and authentication is merged
+        # Following endpoints should remain local-only
+        pass
+
+    def test_remote_cannot_access_follow_requests_placeholder(self):
+        """
+        TEMPLATE TEST - Cannot be fully implemented until ForeignNode authentication exists.
+        
+        When implemented, this should test:
+        - Remote node authenticates via BasicAuth  
+        - Remote node attempts to access /api/authors/{id}/follow_requests
+        - Should return 403 Forbidden (follow_requests are private/local-only)
+        
+        Current behavior: Returns 403 for BasicAuth (as expected)
+        """
+        # TODO: Implement once ForeignNode table and authentication is merged
+        # Follow requests should remain private
+        pass

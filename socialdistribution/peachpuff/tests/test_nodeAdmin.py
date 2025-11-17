@@ -10,10 +10,15 @@ Nathan: The following written with completion assistance from Google, Gemini, 20
 """
 
 from django.test import TestCase, Client
-from django.contrib.auth.models import User
-from peachpuff.models import Author
+from django.contrib.auth import get_user_model
+from unittest.mock import patch, Mock
+from peachpuff.models import Author, Entry, ForeignNode
 from django.urls import reverse
+from rest_framework.test import APIClient, APITestCase
+from .helpers import make_author, get_test_base_url, make_foreign_node
+import json, base64
 
+User = get_user_model()
 
 def make_author(user, is_admin=False, is_verified=True):
     """Helper function to create an author"""
@@ -725,6 +730,19 @@ class AdminPanelListingTests(TestCase):
         content = response.content.decode()
         self.assertIn('admin', content.lower())
 
+def post_share_api(admin_user, author_obj, entry_obj, client=None, data=None):
+    """
+    POST to the share_image_entry_admin endpoint as admin_user.
+    Returns (response, url).
+    """
+    client = client or APIClient()
+    client.force_authenticate(user=admin_user)
+    url = reverse('share_image_entry_admin', kwargs={
+        'author_serial': author_obj.id,
+        'entry_serial': entry_obj.id
+    })
+    resp = client.post(url, data or {}, format='json')
+    return resp, url
 
 class AdminNavigationTests(TestCase):
     """
@@ -763,3 +781,111 @@ class AdminNavigationTests(TestCase):
             'verify' in content.lower() or 
             reverse('admin_verify_authors') in content
         )
+
+
+# Sharing User Story: 
+# As a node admin, I want to push images to users on other nodes, so that they are visible by users of other nodes.
+class NodeAdminPushImageAPITests(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+        self.base_url = get_test_base_url()
+
+        # local admin user + author
+        self.admin_user = User.objects.create_user(username="admin", password="pass")
+        self.admin_author = Author(
+            user=self.admin_user,
+            display_name="Admin",
+            host="http://localhost/",
+        )
+        self.admin_author.is_admin = True
+        self.admin_author.save(base_url=self.base_url)
+
+        # non-admin local user
+        self.regular_user = User.objects.create_user(username="bob", password="pass")
+        self.regular_author = Author(
+            user=self.regular_user,
+            display_name="Bob",
+            host="http://localhost/",
+        )
+        self.regular_author.save(base_url=self.base_url)
+
+        # local entry (image) to save
+        self.entry = Entry(
+            author=self.admin_author,
+            content_type="image/png",
+            content="http://localhost/media/test.png"
+        )
+        self.entry.save(base_url=self.base_url)
+
+        self.share_url = f"/api/authors/{self.admin_author.id}/entries/{self.entry.id}/share"
+    
+    # 1. test pushing to multiple nodes (w/ multiple authors)
+    def test_push_image_to_multiple_foreign_nodes(self):
+        # create foreign nodes
+        node1_user = User.objects.create_user(username="node1owner", password="pass1")
+        node1 = ForeignNode(
+            url="http://node-one/",
+            username="n1",
+            password="p1",
+            user=node1_user
+        )
+        node1.save()
+
+        node2_user = User.objects.create_user(username="node2owner", password="pass2")
+        node2 = ForeignNode(
+            url="http://node-two/",
+            username="n2",
+            password="p2",
+            user=node2_user
+        )
+        node2.save()
+
+        self.client.login(username="admin", password="pass")
+
+        with patch("peachpuff.apis.utils.get_remote_author_fqids") as mock_fqids, \
+            patch("peachpuff.apis.utils.push_entry_to_inbox") as mock_push:
+
+            mock_fqids.side_effect = [
+                {"fqids": [
+                    "http://node-one/api/authors/A1",
+                    "http://node-one/api/authors/A2"
+                ], "error": None},
+
+                {"fqids": [
+                    "http://node-two/api/authors/B1",
+                    "http://node-two/api/authors/B2"
+                ], "error": None},
+            ]
+
+            mock_push.return_value = {
+                "ok": True,
+                "status_code": 200,
+                "response_text": "",
+                "error": None,
+            }
+
+            resp = self.client.post(self.share_url, {})
+
+            self.assertEqual(mock_push.call_count, 4)
+            self.assertIn(resp.status_code, (200, 201, 202))
+
+    # 2. only admins can share these images to other nodes
+    def test_only_admin_can_share_images(self):
+        self.client.login(username="bob", password="pass") # non admin user
+        resp = self.client.post(self.share_url, {})
+
+        self.assertEqual(resp.status_code, 403)
+
+    # 3. remote authors cannot modify the entry
+    def test_remote_authors_cannot_update_or_delete_entry(self):
+        forbidden_edit_url = f"/api/authors/REMOTE/entries/{self.entry.id}"
+        forbidden_delete_url = f"/api/authors/REMOTE/entries/{self.entry.id}"
+
+        self.client.login(username="bob", password="pass")  
+
+        edit_resp = self.client.put(forbidden_edit_url, {"content": "hacked"})
+        delete_resp = self.client.delete(forbidden_delete_url)
+
+        # entries only editable by local author
+        self.assertIn(edit_resp.status_code, (401, 403, 405))
+        self.assertIn(delete_resp.status_code, (401, 403, 405))

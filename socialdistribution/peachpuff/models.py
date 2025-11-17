@@ -1,10 +1,11 @@
 from django.db import models
-from django.db.models import Q, Exists, OuterRef
+from django.db.models import Q, F, Exists, OuterRef
 from django.utils import timezone
 from django.contrib.auth.models import User
 from django.contrib.contenttypes.models import ContentType
 from django.contrib.contenttypes.fields import GenericForeignKey
 from itertools import chain
+from django.core.exceptions import ValidationError
 
 #for debugging purposes this import, model_to_dict allows us to print the follow object we get back in 
 #detail so we can see the atrtributes we can work with
@@ -52,7 +53,7 @@ class Author(BaseObjectModel):
     user = models.OneToOneField(User, on_delete=models.CASCADE, null=True)
     display_name = models.CharField(max_length=200) # display name must not be blank/empty
     github_url = models.URLField(blank=True) # don't have to include github url - set blank=True?
-    profile_image = models.ImageField(blank=True) # can be empty - set blank=True later on?
+    profile_image = models.URLField(max_length=500, blank=True, null=True)
     host = models.URLField(max_length=150) # author's host (without /api/ at the end)
     web = models.URLField(max_length=150)
     is_admin = models.BooleanField(default=False)
@@ -161,9 +162,53 @@ class Follow(models.Model):
     status = models.CharField(choices=FOLLOW_STATUS_CHOICES, default="REQUESTED")
     published = models.DateTimeField(auto_now_add=True)
 
+    # SQL constraint validation
+    def clean(self):
+        # Prevent a user from following themselves
+        if self.follower == self.following:
+            raise ValidationError(
+                "A user cannot follow themselves."
+            )
+        
+        # Prevent duplicates before hitting the database
+        # This checks if an identical (follower, following) pair already exists in the database.
+        if self.pk is None and Follow.objects.filter(
+            follower=self.follower, 
+            following=self.following
+        ).exists():
+            raise ValidationError(
+                "This follow relationship already exists."
+            )
+
+    # 2. OVERRIDE save() TO ENSURE clean() IS ALWAYS RUN
+    def save(self, *args, **kwargs):
+        # Full clean is called automatically by ModelForm, but NOT when using model.save() directly
+        # By calling it here, we ensure validation runs every time model.save() is used.
+        self.full_clean()
+        super().save(*args, **kwargs)
+
     def get_debug_data(self):
         # model_to_dict safely extracts all model field data into a dictionary
         return model_to_dict(self)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                name='unique_follower_objs',
+                #these two Follow objects can not exsist at the same time: 
+                # user1 has follower user3
+                # user1 has follower user3 
+                # and vice versa with following
+                fields=['follower', 'following']
+            ),
+            models.CheckConstraint(
+                # F('following') references the value of the 'following' field
+                # Q(follower=F('following')) checks for equality
+                # ~Q(...) negates the equality, enforcing "NOT EQUAL"
+                check=~Q(follower=F('following')),
+                name='check_no_self_follow'
+            )
+        ]
 
 class Like (BaseObjectModel):
     author = models.ForeignKey(Author, on_delete=models.CASCADE, to_field='fqid')

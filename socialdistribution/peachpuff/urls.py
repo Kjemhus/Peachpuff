@@ -29,15 +29,18 @@ urlpatterns = [
 
     #This is for the followers and friends drop down hover box buttons, unfollow and unfriend
     path('remove_follower/<int:request_id>/', follower_views.remove_follower, name='remove_follower'),
-  
-    
-    # APIs
 
+    # APIs
 
     # search by authors
 
     # followers
     path('api/authors/<int:author_serial>/followers/<path:foreign_author_fqid>', follower_api.specific_follower, name='specific-follower'),
+    #this one already exists under # entries in this file
+    #path('api/authors/<int:author_serial>/followers', follower_api.follower_list, name='follower-list'),
+    path('api/authors/<int:author_serial>/following/<path:foreign_author_fqid>', follower_api.specific_following, name='specific-following'),
+    path('api/authors/<int:author_serial>/following', follower_api.following_list, name='following-list'),
+    path('api/authors/<int:author_serial>/follow_requests', follower_api.follow_request_list, name='follow-requests'),
 
     # commented
     path('api/authors/<int:author_serial>/commented/<int:comment_serial>', comment_api.commented_serial, name='commented_serial'),
@@ -57,6 +60,7 @@ urlpatterns = [
     path('api/authors/<int:author_serial>/liked', like_api.liked_author_serial, name='liked_author_serial'),
     path('api/authors/<int:author_serial>/entries', entry_api.handle_author_entries, name='author_entries'),
     path('api/authors/<int:author_serial>', author_api.author_serial, name='author_serial'),
+    path('api/authors/<int:author_serial>/entries/<int:entry_serial>/share', entry_api.share_image_entry_admin, name='share_image_entry_admin'),
 
     # author using fqid
     path('api/authors/<path:author_fqid>/commented', comment_api.commented_author_fqid, name='commented_author_fqid'),
@@ -74,7 +78,7 @@ urlpatterns = [
 
     path('api/liked/<path:like_fqid>', like_api.like_fqid, name='like_fqid'),
 
-    path('api/nodes', node_api.add_node, name='add_node'),
+    path('api/nodes', node_api.NodeView.as_view(), name='add_node'),
     
     # Admin Panel
     path('admin-panel/author/<str:username>/edit/', admin_views.admin_edit_author, name='admin_edit_author'),
@@ -82,6 +86,7 @@ urlpatterns = [
     path('admin-panel/author/create/', admin_views.admin_create_author, name='admin_create_author'),
     path('admin-panel/verify/', admin_views.admin_verify_authors, name='admin_verify_authors'),
     path('admin-panel/node/add', admin_views.admin_add_node, name='admin_add_node'),
+    path('admin-panel/node/<path:url>/delete', admin_views.admin_delete_node, name='admin_delete_node'),
     path('admin-panel/', admin_views.admin_panel, name='admin_panel'),
 
     
