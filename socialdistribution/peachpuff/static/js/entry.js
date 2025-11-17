@@ -168,7 +168,7 @@ async function createCommentDOM(comment, csrfToken) {
     const authorSerial = document.getElementById('author-serial');
     let liked = false;
     if (authorSerial) {
-        liked = (await fetch(`/api/authors/${document.getElementById('author-serial').value}/liked/${comment.id}`, {
+        liked = (await fetch(`/api/authors/${document.getElementById('author-serial').value}/liked/${encodeURIComponent(comment.id)}`, {
                     method: 'GET',
                     headers: {
                         'X-CSRFToken': csrfToken
