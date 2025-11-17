@@ -125,7 +125,7 @@ function createCopyInput(displayUrl) {
     return container;
 }
 
-async function createCommentDOM(comment) {
+async function createCommentDOM(comment, csrfToken) {
     const authorSerial = document.getElementById('author-serial');
     let liked = false;
     if (authorSerial) {
@@ -155,7 +155,7 @@ async function createCommentDOM(comment) {
 }
 
 async function loadComments(page, entryEl, entryFqid, csrfToken) {
-    const url = `/api/entries/${encodeURIComponent(entryFqid)}/comments?size=5&page=${page}`
+    const url = `/api/entries/${encodeURIComponent(entryFqid)}/comments?size=10&page=${page}`
 
     return await fetch(url, {
         method: 'GET',
@@ -173,7 +173,7 @@ async function loadComments(page, entryEl, entryFqid, csrfToken) {
                 <textarea class="comment-input" placeholder="Add a comment..."></textarea>
                 <button class="comment-submit-btn">Post</button>
             </div>`;
-            container.innerHTML += await Promise.all(commentsData.src.map(async (comment) => await createCommentDOM(comment))).then(comments => comments.join(''));
+            container.innerHTML += await Promise.all(commentsData.src.map(async (comment) => await createCommentDOM(comment, csrfToken))).then(comments => comments.join(''));
             const nPages = Math.ceil(commentsData.count / commentsData.size);
             container.innerHTML += `
             <div class="pagination-controls">
