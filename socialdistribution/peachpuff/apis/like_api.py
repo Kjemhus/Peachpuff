@@ -41,7 +41,7 @@ from drf_spectacular.types import OpenApiTypes
 
 from ..models import Author, Like, Entry, Comment
 from ..serializers import LikeSerializer, StandardResultsSetPagination
-from .utils import verify_entry_read_access_or_error
+from .utils import verify_entry_read_access_or_error, send_to_inbox
 
 
 # ---------------------------------------------------------------------------- #
@@ -479,23 +479,46 @@ def likes_comment(request: Request, author_serial: int, entry_serial: int, comme
         ),
     },
 )
-@api_view(["GET"])
+@api_view(["GET", "POST"])
 @authentication_classes([SessionAuthentication, BasicAuthentication])
 @permission_classes([AllowAny])
 def liked_author_serial(request: Request, author_serial: int):
     author = get_object_or_404(Author, pk=author_serial)
+    if request.method == "GET":
+        paginator = StandardResultsSetPagination()
+        page = paginator.paginate_queryset(
+            Like.get_accessible_author_likes(author, request.user), request
+        )
+        return paginator.get_paginated_response(
+            LikeSerializer(page, many=True, context={"request": request}).data,
+            "likes",
+            f"{author.fqid}/liked",
+            author.get_web(),
+        )
+    elif request.method == "POST":
+        if request.user != author.user:
+            return Response(
+                {"error": "Permission denied — cannot like as another author"},
+                status=403,
+            )
+        
+        serializer = LikeSerializer(data=request.data, context={"request": request}, many=False)
+        if not serializer.is_valid():
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+        
+        if serializer.validated_data['object_type'] == ContentType.objects.get_for_model(Entry):
+            entry = get_object_or_404(Entry, fqid=serializer.validated_data.get('object'))
+        else:
+            entry = get_object_or_404(Comment, fqid=serializer.validated_data.get('object')).entry
+        
+        verify_entry_read_access_or_error(entry, request, user_knows_url=True)
+        like = serializer.save()
+        payload = LikeSerializer(like, context={"request": request}).data
+        # send like to inbox if entry is not from this node
+        if not entry.author.user:
+            send_to_inbox(entry.author, payload)
 
-    paginator = StandardResultsSetPagination()
-    page = paginator.paginate_queryset(
-        Like.get_accessible_author_likes(author, request.user), request
-    )
-    return paginator.get_paginated_response(
-        LikeSerializer(page, many=True, context={"request": request}).data,
-        "likes",
-        f"{author.fqid}/liked",
-        author.get_web(),
-    )
-
+        return Response(payload, status=status.HTTP_201_CREATED)
 
 # ---------------------------------------------------------------------------- #
 #                           Author like list by FQID                           #
@@ -766,3 +789,28 @@ def like_fqid(request: Request, like_fqid: str):
     verify_entry_read_access_or_error(entry, request, user_knows_url=False)
 
     return Response(LikeSerializer(like, context={"request": request}).data)
+
+# ---------------------------------------------------------------------------- #
+#                           Single like by object FQID                         #
+#                                     (GET)                                    #
+# ---------------------------------------------------------------------------- #
+@api_view(["GET", "DELETE"])
+@authentication_classes([SessionAuthentication])
+@permission_classes([AllowAny])
+def like_object_fqid(request: Request, author_serial: int, object_fqid: str):
+    author = get_object_or_404(Author, pk=author_serial)
+    like = Like.objects.filter(author=author, object=object_fqid).first()
+    if not like:
+        return Response(status=status.HTTP_204_NO_CONTENT)
+    
+    if request.method == "GET":
+        if like.object_type == ContentType.objects.get_for_model(Comment):
+            entry = like.content_object.entry
+        else:
+            entry = like.content_object
+
+        verify_entry_read_access_or_error(entry, request, user_knows_url=True)
+        return Response(LikeSerializer(like, context={"request": request}).data)
+    else:
+        like.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
