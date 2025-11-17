@@ -83,6 +83,24 @@ def accept_request(request, request_id):
 
     author = Author.objects.get(user=request.user)
 
+    # If follower is remote, send Accept notification to their inbox
+    follower = follow_request.follower
+    if follower.user is None:  # Remote author
+        # Serialize the author who accepted
+        actor_serializer = AuthorSerializer(author, context={"request": request})
+
+        # Create Accept payload
+        payload = {
+            "type": "Accept",
+            "actor": actor_serializer.data,
+            "object": {
+                "id": follower.fqid
+            }
+        }
+
+        # Send to remote follower's inbox
+        send_to_inbox(follower, payload)
+
     # The following dictionary was written with completion assistance from Google, Gemini, 2025-10-18
     # inorder to help me create a new element in the hover box of followers
     # --- NEW ---
@@ -124,6 +142,25 @@ def reject_request(request, request_id):
     follow_request.save()
 
     author = Author.objects.get(user=request.user)
+
+    # If follower is remote, send Reject notification to their inbox
+    follower = follow_request.follower
+    if follower.user is None:  # Remote author
+        # Serialize the author who rejected
+        actor_serializer = AuthorSerializer(author, context={"request": request})
+
+        # Create Reject payload
+        payload = {
+            "type": "Reject",
+            "actor": actor_serializer.data,
+            "object": {
+                "id": follower.fqid
+            }
+        }
+
+        # Send to remote follower's inbox
+        send_to_inbox(follower, payload)
+
     new_request_count = author.follow_requests_count()
     # Finally, we'll put these counts in the JsonResponse
     return JsonResponse({"status": "success", "request_count": new_request_count})

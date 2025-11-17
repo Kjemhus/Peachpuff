@@ -85,5 +85,45 @@ def inbox(request: Request, author_serial: int):
             follow.status = "REQUESTED"
             follow.save(update_fields=["status"])
             return Response(data={"success": "The follow request was received by the inbox"}, status=status.HTTP_200_OK)
-    
+        elif type == 'Accept':
+            # Handle accept notification from remote node
+            actor = update_author('actor')  # The one who accepted
+            object_data = request.data.get('object')
+            if not object_data:
+                raise ValidationError("object is required")
+
+            # Object should contain the follower's FQID (the one who originally sent the follow request)
+            follower_fqid = object_data.get('id')
+            if not follower_fqid:
+                raise ValidationError("object id is required")
+
+            # Find the follow record where local_author is the follower and actor is who they're following
+            follow = Follow.objects.filter(follower=local_author, following=actor).first()
+            if not follow:
+                return Response(data={"error": "No follow request found"}, status=status.HTTP_404_NOT_FOUND)
+
+            follow.status = "ACCEPTED"
+            follow.save(update_fields=["status"])
+            return Response(data={"success": "The accept notification was received"}, status=status.HTTP_200_OK)
+        elif type == 'Reject':
+            # Handle reject notification from remote node
+            actor = update_author('actor')  # The one who rejected
+            object_data = request.data.get('object')
+            if not object_data:
+                raise ValidationError("object is required")
+
+            # Object should contain the follower's FQID
+            follower_fqid = object_data.get('id')
+            if not follower_fqid:
+                raise ValidationError("object id is required")
+
+            # Find the follow record
+            follow = Follow.objects.filter(follower=local_author, following=actor).first()
+            if not follow:
+                return Response(data={"error": "No follow request found"}, status=status.HTTP_404_NOT_FOUND)
+
+            follow.status = "DECLINED"
+            follow.save(update_fields=["status"])
+            return Response(data={"success": "The reject notification was received"}, status=status.HTTP_200_OK)
+
     return Response(data={"error": "Invalid object type"}, status=status.HTTP_400_BAD_REQUEST)
