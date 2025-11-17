@@ -10,10 +10,6 @@ urlpatterns = [
     path('login/', auth_views.login_view, name='login'),
     path('logout/', auth_views.logout_view, name='logout'),
     path('register/', auth_views.register, name='register'),
-    path('entry/<path:fqid>/like', entry_views.like_entry, name='like_entry'),
-    path('comment/<path:fqid>/like', entry_views.like_comment, name='like_comment'),
-    path('entry/<path:fqid>/comment', entry_views.comment_entry, name='comment_entry'),
-    path('entry/<path:fqid>/comments', entry_views.entry_comments, name='entry_comments'),
     path('entry/<int:entry_id>/edit', entry_views.edit_entry, name='edit_entry'),
     path('entry/<int:entry_id>/delete', entry_views.delete_entry, name='delete_entry'),
     path('authors/<int:author_serial>/entries/<int:entry_serial>', entry_views.entry_view, name='entry_view'),
@@ -33,15 +29,18 @@ urlpatterns = [
 
     #This is for the followers and friends drop down hover box buttons, unfollow and unfriend
     path('remove_follower/<int:request_id>/', follower_views.remove_follower, name='remove_follower'),
-  
-    
-    # APIs
 
+    # APIs
 
     # search by authors
 
     # followers
     path('api/authors/<int:author_serial>/followers/<path:foreign_author_fqid>', follower_api.specific_follower, name='specific-follower'),
+    #this one already exists under # entries in this file
+    #path('api/authors/<int:author_serial>/followers', follower_api.follower_list, name='follower-list'),
+    path('api/authors/<int:author_serial>/following/<path:foreign_author_fqid>', follower_api.specific_following, name='specific-following'),
+    path('api/authors/<int:author_serial>/following', follower_api.following_list, name='following-list'),
+    path('api/authors/<int:author_serial>/follow_requests', follower_api.follow_request_list, name='follow-requests'),
 
     # commented
     path('api/authors/<int:author_serial>/commented/<int:comment_serial>', comment_api.commented_serial, name='commented_serial'),
@@ -54,12 +53,14 @@ urlpatterns = [
     path('api/authors/<int:author_serial>/entries/<int:entry_serial>/comments', comment_api.comments_serial, name='comments_serial'),
     path('api/authors/<int:author_serial>/entries/<int:ENTRY_SERIAL>', entry_api.handle_author_entry, name='author_entry'),
     path('api/authors/<int:author_serial>/liked/<int:like_serial>', like_api.like_serial, name='like_serial'),
+    path('api/authors/<int:author_serial>/liked/<path:object_fqid>', like_api.like_object_fqid, name='like_object_fqid'),
     path('api/authors/<int:author_serial>/followers', follower_api.follower_list, name='follower-list'),
     path('api/authors/<int:author_serial>/inbox', inbox_api.inbox, name='inbox'),
     path('api/authors/<int:author_serial>/commented', comment_api.commented_author_serial, name='commented_author_serial'),
     path('api/authors/<int:author_serial>/liked', like_api.liked_author_serial, name='liked_author_serial'),
     path('api/authors/<int:author_serial>/entries', entry_api.handle_author_entries, name='author_entries'),
     path('api/authors/<int:author_serial>', author_api.author_serial, name='author_serial'),
+    path('api/authors/<int:author_serial>/entries/<int:entry_serial>/share', entry_api.share_image_entry_admin, name='share_image_entry_admin'),
 
     # author using fqid
     path('api/authors/<path:author_fqid>/commented', comment_api.commented_author_fqid, name='commented_author_fqid'),

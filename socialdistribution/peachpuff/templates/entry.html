@@ -86,7 +86,12 @@
             </svg>
             Comments
         </button>
-        <button class="post-action-btn share-btn" data-entry_url="{% url 'entry_view' entry.author.id entry.id %}" data-content_type="{{ entry.content_type }}">
+        <button class="post-action-btn share-btn" 
+                data-entry-url="{% url 'entry_view' entry.author.id entry.id %}" 
+                data-content-type="{{ entry.content_type }}"
+                data-author-id="{{ entry.author.id }}"
+                data-entry-id="{{ entry.id }}"
+                data-node-admin="{% if request.user.is_authenticated and request.user.author.is_admin %}true{% else %}false{% endif %}">
             <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-share-icon lucide-share">
                 <path d="M12 2v13"/>
                 <path d="m16 6-4-4-4 4"/>

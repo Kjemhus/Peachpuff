@@ -3,6 +3,7 @@ from django.core.paginator import InvalidPage
 from rest_framework import serializers
 from rest_framework.validators import UniqueValidator
 from rest_framework.response import Response
+from rest_framework.validators import UniqueValidator
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.exceptions import NotFound
 
@@ -97,6 +98,10 @@ class LikeSerializer(BaseSerializer):
     id = serializers.URLField(source='fqid', read_only=True)
     author = AuthorSerializer(read_only=True)
 
+    class Meta:
+        model = Like
+        fields = ['type', 'author', 'published', 'id', 'object']
+
     def get_type(self, obj):
         return 'like'
     
@@ -113,10 +118,14 @@ class LikeSerializer(BaseSerializer):
         else:
             data["object_type"] = ContentType.objects.get_for_model(Comment)
         return data
-
-    class Meta:
-        model = Like
-        fields = ['type', 'author', 'published', 'id', 'object']
+    
+    def create(self, validated_data):
+        request = self.context.get('request')
+        if not validated_data.get('author'):
+            validated_data['author'] = Author.objects.get(user=request.user)
+        comment = Like(**validated_data)
+        comment.save(base_url=f"{request.scheme}://{request.get_host()}")
+        return comment
 
 class EntrySerializer(BaseSerializer):
     id = serializers.URLField(source='fqid', read_only=True)
