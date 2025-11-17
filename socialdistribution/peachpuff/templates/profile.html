@@ -21,15 +21,15 @@
         <div class="profile-card-header">
             <h2>Profile</h2>
 
-            <!-- Edit button (only show on own profile) -->
-            {% if user.is_authenticated and user.username == author.user.username %}
+            <!-- Edit button (only show on own profile, not for remote authors) -->
+            {% if user.is_authenticated and author.user and user.username == author.user.username %}
             <button class="edit-profile-btn" title="Edit Profile" onclick="window.location.href='{% url 'edit_profile' author.user.username %}'">
                 <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#000000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="16 3 21 8 8 21 3 21 3 16 16 3"></polygon></svg>
             </button>
             {% endif %}
 
-            <!-- Follow button (only show on other people's profiles) -->
-            {% if user.is_authenticated and user.username != author.user.username %}
+            <!-- Follow button (only show on other people's profiles, including remote authors) -->
+            {% if user.is_authenticated and (not author.user or user.username != author.user.username) %}
             <button class="follow-btn {% if follow_status == 'ACCEPTED' %}following{% elif follow_status == 'REQUESTED' %}requested{% endif %}" 
                     id="follow-btn" 
                     data-author-id="{{ author.id }}">
@@ -52,7 +52,11 @@
                     <div class="profile-avatar-large">{{ author.display_name|first|upper }}</div>
                 {% endif %}
             <h3>{{ author.display_name }}</h3>
-            <p>@{{ author.user.username }}</p>
+            {% if author.user %}
+                <p>@{{ author.user.username }}</p>
+            {% else %}
+                <p class="remote-author-badge">Remote Author</p>
+            {% endif %}
         </div>
 
         <!-- Followers, Friends, Following, Requests  GitHub -->
@@ -60,65 +64,65 @@
 
             <div class="following-popover">
                 <span id="following">{{ author.following_count }} Followings</span>
-                <div class="hover-box">   
+                <div class="hover-box">
                     {% for follow in author.follows.all %}
                         {% if follow.status == "ACCEPTED" %}
-                        <div class="request-row" data-request-id="{{ follow.id }}" data-author-id="{{follow.following.user.username}}">
-                            <span class="request-name">{{ follow.following.user.username }}</span>
-                            {% if user.username == author.user.username %}
+                        <div class="request-row" data-request-id="{{ follow.id }}" data-author-id="{% if follow.following.user %}{{follow.following.user.username}}{% else %}{{follow.following.display_name}}{% endif %}">
+                            <span class="request-name">{% if follow.following.user %}{{ follow.following.user.username }}{% else %}{{ follow.following.display_name }} (remote){% endif %}</span>
+                            {% if user.is_authenticated and author.user and user.username == author.user.username %}
                             <div class="request-actions">
-                                <button class="remove-btn-following" data-request-id="{{ follow.id }}" data-author-id="{{follow.following.user.username}}">Unfollow</button> 
+                                <button class="remove-btn-following" data-request-id="{{ follow.id }}" data-author-id="{% if follow.following.user %}{{follow.following.user.username}}{% else %}{{follow.following.display_name}}{% endif %}">Unfollow</button>
                             </div>
                             {% endif %}
                         </div>
                         {% endif %}
                     {% endfor %}
-                </div>      
+                </div>
             </div>
 
             <div class="friends-popover">
                 <span id="friends">{{ author.friends_count }} Friends</span>
-                <div class="hover-box">   
+                <div class="hover-box">
                     {% for friend in author.get_friends_followobj %}
-                    <div class="request-row" data-request-id="{{ friend.id }}" data-author-id="{{friend.follower.user.username}}">
-                        <span class="request-name">{{ friend.follower.user.username }}</span>
-                        {% if user.username == author.user.username %}
+                    <div class="request-row" data-request-id="{{ friend.id }}" data-author-id="{% if friend.follower.user %}{{friend.follower.user.username}}{% else %}{{friend.follower.display_name}}{% endif %}">
+                        <span class="request-name">{% if friend.follower.user %}{{ friend.follower.user.username }}{% else %}{{ friend.follower.display_name }} (remote){% endif %}</span>
+                        {% if user.is_authenticated and author.user and user.username == author.user.username %}
                             <div class="request-actions">
-                                <button class="remove-btn-friend" data-request-id="{{ friend.id }}" data-author-id="{{friend.follower.user.username}}">Unfriend</button> 
+                                <button class="remove-btn-friend" data-request-id="{{ friend.id }}" data-author-id="{% if friend.follower.user %}{{friend.follower.user.username}}{% else %}{{friend.follower.display_name}}{% endif %}">Unfriend</button>
                             </div>
                         {% endif %}
                     </div>
                     {% endfor %}
-                </div>      
+                </div>
             </div>
 
             <div class="followers-popover">
                 <span id="followers">{{ author.follower_count }} Followers</span>
-                <div class="hover-box">   
+                <div class="hover-box">
                     {% for request in author.get_followers %}
-                        <div class="request-row" data-request-id="{{ request.id }}" data-author-id="{{ request.follower.user.username}}">
-                            <span class="request-name">{{ request.follower.user.username}}</span>
-                            {% if user.username == author.user.username %}
+                        <div class="request-row" data-request-id="{{ request.id }}" data-author-id="{% if request.follower.user %}{{ request.follower.user.username}}{% else %}{{ request.follower.display_name}}{% endif %}">
+                            <span class="request-name">{% if request.follower.user %}{{ request.follower.user.username}}{% else %}{{ request.follower.display_name}} (remote){% endif %}</span>
+                            {% if user.is_authenticated and author.user and user.username == author.user.username %}
                             <div class="request-actions">
-                                <button class="remove-btn-follow" data-request-id="{{ request.id }}" data-author-id="{{ request.follower.user.username}}">Remove</button> 
+                                <button class="remove-btn-follow" data-request-id="{{ request.id }}" data-author-id="{% if request.follower.user %}{{ request.follower.user.username}}{% else %}{{ request.follower.display_name}}{% endif %}">Remove</button>
                             </div>
                             {% endif %}
                         </div>
                     {% endfor %}
-                </div>      
+                </div>
             </div>
 
-            {% if request.user.username == author.user.username %}
+            {% if user.is_authenticated and author.user and request.user.username == author.user.username %}
             <div class="friend-requests-popover" data-author-id="{{author.id}}">
                 <span>Requests</span>
                 <span id="requests_num">{{ author.follow_requests_count }}</span>
                 <div class="hover-box">
                     {% for request in author.get_follow_requests %}
-                        <div class="request-row" data-request-id="{{ request.id }}" data-author-id="{{ request.follower.user.username }}">
-                            <span class="request-name">{{ request.follower.user.username }}</span>
+                        <div class="request-row" data-request-id="{{ request.id }}" data-author-id="{% if request.follower.user %}{{ request.follower.user.username }}{% else %}{{ request.follower.display_name }}{% endif %}">
+                            <span class="request-name">{% if request.follower.user %}{{ request.follower.user.username }}{% else %}{{ request.follower.display_name }} (remote){% endif %}</span>
                             <div class="request-actions">
-                                <button class="accept-btn" data-request-id="{{ request.id }}" data-author-id="{{ request.follower.user.username }}">Accept</button>
-                                <button class="reject-btn" data-request-id="{{ request.id }}" data-author-id="{{ request.follower.user.username }}">Reject</button>
+                                <button class="accept-btn" data-request-id="{{ request.id }}" data-author-id="{% if request.follower.user %}{{ request.follower.user.username }}{% else %}{{ request.follower.display_name }}{% endif %}">Accept</button>
+                                <button class="reject-btn" data-request-id="{{ request.id }}" data-author-id="{% if request.follower.user %}{{ request.follower.user.username }}{% else %}{{ request.follower.display_name }}{% endif %}">Reject</button>
                             </div>
                         </div>
                     {% endfor %}
