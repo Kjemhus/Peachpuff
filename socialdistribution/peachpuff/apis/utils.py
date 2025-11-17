@@ -437,3 +437,85 @@ def find_foreign_node_for_author_fqid(author_fqid: str) -> ForeignNode:
     # final fallback: any node whose url contains the hostname without port
     hostname = host_port.split(":")[0]
     return ForeignNode.objects.filter(url__icontains=hostname).first()
+
+
+def fetch_remote_author_by_fqid(author_fqid: str) -> Dict[str, Any]:
+    """
+    Fetch a remote author's profile by their FQID.
+
+    Strategy:
+    1. Check if author already exists locally (return it if so)
+    2. Parse FQID to get (node_base, author_id)
+    3. Try GET request without authentication first
+    4. If 401/403, fall back to authenticated request using ForeignNode credentials
+    5. Store/update the author locally and return it
+
+    Returns:
+        Dict with 'author' (Author object) and 'error' (None or error message)
+    """
+    # Check if author already exists locally
+    existing_author = Author.objects.filter(fqid=author_fqid).first()
+    if existing_author:
+        return {"author": existing_author, "error": None}
+
+    # Parse the FQID
+    try:
+        node_base, author_id = parse_author_fqid(author_fqid)
+    except ValueError as e:
+        return {"author": None, "error": f"Invalid FQID format: {str(e)}"}
+
+    # Construct the API URL
+    api_url = f"{node_base}/api/authors/{author_id}"
+    headers = {"User-Agent": "peachpuff-node/1.0"}
+
+    # Try without authentication first
+    try:
+        resp = requests.get(api_url, headers=headers, timeout=10)
+
+        # If unauthorized/forbidden, try with authentication
+        if resp.status_code in [401, 403]:
+            foreign_node = find_foreign_node_for_author_fqid(author_fqid)
+            if foreign_node:
+                auth = HTTPBasicAuth(foreign_node.username, foreign_node.password)
+                resp = requests.get(api_url, headers=headers, auth=auth, timeout=10)
+            else:
+                return {
+                    "author": None,
+                    "error": f"Authentication required but node not connected. Please ask your admin to connect to {node_base}"
+                }
+
+        # Check if request was successful
+        if resp.status_code == 404:
+            return {"author": None, "error": "Author not found on remote node"}
+        elif resp.status_code >= 400:
+            return {"author": None, "error": f"Remote node returned error: {resp.status_code}"}
+
+        # Parse the response
+        data = resp.json()
+
+        # Create or update the author locally
+        author_data = {
+            'fqid': data.get('id', author_fqid),
+            'host': data.get('host', node_base),
+            'display_name': data.get('displayName', 'Unknown'),
+            'github_url': data.get('github', ''),
+            'profile_image': data.get('profileImage', ''),
+            'web': data.get('web', author_fqid.replace('/api/', '/', 1)),
+        }
+
+        # Create the author (remote authors have user=None)
+        author, created = Author.objects.update_or_create(
+            fqid=author_data['fqid'],
+            defaults=author_data
+        )
+
+        return {"author": author, "error": None}
+
+    except requests.Timeout:
+        return {"author": None, "error": "Request timed out - remote node may be down"}
+    except requests.ConnectionError:
+        return {"author": None, "error": "Could not connect to remote node"}
+    except requests.RequestException as e:
+        return {"author": None, "error": f"Network error: {str(e)}"}
+    except Exception as e:
+        return {"author": None, "error": f"Unexpected error: {str(e)}"}

@@ -1,15 +1,32 @@
 from django.contrib.auth.decorators import login_required
 from django.contrib.contenttypes.models import ContentType
+from django.http import Http404
 from django.shortcuts import render, redirect, get_object_or_404
+from urllib.parse import unquote
 
 from ..github_activity import create_github_entries
 from ..models import Author, Entry, Follow, Like
+from ..apis.utils import fetch_remote_author_by_fqid
 
 
 def profile(request, username: str):
     """Render the profile page for the given author."""
-    # Fetch the given author, or return 404 if not found
-    author = get_object_or_404(Author, user__username=username)
+    # Decode the username parameter (it might be a percent-encoded FQID)
+    decoded_param = unquote(username)
+
+    # Check if this is an FQID (contains ://) or a regular username
+    if '://' in decoded_param:
+        # This is an FQID - fetch remote author
+        result = fetch_remote_author_by_fqid(decoded_param)
+
+        if result['error']:
+            # Raise 404 with the error message
+            raise Http404(f"Unable to load profile: {result['error']}")
+
+        author = result['author']
+    else:
+        # This is a regular username - use existing logic
+        author = get_object_or_404(Author, user__username=decoded_param)
 
     # Poll for GitHub activity
     if author.github_url:

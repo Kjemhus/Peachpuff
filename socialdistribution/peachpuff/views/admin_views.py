@@ -239,7 +239,11 @@ def admin_add_node(request):
         elif response.status_code == 400:
             errors = response.json()
             if "url" in errors:
-                messages.error(request, errors["url"][0])
+                if "A node with this URL already exists" in errors["url"] or "foreign node with this url already exists." in errors["url"]:
+                    messages.error(request, errors["url"][0] + ". Re-adding would cause synchronization issues, assume dead")
+                    return render(request, "admin_add_node.html")
+                else:
+                    messages.error(request, errors["url"][0])
             if "username" in errors:
                 messages.error(request, errors["username"][0])
             else:
@@ -265,12 +269,19 @@ def admin_delete_node(request, url):
 
     base_url = f"{request.scheme}://{request.get_host()}"
     node = get_object_or_404(ForeignNode, url=url)
-    response = requests.delete(url+"/api/nodes", params={"url": base_url}, auth=(node.username, node.password))
-    if response.status_code == 204:
-        node.user.delete()
-        node.delete()
-        messages.success(request, f'Successfully deleted {url}')
-        return redirect("admin_panel")
-    else:
-        messages.error(request, f'Failed to delete {url}')
-        return redirect("admin_panel")
+    print(url)
+    try:
+        response = requests.delete(url+"/api/nodes", params={"url": base_url}, auth=(node.username, node.password))
+        if response.status_code == 204:
+            messages.success(request, f'Successfully deleted {url}')
+        else:
+            messages.error(request, f'Failed to delete from node {url}, locally deleted.')
+    except requests.exceptions.ConnectionError:
+        messages.error(request, f'Failed to delete from node {url}, locally deleted.')
+        
+    # we delete our copy anyway regardless since its possible another node got corrupted or borken
+    # so we shouldn't rely on its reponse for who can access this server
+    node.user.delete()
+    node.delete()
+
+    return redirect("admin_panel")
