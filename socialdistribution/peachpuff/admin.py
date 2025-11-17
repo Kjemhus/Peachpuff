@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import Author, Entry, Comment, Follow, Like
+from .models import Author, Entry, Comment, Follow, ForeignNode, Like
 
 # TODO: Clean this up 
 # Nole: The following written with completion assistance from OpenAi, ChatGPT, 2025-10-15
@@ -34,7 +34,7 @@ class AuthorAdmin(admin.ModelAdmin):
     list_display = ('display_name', 'github_url', 'is_admin', 'follower_count', 'following_count')
     # readonly fields only show on the detail view:
     readonly_fields = ('display_friends', 'github_last_checked', 'github_last_event_id') 
-    fields = ('user', 'display_name', 'password', 'github_url', 'profile_image', 'is_admin', 'display_friends', 'github_last_checked', 'github_last_event_id')
+    fields = ('user', 'display_name', 'github_url', 'profile_image', 'is_admin', 'display_friends', 'github_last_checked', 'github_last_event_id')
     inlines = [FollowInlineFollowers, FollowInlineFollowing]
 
     #Created by Sandra: display_friends is uses the admin.friends property and displays it visually on the admin dashboard
@@ -54,3 +54,4 @@ admin.site.register(Follow)
 admin.site.register(Entry)
 admin.site.register(Comment)
 admin.site.register(Like)
+admin.site.register(ForeignNode)

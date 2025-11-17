@@ -1,5 +1,5 @@
 from django.db import models
-from django.db.models import Q
+from django.db.models import Q, Exists, OuterRef
 from django.utils import timezone
 from django.contrib.auth.models import User
 from django.contrib.contenttypes.models import ContentType
@@ -41,11 +41,11 @@ class BaseObjectModel(models.Model):
             self.fqid = self.build_fqid(base_url)
             super().save(update_fields=["fqid"])
 
-class ForeignNode(BaseObjectModel):
+class ForeignNode(models.Model):
     user = models.OneToOneField(User, on_delete=models.CASCADE)
     url = models.URLField(unique=True)
     # Max length comes from Django User
-    username = models.CharField(max_length=150)
+    username = models.CharField(unique=True, max_length=150)
     password = models.CharField(max_length=128)
 
 class Author(BaseObjectModel):
@@ -53,6 +53,8 @@ class Author(BaseObjectModel):
     display_name = models.CharField(max_length=200) # display name must not be blank/empty
     github_url = models.URLField(blank=True) # don't have to include github url - set blank=True?
     profile_image = models.ImageField(blank=True) # can be empty - set blank=True later on?
+    host = models.URLField(max_length=150) # author's host (without /api/ at the end)
+    web = models.URLField(max_length=150)
     is_admin = models.BooleanField(default=False)
     is_verified = models.BooleanField(default=False)
     github_last_checked = models.DateTimeField(null=True, blank=True)
@@ -65,6 +67,11 @@ class Author(BaseObjectModel):
     @property
     def following(self):
         return Author.objects.filter(followed_by__follower=self, followed_by__status="ACCEPTED")
+    
+    @property
+    def remote_followers(self):
+        """Returns all followers from remote nodes."""
+        return Author.objects.filter(follows__following=self, follows__status="ACCEPTED", user__isnull=True)
     
     def get_class_name(self):
         """Returns the simple name of the class (e.g., 'Author'). for debugging purposes"""
@@ -99,34 +106,26 @@ class Author(BaseObjectModel):
     @property
     def get_friends(self):
         """returns Author object list of mutual followers (friends)"""
-        follower_ids = Follow.objects.filter(following=self, status="ACCEPTED").values_list('follower_id', flat=True)
-        following_ids = Follow.objects.filter(follower=self, status="ACCEPTED").values_list('following_id', flat=True)
-        mutual_friends = Author.objects.filter(id__in=follower_ids).filter(id__in=following_ids)
-        return mutual_friends # returns list (flat=True) of mutual friends of this author by ID
+        incoming = Follow.objects.filter(follower=OuterRef("fqid"), following=self, status="ACCEPTED")
+        outgoing = Follow.objects.filter(follower=self, following=OuterRef("fqid"), status="ACCEPTED")
+
+        return Author.objects.annotate(is_incoming=Exists(incoming), is_outgoing=Exists(outgoing)).filter(is_incoming=True, is_outgoing=True)
 
     def get_friends_followobj(self):
         """returns Follower object list of mutual followers (friends)"""
-        follower_ids = Follow.objects.filter(following=self, status="ACCEPTED").values_list('follower_id', flat=True)
-        following_ids = Follow.objects.filter(follower=self, status="ACCEPTED").values_list('following_id', flat=True)
-        # find the set of Author IDs that are in BOTH lists (mutual friends)
-        mutual_friend_ids = set(follower_ids) & set(following_ids)
-        
         #Query the Follow objects
         #    a) This author is the 'follower' (outbound follow)
         #    b) The 'following' author's ID is one of the mutual_friend_ids
         #    c) The status is 'ACCEPTED'
         mutual_follows = Follow.objects.filter(
-            follower_id__in=list(mutual_friend_ids),
+            follower_id__in=list(self.get_friends),
             following=self, 
             status="ACCEPTED"
         )
         return mutual_follows
     
     def friends_count(self):
-        follower_ids = Follow.objects.filter(following=self, status="ACCEPTED").values_list('follower_id', flat=True)
-        following_ids = Follow.objects.filter(follower=self, status="ACCEPTED").values_list('following_id', flat=True)
-        mutual_friends = Author.objects.filter(id__in=follower_ids).filter(id__in=following_ids)
-        return len(mutual_friends)
+        return self.get_friends.count()
 
     def get_follow_requests(self):
         #follower_ids_req = Follow.objects.filter(following=self, status="REQUESTED").values_list('follower_id', flat=True)
@@ -157,8 +156,8 @@ class Author(BaseObjectModel):
         Entry.objects.filter(author=self, title="GitHub Activity").delete() # Delete author's previous GitHub entries
 
 class Follow(models.Model):
-    follower = models.ForeignKey(Author, related_name="follows", on_delete=models.CASCADE)
-    following = models.ForeignKey(Author, related_name="followed_by", on_delete=models.CASCADE)
+    follower = models.ForeignKey(Author, related_name="follows", on_delete=models.CASCADE, to_field='fqid')
+    following = models.ForeignKey(Author, related_name="followed_by", on_delete=models.CASCADE, to_field='fqid')
     status = models.CharField(choices=FOLLOW_STATUS_CHOICES, default="REQUESTED")
     published = models.DateTimeField(auto_now_add=True)
 
@@ -263,6 +262,13 @@ class Entry(BaseObjectModel):
 
         # exclude author's own entries in their stream
         return entries.exclude(author=viewer).all()
+    
+class DeliveryRecord(models.Model):
+    entry = models.ForeignKey(Entry, on_delete=models.CASCADE)
+    remote_author = models.ForeignKey(Author, on_delete=models.CASCADE)
+
+    class Meta:
+        unique_together = ('entry', 'remote_author')
 
 class Comment(BaseObjectModel):
     author = models.ForeignKey(Author, on_delete=models.CASCADE, to_field='fqid')

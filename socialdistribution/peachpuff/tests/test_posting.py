@@ -61,6 +61,7 @@ class PostingAPITests(APITestCase):
     def test_create_entry_as_author_success(self):
         assert self.client.login(username="author", password="pw") # session auth
         payload = {
+            "type": "entry",
             "title": "New Post",
             "description": "description",
             "contentType": "text/plain",
@@ -90,6 +91,7 @@ class PostingAPITests(APITestCase):
     def test_create_entry_by_other_author_forbidden(self):
         assert self.client.login(username="other", password="pw")
         payload = {
+            "type": "entry",
             "title": "forbidden post",
             "description": "x",
             "contentType": "text/plain",
@@ -109,6 +111,7 @@ class PostingAPITests(APITestCase):
         # wait a small amount of time s.t. updated_at will be different
         time.sleep(0.01)
         new_payload = {
+            "type": "entry",
             "contentType": "text/plain",
             "content": "Updated content",
             "title": "Initial (edited)",
@@ -128,6 +131,7 @@ class PostingAPITests(APITestCase):
     def test_edit_entry_by_non_owner_forbidden(self):
         assert self.client.login(username="other", password="pw")
         new_payload = {
+            "type": "entry",
             "contentType": "text/plain",
             "content": "illegal edit",
         }
@@ -143,6 +147,7 @@ class PostingAPITests(APITestCase):
         assert self.client.login(username="author", password="pw")
         # CommonMark logic:
         cm_payload = {
+            "type": "entry",
             "title": "Markdown",
             "description": "markdown desc",
             "contentType": "text/markdown",
@@ -155,6 +160,7 @@ class PostingAPITests(APITestCase):
 
         # Plain text logic:
         pt_payload = {
+            "type": "entry",
             "title": "Plain",
             "description": "plaintext desc",
             "contentType": "text/plain",
@@ -173,6 +179,7 @@ class PostingAPITests(APITestCase):
         png_bytes = b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR"
         b64 = base64.b64encode(png_bytes).decode("ascii")
         payload = {
+            "type": "entry",
             "title": "My pic",
             "description": "an image",
             "contentType": "image/png;base64",
@@ -218,6 +225,7 @@ class PostingAPITests(APITestCase):
         md_content = f"![alt text]{image_web_url})\n\nSome caption"
 
         payload = {
+            "type": "entry",
             "title": "Markdown including image",
             "description": "md with local image",
             "contentType": "text/markdown",
@@ -244,6 +252,7 @@ class PostingAPITests(APITestCase):
         assert self.client.login(username="author", password="pw")
         md_content = "![broken](/authors/author/entries/does-not-exist)\n\ntext"
         payload = {
+            "type": "entry",
             "title": "MD broken link",
             "description": "broken link",
             "contentType": "text/markdown",

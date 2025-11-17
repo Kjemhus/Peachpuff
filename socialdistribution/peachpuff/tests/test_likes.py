@@ -49,7 +49,7 @@ class LikesAPITest(BaseAPITestCase):
         Follow.objects.create(follower=self.friend_author, following=self.author, status='ACCEPTED')
         Follow.objects.create(follower=self.author, following=self.friend_author, status='ACCEPTED')
 
-        base_url = get_test_base_url()
+        base_url = get_test_base_url() + ".test"
         # entries
         self.public_entry = Entry(
             author=self.author,
@@ -125,7 +125,7 @@ class LikesAPITest(BaseAPITestCase):
         self.assertEqual(resp.status_code, 404)
 
     def test_single_nonexistent_like_and_bad_content(self):
-        base_url = get_test_base_url()
+        base_url = get_test_base_url() + ".test"
         # create a like for public entry
         l1 = Like(author=self.liker_author, object_type=ContentType.objects.get_for_model(Entry), object=self.public_entry.fqid)
         l1.save(base_url=base_url)
@@ -167,7 +167,7 @@ class LikesAPITest(BaseAPITestCase):
         self.assertEqual(resp.status_code, 404)
 
     def test_entry_likes_forbidden(self):
-        base_url = get_test_base_url()
+        base_url = get_test_base_url() + ".test"
         # create likes on friends and unlisted entries
         l1 = Like(author=self.liker_author, object_type=ContentType.objects.get_for_model(Comment), object=self.public_entry.fqid)
         l1.save(base_url=base_url)
@@ -193,7 +193,7 @@ class LikesAPITest(BaseAPITestCase):
         self.assertEqual(resp.status_code, 403)
 
     def test_entry_likes_valid_and_pagination(self):
-        base_url = get_test_base_url()
+        base_url = get_test_base_url() + ".test"
 
         public_entry_likes = []
         for i in range(67):
@@ -268,7 +268,7 @@ class LikesAPITest(BaseAPITestCase):
         run_test(get_entry_likes_fqid_url(self.public_entry.fqid), get_entry_likes_fqid_url(self.unlisted_entry.fqid), get_entry_likes_fqid_url(self.friends_entry.fqid))
 
     def test_like_serial_and_fqid_valid(self):
-        base_url = get_test_base_url()
+        base_url = get_test_base_url() + ".test"
 
         # like on entry
         l_entry = Like(author=self.liker_author, object_type=ContentType.objects.get_for_model(Entry), object=self.public_entry.fqid)
@@ -299,7 +299,7 @@ class LikesAPITest(BaseAPITestCase):
         self.verify_obj(resp.json(), l_comment)
 
     def test_liked_author(self):
-        base_url = get_test_base_url()
+        base_url = get_test_base_url() + ".test"
 
         # create various likes by liker_author
         l_pub = Like(author=self.liker_author, object_type=ContentType.objects.get_for_model(Entry), object=self.public_entry.fqid)
@@ -355,3 +355,66 @@ class LikesAPITest(BaseAPITestCase):
         check_for_viewer(("liker", "password"), visible_to_liker, serial_url, fqid_url)
 
         check_for_viewer(("stranger", "pw"), visible_to_stranger, serial_url, fqid_url)
+
+    def test_post_like(self):
+        url_for_liked = get_liked_author_serial_url(self.liker_author.id)
+        base_url = get_test_base_url() + ".test"
+
+        # payload for liking an entry
+        good_payload_entry = {
+            "type": "like",
+            "object": self.public_entry.fqid,
+        }
+
+        # payload for liking a comment
+        c = Comment(author=self.liker_author, entry=self.public_entry, content_type="text/plain", content="a comment")
+        c.save(base_url=base_url)
+        good_payload_comment = {
+            "type": "like",
+            "object": c.fqid,
+        }
+
+        # Unauthorized (not logged in) -> 403
+        resp = self.client.post(url_for_liked, good_payload_entry, format="json")
+        self.assertEqual(resp.status_code, 403)
+
+        # Login as liker_author
+        self.client.login(username="liker", password="password")
+
+        # Bad request (missing fields) -> 400
+        resp = self.client.post(url_for_liked, {}, format="json")
+        self.assertEqual(resp.status_code, 400)
+
+        # Non-existent entry -> 404
+        bad_payload = good_payload_entry.copy()
+        bad_payload["object"] = f"{base_url}/api/authors/99999/entries/99999"
+        resp = self.client.post(url_for_liked, bad_payload, format="json")
+        self.assertEqual(resp.status_code, 404)
+
+        # Posting as another author -> 403
+        self.client.login(username="bronn", password="sellsword")
+        resp = self.client.post(url_for_liked, good_payload_entry, format="json")
+        self.assertEqual(resp.status_code, 403)
+
+        # Posting to deleted entry -> 404
+        self.client.login(username="liker", password="password")
+        payload_deleted = good_payload_entry.copy()
+        payload_deleted["object"] = self.deleted_entry.fqid
+        resp = self.client.post(url_for_liked, payload_deleted, format="json")
+        self.assertEqual(resp.status_code, 404)
+
+        # Successful post for entry
+        resp = self.client.post(url_for_liked, good_payload_entry, format="json")
+        self.assertEqual(resp.status_code, 201)
+        body = resp.json()
+        created_like = Like.objects.filter(author=self.liker_author, object=self.public_entry.fqid).first()
+        self.assertIsNotNone(created_like)
+        self.verify_obj(body, created_like)
+
+        # Successful post for comment
+        resp = self.client.post(url_for_liked, good_payload_comment, format="json")
+        self.assertEqual(resp.status_code, 201)
+        body = resp.json()
+        created_like_comment = Like.objects.filter(author=self.liker_author, object=c.fqid).first()
+        self.assertIsNotNone(created_like_comment)
+        self.verify_obj(body, created_like_comment)

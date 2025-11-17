@@ -3,8 +3,9 @@ from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import render, redirect, get_object_or_404
+import requests
 
-from ..models import Author
+from ..models import Author, ForeignNode
 
 
 @login_required
@@ -20,8 +21,9 @@ def admin_panel(request):
 
     # Get all authors
     authors = Author.objects.filter(is_verified=True).order_by("id")
+    nodes = ForeignNode.objects.all().order_by("username")
 
-    return render(request, "admin_panel.html", {"authors": authors})
+    return render(request, "admin_panel.html", {"nodes": nodes, "authors": authors})
 
 
 @login_required
@@ -174,3 +176,70 @@ def admin_verify_authors(request):
     authors = Author.objects.filter(is_verified=False).order_by("id")
 
     return render(request, "admin_verify_authors.html", {"authors": authors})
+
+
+@login_required
+def admin_add_node(request):
+    if request.method == "POST":
+        url = request.POST.get("url")
+        username = request.POST.get("username")
+        password = request.POST.get("password")
+        hostname = request.get_host()
+        post_data = {'url': 'http://' + hostname,
+                     'username': username,
+                     'password': password
+                     }
+
+        # ensure only one login per url / node
+        if ForeignNode.objects.filter(url=url).exists():
+            messages.error(request, 'URL already in database')
+            return render(request, 'admin_add_node.html')
+
+        # return error if this username is already in DB
+        if User.objects.filter(username=username).exists():
+            messages.error(request, f'Username "{username}" already exists.')
+            return render(request, "admin_add_node.html")
+
+        # must start with http, (not s)
+        if not url.startswith("http://"):
+            messages.error(request, f'URL must start with http://')
+            return render(request, "admin_add_node.html")
+
+        # ensure we are given only the base hostname
+        host = url.split("//")[1]
+        if "/" in host:
+            messages.error(request, f'URL must be the node\'s base URL.')
+            return render(request, "admin_add_node.html")
+
+        try:
+            response = requests.post(url+"/api/nodes", json=post_data)
+        except requests.exceptions.MissingSchema:
+            messages.error(request, f'URL must start with http://')
+            return render(request, "admin_add_node.html")
+        except requests.exceptions.ConnectionError:
+            messages.error(request, f'Could not establish connection to node')
+            return render(request, "admin_add_node.html")
+        except requests.exceptions.InvalidURL:
+            messages.error(request, f'Invalid URL')
+            return render(request, "admin_add_node.html")
+
+        if response.status_code == 201:
+            user = User.objects.create_user(username=username, password=password)
+            ForeignNode.objects.create(url=url, user=user, username=username, password=password)
+            messages.success(request, f'Successfully added {url}')
+            return redirect("admin_panel")
+        elif response.status_code == 400:
+            errors = response.json()
+            if "url" in errors:
+                messages.error(request, errors["url"][0])
+            if "username" in errors:
+                messages.error(request, errors["username"][0])
+            else:
+                messages.error(request, f'Invalid data. Please check over your input.')
+            return render(request, "admin_add_node.html")
+        else:
+            messages.error(request, f'Could not add node, unexpected response')
+            return render(request, "admin_add_node.html")
+
+
+    return render(request, "admin_add_node.html")
