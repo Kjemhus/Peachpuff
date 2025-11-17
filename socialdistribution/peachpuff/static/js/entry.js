@@ -38,7 +38,12 @@ function initLikeButtons(selector, csrfToken, type, likesElementGetter, likesEle
                     const entryFqid = btn.closest('.post-card')?.querySelector('.comment-btn')?.dataset.fqid;
                     url = `${entryFqid}/comments/${encodeURIComponent(fqid)}/likes?`;
                 }
-                const response = await fetch(url + new URLSearchParams({'size': 1}));
+                const response = await fetch(url + new URLSearchParams({'size': 1}), {
+                    method: 'GET',
+                    headers: {
+                        'X-CSRFToken': csrfToken
+                    }
+                });
                 if (response.ok) {
                     const json = await response.json();
                     likesEl.textContent = likesElementFormatter(json.count);
@@ -124,7 +129,12 @@ async function createCommentDOM(comment) {
     const authorSerial = document.getElementById('author-serial');
     let liked = false;
     if (authorSerial) {
-        liked = (await fetch(`/api/authors/${document.getElementById('author-serial').value}/liked/${comment.id}`)).status === 200;
+        liked = (await fetch(`/api/authors/${document.getElementById('author-serial').value}/liked/${comment.id}`, {
+                    method: 'GET',
+                    headers: {
+                        'X-CSRFToken': csrfToken
+                    }
+                })).status === 200;
     }
     return `
     <div class="comment">
