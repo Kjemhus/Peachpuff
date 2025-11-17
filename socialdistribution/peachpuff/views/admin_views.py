@@ -180,6 +180,14 @@ def admin_verify_authors(request):
 
 @login_required
 def admin_add_node(request):
+    try:
+        admin_author = Author.objects.get(user=request.user)
+        if not admin_author.is_admin:
+            return HttpResponse("Unauthorized - Admin access required", status=403)
+    except Author.DoesNotExist:
+        return HttpResponse("Unauthorized", status=403)
+
+
     if request.method == "POST":
         url = request.POST.get("url")
         username = request.POST.get("username")
@@ -241,5 +249,29 @@ def admin_add_node(request):
             messages.error(request, f'Could not add node, unexpected response')
             return render(request, "admin_add_node.html")
 
-
     return render(request, "admin_add_node.html")
+
+@login_required
+def admin_delete_node(request, url):
+    try:
+        admin_author = Author.objects.get(user=request.user)
+        if not admin_author.is_admin:
+            return HttpResponse("Unauthorized - Admin access required", status=403)
+    except Author.DoesNotExist:
+        return HttpResponse("Unauthorized", status=403)
+
+    if request.method != "POST":
+        return HttpResponse("Method not allowed", status=405)
+
+    hostname = request.get_host()
+    our_url = 'http://' + hostname
+    node = get_object_or_404(ForeignNode, url=url)
+    response = requests.delete(url+"/api/nodes", params={"url": our_url}, auth=(node.username, node.password))
+    if response.status_code == 204:
+        node.user.delete()
+        node.delete()
+        messages.success(request, f'Successfully deleted {url}')
+        return redirect("admin_panel")
+    else:
+        messages.error(request, f'Failed to delete {url}')
+        return redirect("admin_panel")
