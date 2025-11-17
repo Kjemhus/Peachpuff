@@ -192,8 +192,9 @@ def admin_add_node(request):
         url = request.POST.get("url")
         username = request.POST.get("username")
         password = request.POST.get("password")
-        hostname = request.get_host()
-        post_data = {'url': 'http://' + hostname,
+
+        base_url = f"{request.scheme}://{request.get_host()}"
+        post_data = {'url': base_url,
                      'username': username,
                      'password': password
                      }
@@ -208,12 +209,11 @@ def admin_add_node(request):
             messages.error(request, f'Username "{username}" already exists.')
             return render(request, "admin_add_node.html")
 
-        # must start with http, (not s)
-        if not url.startswith("http://"):
-            messages.error(request, f'URL must start with http://')
+        # ensure we are given the base scheme, ensures the next part doesn't break
+        if not "//" in url:
+            messages.error(request, f'URL must start with http:// or https://')
             return render(request, "admin_add_node.html")
 
-        # ensure we are given only the base hostname
         host = url.split("//")[1]
         if "/" in host:
             messages.error(request, f'URL must be the node\'s base URL.')
@@ -222,7 +222,7 @@ def admin_add_node(request):
         try:
             response = requests.post(url+"/api/nodes", json=post_data)
         except requests.exceptions.MissingSchema:
-            messages.error(request, f'URL must start with http://')
+            messages.error(request, f'URL must start with http:// or https://')
             return render(request, "admin_add_node.html")
         except requests.exceptions.ConnectionError:
             messages.error(request, f'Could not establish connection to node')
@@ -263,10 +263,9 @@ def admin_delete_node(request, url):
     if request.method != "POST":
         return HttpResponse("Method not allowed", status=405)
 
-    hostname = request.get_host()
-    our_url = 'http://' + hostname
+    base_url = f"{request.scheme}://{request.get_host()}"
     node = get_object_or_404(ForeignNode, url=url)
-    response = requests.delete(url+"/api/nodes", params={"url": our_url}, auth=(node.username, node.password))
+    response = requests.delete(url+"/api/nodes", params={"url": base_url}, auth=(node.username, node.password))
     if response.status_code == 204:
         node.user.delete()
         node.delete()
