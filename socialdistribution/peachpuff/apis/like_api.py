@@ -41,7 +41,7 @@ from drf_spectacular.types import OpenApiTypes
 
 from ..models import Author, Like, Entry, Comment
 from ..serializers import LikeSerializer, StandardResultsSetPagination
-from .utils import verify_entry_read_access_or_error
+from .utils import verify_entry_read_access_or_error, send_to_inbox
 
 
 # ---------------------------------------------------------------------------- #
@@ -405,15 +405,15 @@ def likes_comment(request: Request, author_serial: int, entry_serial: int, comme
 
 # ---------------------------------------------------------------------------- #
 #                          Author like list by serial                          #
-#                                     (GET)                                    #
+#                                  (GET, POST)                                 #
 # ---------------------------------------------------------------------------- #
 
 @extend_schema(
     tags=["Likes"],
-    summary="List things liked by an author",
+    summary="List things liked by an author or like a new thing",
     description=(
         "Return a paginated list of objects the author has liked (their 'liked' collection)."
-        "Why to use: to see things liked by an author (AUTHOR_SERIAL), i.e. their liked collection."
+        "Why to use: to see things liked by an author (AUTHOR_SERIAL), i.e. their liked collection. or to make a new like if you are the author"
         "How to use: GET http://127.0.0.1:8000/api/authors/{AUTHOR_SERIAL}/liked"
         "Example usage: GET http://127.0.0.1:8000/api/authors/1/liked"
     ),
@@ -479,23 +479,46 @@ def likes_comment(request: Request, author_serial: int, entry_serial: int, comme
         ),
     },
 )
-@api_view(["GET"])
+@api_view(["GET", "POST"])
 @authentication_classes([SessionAuthentication, BasicAuthentication])
 @permission_classes([AllowAny])
 def liked_author_serial(request: Request, author_serial: int):
     author = get_object_or_404(Author, pk=author_serial)
+    if request.method == "GET":
+        paginator = StandardResultsSetPagination()
+        page = paginator.paginate_queryset(
+            Like.get_accessible_author_likes(author, request.user), request
+        )
+        return paginator.get_paginated_response(
+            LikeSerializer(page, many=True, context={"request": request}).data,
+            "likes",
+            f"{author.fqid}/liked",
+            author.get_web(),
+        )
+    elif request.method == "POST":
+        if request.user != author.user:
+            return Response(
+                {"error": "Permission denied — cannot like as another author"},
+                status=403,
+            )
+        
+        serializer = LikeSerializer(data=request.data, context={"request": request}, many=False)
+        if not serializer.is_valid():
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+        
+        if serializer.validated_data['object_type'] == ContentType.objects.get_for_model(Entry):
+            entry = get_object_or_404(Entry, fqid=serializer.validated_data.get('object'))
+        else:
+            entry = get_object_or_404(Comment, fqid=serializer.validated_data.get('object')).entry
+        
+        verify_entry_read_access_or_error(entry, request, user_knows_url=True)
+        like = serializer.save()
+        payload = LikeSerializer(like, context={"request": request}).data
+        # send like to inbox if entry is not from this node
+        if not entry.author.user:
+            send_to_inbox(entry.author, payload)
 
-    paginator = StandardResultsSetPagination()
-    page = paginator.paginate_queryset(
-        Like.get_accessible_author_likes(author, request.user), request
-    )
-    return paginator.get_paginated_response(
-        LikeSerializer(page, many=True, context={"request": request}).data,
-        "likes",
-        f"{author.fqid}/liked",
-        author.get_web(),
-    )
-
+        return Response(payload, status=status.HTTP_201_CREATED)
 
 # ---------------------------------------------------------------------------- #
 #                           Author like list by FQID                           #
@@ -766,3 +789,99 @@ def like_fqid(request: Request, like_fqid: str):
     verify_entry_read_access_or_error(entry, request, user_knows_url=False)
 
     return Response(LikeSerializer(like, context={"request": request}).data)
+
+# ---------------------------------------------------------------------------- #
+#                           Single like by object FQID                         #
+#                                     (GET)                                    #
+# ---------------------------------------------------------------------------- #
+@extend_schema(
+    tags=["Likes"],
+    summary="Get a like object of an author on an object (by fqid) or delete that like object",
+    description=(
+        "Return a single like object if the author has liked the object identified by an fqid, or return 204 if the object was deleted."
+        "How to use: GET http://127.0.0.1:8000/api/authors/{AUTHOR_SERIAL}/liked/{OBJECT_FQID}"
+        "Example usage: GET http://127.0.0.1:8000/api/authors/1/liked/http://127.0.0.1:8000/api/authors/2/entries/1"
+    ),
+    parameters=[OpenApiParameter("author_serial", OpenApiTypes.INT, OpenApiParameter.PATH), OpenApiParameter("object_fqid", OpenApiTypes.STR, OpenApiParameter.PATH)],
+    responses={
+        200: OpenApiResponse(
+            response=OpenApiTypes.OBJECT,
+            description="Like object",
+            examples=[
+                OpenApiExample(
+                    "Like by object FQID",
+                    value={
+                        "type": "like",
+                        "author": {
+                            "type": "author",
+                            "id": "http://127.0.0.1:8000/api/authors/5",
+                            "host": "http://127.0.0.1:8000/api/",
+                            "displayName": "User 5",
+                            "github": "https://github.com/user5",
+                            "profileImage": "http://127.0.0.1:8000/https%3A/i.pravatar.cc/150%3Fimg%3D5",
+                            "web": "http://127.0.0.1:8000/authors/user5/",
+                        },
+                        "published": "2025-11-03T19:04:58.964869Z",
+                        "id": "http://127.0.0.1:8000/api/authors/5/liked/450",
+                        "object": "http://127.0.0.1:8000/api/authors/8/commented/33",
+                    },
+                    response_only=True,
+                )
+            ],
+        ),
+        204: OpenApiResponse(
+            response=OpenApiTypes.OBJECT,
+            description="Either the author has not liked that object or it was successfully deleted",
+            examples=[OpenApiExample("No content", value="", response_only=True)]
+        ),
+        400: OpenApiResponse(
+            response=OpenApiTypes.OBJECT,
+            description="Invalid like (missing content_object)",
+            examples=[
+                OpenApiExample("Bad like", value={"status": "bad like object"}, response_only=True)
+            ],
+        ),
+        401: OpenApiResponse(
+            response=OpenApiTypes.OBJECT,
+            description="Authentication required",
+            examples=[
+                OpenApiExample(
+                    "Unauthenticated",
+                    value={"detail": "Authentication credentials were not provided."},
+                    response_only=True,
+                )
+            ],
+        ),
+        404: OpenApiResponse(
+            response=OpenApiTypes.OBJECT,
+            description="Like not found",
+            examples=[
+                OpenApiExample(
+                    "Not found",
+                    value={"detail": "No Like matches the given query."},
+                    response_only=True,
+                )
+            ],
+        ),
+    },
+)
+@api_view(["GET", "DELETE"])
+@authentication_classes([SessionAuthentication])
+@permission_classes([AllowAny])
+def like_object_fqid(request: Request, author_serial: int, object_fqid: str):
+    author = get_object_or_404(Author, pk=author_serial)
+    like = Like.objects.filter(author=author, object=object_fqid).first()
+    if not like:
+        return Response(status=status.HTTP_204_NO_CONTENT)
+    
+    if request.method == "GET":
+        if like.object_type == ContentType.objects.get_for_model(Comment):
+            entry = like.content_object.entry
+        else:
+            entry = like.content_object
+
+        verify_entry_read_access_or_error(entry, request, user_knows_url=True)
+        return Response(LikeSerializer(like, context={"request": request}).data)
+    else:
+        like.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)

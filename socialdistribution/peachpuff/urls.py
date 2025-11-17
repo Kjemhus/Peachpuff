@@ -1,6 +1,6 @@
 from django.urls import path
 
-from .apis import author_api, comment_api, entry_api, follower_api, inbox_api, like_api
+from .apis import author_api, comment_api, entry_api, follower_api, inbox_api, like_api, node_api
 from .views import admin_views, auth_views, entry_views, follower_views, profile_views, stream_views
 
 urlpatterns = [
@@ -10,10 +10,6 @@ urlpatterns = [
     path('login/', auth_views.login_view, name='login'),
     path('logout/', auth_views.logout_view, name='logout'),
     path('register/', auth_views.register, name='register'),
-    path('entry/<path:fqid>/like', entry_views.like_entry, name='like_entry'),
-    path('comment/<path:fqid>/like', entry_views.like_comment, name='like_comment'),
-    path('entry/<path:fqid>/comment', entry_views.comment_entry, name='comment_entry'),
-    path('entry/<path:fqid>/comments', entry_views.entry_comments, name='entry_comments'),
     path('entry/<int:entry_id>/edit', entry_views.edit_entry, name='edit_entry'),
     path('entry/<int:entry_id>/delete', entry_views.delete_entry, name='delete_entry'),
     path('authors/<int:author_serial>/entries/<int:entry_serial>', entry_views.entry_view, name='entry_view'),
@@ -57,6 +53,7 @@ urlpatterns = [
     path('api/authors/<int:author_serial>/entries/<int:entry_serial>/comments', comment_api.comments_serial, name='comments_serial'),
     path('api/authors/<int:author_serial>/entries/<int:ENTRY_SERIAL>', entry_api.handle_author_entry, name='author_entry'),
     path('api/authors/<int:author_serial>/liked/<int:like_serial>', like_api.like_serial, name='like_serial'),
+    path('api/authors/<int:author_serial>/liked/<path:object_fqid>', like_api.like_object_fqid, name='like_object_fqid'),
     path('api/authors/<int:author_serial>/followers', follower_api.follower_list, name='follower-list'),
     path('api/authors/<int:author_serial>/inbox', inbox_api.inbox, name='inbox'),
     path('api/authors/<int:author_serial>/commented', comment_api.commented_author_serial, name='commented_author_serial'),
@@ -79,12 +76,15 @@ urlpatterns = [
     path('api/commented/<path:comment_fqid>', comment_api.commented_fqid, name='commented_fqid'),
 
     path('api/liked/<path:like_fqid>', like_api.like_fqid, name='like_fqid'),
+
+    path('api/nodes', node_api.add_node, name='add_node'),
     
     # Admin Panel
     path('admin-panel/author/<str:username>/edit/', admin_views.admin_edit_author, name='admin_edit_author'),
     path('admin-panel/author/<str:username>/delete/', admin_views.admin_delete_author, name='admin_delete_author'),
     path('admin-panel/author/create/', admin_views.admin_create_author, name='admin_create_author'),
     path('admin-panel/verify/', admin_views.admin_verify_authors, name='admin_verify_authors'),
+    path('admin-panel/node/add', admin_views.admin_add_node, name='admin_add_node'),
     path('admin-panel/', admin_views.admin_panel, name='admin_panel'),
 
     

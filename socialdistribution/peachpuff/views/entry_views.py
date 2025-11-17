@@ -6,8 +6,11 @@ from django.contrib.contenttypes.models import ContentType
 from django.db.utils import IntegrityError
 from django.http import HttpResponse, JsonResponse, FileResponse
 from django.shortcuts import render, redirect, get_object_or_404
+from rest_framework.request import Request
 
+from ..apis.utils import send_entry_to_remote_followers
 from ..models import Author, Entry, Comment, Like
+from ..serializers import EntrySerializer
 from .utils import login_required_401
 
 
@@ -51,6 +54,11 @@ def create(request):
             deleted=False,
         )
         entry.save(base_url=f"{request.scheme}://{request.get_host()}")
+
+        # Send entry to inbox of all remote followers
+        drf_request = Request(request) # Convert Django request to DRF request so serializer pagination works
+        payload = EntrySerializer(entry, context={"request": drf_request}).data
+        send_entry_to_remote_followers(author, entry, payload)
 
         return redirect("stream")
 
@@ -168,6 +176,12 @@ def edit_entry(request, entry_id):
 
         # updated_at entry attribute auto-updates on save because of auto_now=True
         entry.save()
+
+        # Send updated entry to inbox of all remote followers
+        drf_request = Request(request) # Convert Django request to DRF request so serializer pagination works
+        payload = EntrySerializer(entry, context={"request": drf_request}).data
+        send_entry_to_remote_followers(entry.author, entry, payload, is_update=True)
+
         return redirect("profile", username=entry.author.user.username)
 
     return render(request, "edit_entry.html", {"entry": entry})
@@ -186,107 +200,10 @@ def delete_entry(request, entry_id):
     entry.deleted = True
     entry.visibility = "DELETED"
     entry.save()
+    
+    # Send deleted entry update to inbox of all remote followers
+    drf_request = Request(request) # Convert Django request to DRF request so serializer pagination works
+    payload = EntrySerializer(entry, context={"request": drf_request}).data
+    send_entry_to_remote_followers(entry.author, entry, payload, is_update=True)
 
     return redirect("profile", username=entry.author.user.username)
-
-
-@login_required_401
-def like_entry(request, fqid: str):
-    if request.method != "POST":
-        return HttpResponse(status=405)
-
-    entry = get_object_or_404(Entry, fqid=fqid)
-    author = get_object_or_404(Author, user=request.user)
-    action_like = request.POST.get("like") == "true"
-    if action_like:
-        like = Like(
-            author=author, object=entry.fqid, object_type=ContentType.objects.get_for_model(Entry)
-        )
-        try:
-            like.save(base_url=f"{request.scheme}://{request.get_host()}")
-        except IntegrityError:  # already liked
-            return HttpResponse(status=409)
-    else:
-        Like.objects.filter(author=author, object=entry.fqid).delete()
-
-    return JsonResponse({"like_count": Like.objects.filter(object=entry.fqid).count()}, status=200)
-
-
-def get_comments_info(author, entry):
-    comments = []
-    for comment_obj in entry.comment_set.all().order_by("-published"):
-        comments.append(
-            {
-                "comment": comment_obj,
-                "like_count": Like.objects.filter(object=comment_obj.fqid).count(),
-                "liked": False if author is None else author.has_liked_object(comment_obj.fqid),
-            }
-        )
-    return comments
-
-
-def entry_comments(request, fqid: str):
-    if request.method != "GET":
-        return HttpResponse(status=405)
-
-    entry = get_object_or_404(Entry, fqid=fqid)
-
-    if not request.user.is_authenticated and entry.visibility != "PUBLIC":
-        return HttpResponse(status=401)
-
-    author = get_object_or_404(Author, user=request.user) if request.user.is_authenticated else None
-
-    return render(request, "comments.html", {"comments": get_comments_info(author, entry)})
-
-
-@login_required_401
-def comment_entry(request, fqid: str):
-    if request.method != "POST":
-        return HttpResponse(status=405)
-    entry = get_object_or_404(Entry, fqid=fqid)
-    author = get_object_or_404(Author, user=request.user)
-
-    comment = Comment(
-        author=author,
-        entry=entry,
-        content_type=request.POST.get("content_type"),
-        content=request.POST.get("content"),
-    )
-    comment.save(base_url=f"{request.scheme}://{request.get_host()}")
-
-    comments = get_comments_info(author, entry)
-    return JsonResponse(
-        {
-            "html": render(request, "comments.html", {"comments": comments}).content.decode(
-                "utf-8"
-            ),
-            "comment_count": len(comments),
-        },
-        status=200,
-    )
-
-
-@login_required_401
-def like_comment(request, fqid: str):
-    if request.method != "POST":
-        return HttpResponse(status=405)
-
-    comment = get_object_or_404(Comment, fqid=fqid)
-    author = get_object_or_404(Author, user=request.user)
-    action_like = request.POST.get("like") == "true"
-    if action_like:
-        like = Like(
-            author=author,
-            object=comment.fqid,
-            object_type=ContentType.objects.get_for_model(Comment),
-        )
-        try:
-            like.save(base_url=f"{request.scheme}://{request.get_host()}")
-        except IntegrityError:  # already liked
-            return HttpResponse(status=409)
-    else:
-        Like.objects.filter(author=author, object=comment.fqid).delete()
-
-    return JsonResponse(
-        {"like_count": Like.objects.filter(object=comment.fqid).count()}, status=200
-    )

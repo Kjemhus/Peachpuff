@@ -1,5 +1,6 @@
 {
   "devDependencies": {
+    "dayjs": "^1.11.19",
     "esbuild": "^0.25.11",
     "marked": "^16.4.1"
   },

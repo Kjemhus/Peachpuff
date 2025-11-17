@@ -37,8 +37,16 @@
                         </form>
                     </li>
                 {% elif menu_type == "stream" %}
-                    <li><a href="{% url 'profile' entry.author.user.username %}">👤 View this user</a></li>
+                    {% if entry.author.user %}
+                        <!-- Local author: link to profile on our node -->
+                        <li><a href="{% url 'profile' entry.author.user.username %}">👤 View this user</a></li>
+                    {% else %}
+                        <!-- Remote author: link to profile on their node (opens in new tab) -->
+                        <li><a href="{{ entry.author.web }}" target="_blank" rel="noopener noreferrer">👤 View remote profile</a></li>
+                    {% endif %}
+
                     <li><a href="{% url 'entry_view' entry.author.id entry.id %}">📄 View this post</a></li>
+                    
                 {% endif %}
             </ul>
         </details>

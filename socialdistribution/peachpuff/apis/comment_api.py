@@ -40,7 +40,7 @@ from drf_spectacular.utils import extend_schema, OpenApiParameter, OpenApiExampl
 
 from ..models import Author, Entry, Comment
 from ..serializers import StandardResultsSetPagination, CommentSerializer
-from .utils import verify_entry_read_access_or_error
+from .utils import verify_entry_read_access_or_error, send_to_inbox
 
 
 # ---------------------------------------------------------------------------- #
@@ -369,11 +369,13 @@ def commented_author_serial(request: Request, author_serial: int):
         if not serializer.is_valid():
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
         comment = serializer.save()
+        payload = CommentSerializer(comment, context={"request": request}).data
+        
+        # send comment to inbox if entry is not from this node
+        if not entry.author.user:
+            send_to_inbox(entry.author, payload)
 
-        return Response(
-                CommentSerializer(comment, context={"request": request}).data,
-                status=status.HTTP_201_CREATED,
-            )
+        return Response(payload, status=status.HTTP_201_CREATED)
 
 # ---------------------------------------------------------------------------- #
 #                          Author comment list by FQID                         #
