@@ -240,9 +240,7 @@ def admin_add_node(request):
             errors = response.json()
             if "url" in errors:
                 if "A node with this URL already exists" in errors["url"] or "foreign node with this url already exists." in errors["url"]:
-                    messages.success(request, "Success, but " + errors["url"][0])
-                    user = User.objects.create_user(username=username, password=password)
-                    ForeignNode.objects.create(url=url, user=user, username=username, password=password)
+                    messages.error(request, errors["url"][0] + ". Re-adding would cause synchronization issues, assume dead")
                     return render(request, "admin_add_node.html")
                 else:
                     messages.error(request, errors["url"][0])
