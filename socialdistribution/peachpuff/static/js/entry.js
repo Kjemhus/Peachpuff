@@ -157,12 +157,20 @@ async function loadComments(page, entryEl, entryFqid, csrfToken) {
             const commentsData = await response.json();
             const container = document.createElement('div');
             container.classList.add('comment-list');
+            container.dataset.pageNumber = commentsData.page_number;
             container.innerHTML = `
             <div class="comment-editor">
                 <textarea class="comment-input" placeholder="Add a comment..."></textarea>
                 <button class="comment-submit-btn">Post</button>
             </div>`;
             container.innerHTML += await Promise.all(commentsData.src.map(async (comment) => await createCommentDOM(comment))).then(comments => comments.join(''));
+            const nPages = Math.ceil(commentsData.count / commentsData.size);
+            container.innerHTML += `
+            <div class="pagination-controls">
+                <button class="prev-btn" ${commentsData.page_number === 1 ? 'disabled' : ''}>Previous</button>
+                <span class="page-info">${commentsData.page_number}/${nPages}</span>
+                <button class="next-btn" ${commentsData.page_number === nPages ? 'disabled' : ''}>Next</button>
+            </div>`;
             entryEl.querySelector('.comments-shares').innerText = `${commentsData.count} comments`;
             return container;
         } 
@@ -173,6 +181,12 @@ async function loadComments(page, entryEl, entryFqid, csrfToken) {
 }
 
 async function initCommentSection(entryEl, entryFqid, csrfToken) {
+    const refresh = async function(pageNumber) {
+        const comments = await loadComments(pageNumber, entryEl, entryFqid, csrfToken);
+        commentList.replaceWith(comments)
+        initCommentSection(entryEl, entryFqid, csrfToken);
+    };
+
     const commentList = entryEl.querySelector('.comment-list');
     const commentInput = commentList.querySelector('.comment-input');
     const commentPostBtn = commentList.querySelector('.comment-submit-btn');
@@ -191,10 +205,19 @@ async function initCommentSection(entryEl, entryFqid, csrfToken) {
         });
         if (response.ok) {
             commentInput.value = '';
-            const comments = await loadComments(1, entryEl, entryFqid, csrfToken);
-            commentList.replaceWith(comments)
-            initCommentSection(entryEl, entryFqid, csrfToken);
+            refresh(1);
         }
+    });
+
+    const pageNumber = parseInt(commentList.dataset.pageNumber);
+    const prevBtn = commentList.querySelector('.prev-btn');
+    const nextBtn = commentList.querySelector('.next-btn');
+    prevBtn.addEventListener('click', async () => {
+        refresh(pageNumber - 1);
+    });
+
+    nextBtn.addEventListener('click', async() => {
+        refresh(pageNumber + 1);
     });
 
     initLikeButtons('.comment-like-btn', csrfToken, 'comment', (btn) => btn.closest('.comment-actions').querySelector('.comment-likes'), (count) => `${count}`);
