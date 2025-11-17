@@ -43,8 +43,13 @@ def send_to_inbox(remote_author: Author, payload: dict):
 
     inbox_url = get_inbox_url(remote_author)
 
+    # Strip trailing 'api' from remote_author.host
+    remote_host = remote_author.host.rstrip("/")
+    if remote_host.endswith("/api"):
+        remote_host = remote_host[:-4]
+
     # Get the ForeignNode that the given remote author is from
-    foreign_node = ForeignNode.objects.filter(url__icontains=remote_author.host).first()
+    foreign_node = ForeignNode.objects.filter(url__icontains=remote_host).first()
     if not foreign_node:
         print(
             f"Failed to POST to inbox '{inbox_url}' | ForeignNode credentials not found for host {remote_author.host}"
