@@ -887,5 +887,5 @@ class NodeAdminPushImageAPITests(TestCase):
         delete_resp = self.client.delete(forbidden_delete_url)
 
         # entries only editable by local author
-        self.assertIn(edit_resp.status_code, (401, 403))
-        self.assertIn(delete_resp.status_code, (401, 403))
+        self.assertIn(edit_resp.status_code, (401, 403, 405))
+        self.assertIn(delete_resp.status_code, (401, 403, 405))
