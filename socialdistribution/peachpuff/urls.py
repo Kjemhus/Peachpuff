@@ -85,6 +85,7 @@ urlpatterns = [
     path('admin-panel/author/create/', admin_views.admin_create_author, name='admin_create_author'),
     path('admin-panel/verify/', admin_views.admin_verify_authors, name='admin_verify_authors'),
     path('admin-panel/node/add', admin_views.admin_add_node, name='admin_add_node'),
+    path('admin-panel/node/<path:url>/delete', admin_views.admin_delete_node, name='admin_delete_node'),
     path('admin-panel/', admin_views.admin_panel, name='admin_panel'),
 
     

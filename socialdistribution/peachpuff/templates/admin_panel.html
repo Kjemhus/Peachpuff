@@ -7,6 +7,17 @@
 
 {% block content %}
 <div class="admin-container">
+    {% if messages %}
+        <div class="messages">
+            {% for message in messages %}
+                <div class="message message-{{ message.tags }}">
+                    {{ message }}
+                </div>
+            {% endfor %}
+        </div>
+    {% endif %}
+
+
     <div class="admin-header">
         <h1>Node Management</h1>
         <div class="manage-btns" >
@@ -29,6 +40,7 @@
                     <th>url</th>
                     <th>login username</th>
                     <th>login password</th>
+                    <th></th>
                 </tr>
             </thead>
             <tbody>
@@ -37,6 +49,19 @@
                     <td><strong>{{ node.url }}</strong> </td>
                     <td>{{ node.username }}</td>
                     <td>{{ node.password }}</td>
+                    <td>
+                        <form method="POST" action="{% url 'admin_delete_node' node.url %}" style="display: inline;" onsubmit="return confirm('Are you sure you want to delete {{ node.url }}? This action cannot be undone.');">
+                            {% csrf_token %}
+                            <button type="submit" class="btn-action btn-delete" title="Delete">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M3 6h18"/>
+                                    <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/>
+                                    <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>
+                                </svg>
+                            </button>
+                        </form>
+                    </td>
+
                 {% empty %}
                 <tr>
                     <td colspan="7" class="text-center">No nodes found.</td>
@@ -66,16 +91,6 @@
             </a>
         </div>
     </div>
-
-    {% if messages %}
-        <div class="messages">
-            {% for message in messages %}
-                <div class="message message-{{ message.tags }}">
-                    {{ message }}
-                </div>
-            {% endfor %}
-        </div>
-    {% endif %}
 
     <div class="admin-card">
         <table class="author-table">

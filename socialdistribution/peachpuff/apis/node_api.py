@@ -136,9 +136,11 @@ class NodeView(APIView):
             node = ForeignNode.objects.get(url=url)
         except ForeignNode.DoesNotExist:
             return Response({"detail": "Node not found"}, status=status.HTTP_404_NOT_FOUND)
-        if node.user != request.user:
+        print(node.user.username)
+        print(request.user.username)
+        if node.user.username != request.user.username:
             return Response({"detail": "You are not the owner"}, status=status.HTTP_403_FORBIDDEN)
 
-        node.delete()
         node.user.delete()
+        node.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
