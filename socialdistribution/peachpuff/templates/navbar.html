@@ -50,12 +50,16 @@
             
             <div class="nav-user">
                 {% if user.is_authenticated %}
-                    <div class="user-menu">
-                        <button class="user-button">
-                            <div class="user-avatar">{{ user.username|first|upper }}</div>
-                            <span class="user-name">{{ user.username }}</span>
-                        </button>
-                    </div>
+                    <a id="search-remote-btn" class="nav-link search-remote-link">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"
+                            fill="none" stroke="currentColor" stroke-width="2.25"
+                            stroke-linecap="round" stroke-linejoin="round"
+                            class="lucide lucide-search">
+                            <circle cx="11" cy="11" r="8"/>
+                            <path d="m21 21-4.3-4.3"/>
+                        </svg>
+                        <span>Search</span>
+                    </a>
                 {% else %}
                     <a href="{% url 'login' %}" class="btn-login">Login</a>
                 {% endif %}
@@ -70,6 +74,22 @@
         {% block content %}
         {% endblock %}
     </main>
+
+    <script>
+    document.addEventListener("DOMContentLoaded", () => {
+        const btn = document.getElementById("search-remote-btn");
+        if (!btn) return;
+
+        btn.addEventListener("click", (e) => {
+            e.preventDefault();  
+            const fqid = prompt("Enter the remote author's full FQID URL:");
+            if (!fqid) return;
+
+            const encoded = encodeURIComponent(fqid);
+            window.location.href = `/authors/${encoded}/`;
+        });
+    });
+    </script>
 
     {% block extra_js %}{% endblock %}
 </body>
