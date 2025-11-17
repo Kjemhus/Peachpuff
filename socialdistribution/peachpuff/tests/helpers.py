@@ -1,6 +1,9 @@
 # peachpuff/tests/helpers.py
+import base64
+
 from django.test import RequestFactory
 from peachpuff.models import Author
+
 
 def get_test_base_url():
     """
@@ -24,3 +27,11 @@ def make_author(user, display_name=None, github_url=None):
     author.fqid = f"{base_url}/api/authors/{user.username}"
     author.save()
     return author
+
+
+def basic_auth(username, password):
+    """
+    
+    """
+    token = base64.b64encode(f"{username}:{password}".encode()).decode()
+    return {"HTTP_AUTHORIZATION": f"Basic {token}"}
