@@ -17,7 +17,7 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.serializers import ValidationError
 
-from ..models import Author, Like, Entry, Comment, Follow
+from ..models import Author, Like, Entry, Comment, Follow, ForeignNode
 from ..serializers import AuthorSerializer, EntrySerializer, CommentSerializer, LikeSerializer
 
 @api_view(["POST"])
@@ -28,6 +28,16 @@ def inbox(request: Request, author_serial: int):
     if not local_author.user:
         return Response(data={"error": f"Author is from node {local_author.host}"}, status=status.HTTP_404_NOT_FOUND)
     
+    # Ensure the request is from  a registered foreign node
+    try:
+        foreign_node = ForeignNode.objects.get(user=request.user)
+    except ForeignNode.DoesNotExist:
+        return Response(
+            data={"error": "Only registered foreign nodes can post to this inbox"}, 
+            status=status.HTTP_403_FORBIDDEN
+        )
+    
+    # Validate object type
     type = request.data.get('type')
     if not type:
         return Response(data={"error": "Type is required"}, status=status.HTTP_400_BAD_REQUEST)
