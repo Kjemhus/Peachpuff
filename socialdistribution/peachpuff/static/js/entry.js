@@ -32,11 +32,11 @@ function initLikeButtons(selector, csrfToken, type, likesElementGetter, likesEle
             if (likesEl) {
                 let url;
                 if (type === 'entry') {
-                    url = `${fqid}/likes?`;
+                    url = `/api/authors/${btn.dataset.authorSerial}/entries/${btn.dataset.serial}/likes?`;
                 }
                 else {
-                    const entryFqid = btn.closest('.post-card')?.querySelector('.comment-btn')?.dataset.fqid;
-                    url = `${entryFqid}/comments/${encodeURIComponent(fqid)}/likes?`;
+                    const data = btn.closest('.post-card')?.querySelector('.comment-btn')?.dataset;
+                    url = `/api/authors/${data.authorSerial}/entries/${data.serial}/comments/${encodeURIComponent(fqid)}/likes?`;
                 }
                 const response = await fetch(url + new URLSearchParams({'size': 1}), {
                     method: 'GET',
@@ -168,7 +168,7 @@ async function createCommentDOM(comment, csrfToken) {
     const authorSerial = document.getElementById('author-serial');
     let liked = false;
     if (authorSerial) {
-        liked = (await fetch(`/api/authors/${document.getElementById('author-serial').value}/liked/${comment.id}`, {
+        liked = (await fetch(`/api/authors/${document.getElementById('author-serial').value}/liked/${encodeURIComponent(comment.id)}`, {
                     method: 'GET',
                     headers: {
                         'X-CSRFToken': csrfToken
