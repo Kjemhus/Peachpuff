@@ -40,12 +40,8 @@ class InboxEntryAPITests(APITestCase):
         self.inbox_url = f"/api/authors/{self.local_author.id}/inbox"
 
 
-    def test_incoming_entry_inbox_200(self):
+    def test_inbox_incoming_valid_entry_200(self):
         """
-        Posting User Story 2:
-            As an author, I want my node to send my entries to my remote followers
-            and friends, so that remote authors following me can see them.
-
         API endpoints:
             POST /api/authors/{author_id}/inbox
     
@@ -86,4 +82,171 @@ class InboxEntryAPITests(APITestCase):
         self.assertEqual(entry.visibility, "PUBLIC")
         self.assertEqual(entry.content, "Winter is coming.")
 
+
+    def test_inbox_incoming_entry_update_200(self):
+        """
+        API endpoints:
+            POST /api/authors/{author_id}/inbox
+    
+        Expectation:
+            200 - entry is updated
+        """
+
+        # Create a known foreign node
+        foreign_user = User.objects.create_user(
+            username="winterfell",
+            password="Direwolf123"
+        )
+        ForeignNode.objects.create(
+            user=foreign_user,
+            url="http://winterfell-node",
+            username="winterfell",
+            password="Direwolf123"
+        )
+
+        # Send initial entry
+        response1 = self.client.post(
+            self.inbox_url,
+            self.entry_payload,
+            format="json",
+            **basic_auth("winterfell", "Direwolf123"),
+        )
+        self.assertEqual(response1.status_code, 200)
+
+        # Fetch created entry
+        remote_author = Author.objects.get(display_name="Jon Snow", user__isnull=True)
+        entry = Entry.objects.get(fqid=self.entry_payload["id"])
+        original_id = entry.id
+
+        # Send updated entry
+        updated_payload = self.entry_payload.copy()
+        updated_payload["title"] = "Updated Raven from Winterfell"
+        updated_payload["content"] = "Winter is still coming."
+        updated_payload["description"] = "The North STILL Remembers"
+
+        response2 = self.client.post(
+            self.inbox_url,
+            updated_payload,
+            format="json",
+            **basic_auth("winterfell", "Direwolf123"),
+        )
+        self.assertEqual(response2.status_code, 200)
+
+        # Ensure the update applied
+        entry.refresh_from_db()
+        self.assertEqual(entry.title, "Updated Raven from Winterfell")
+        self.assertEqual(entry.content, "Winter is still coming.")
+        self.assertEqual(entry.description, "The North STILL Remembers")
+
+        # Ensure no new entry was created
+        self.assertEqual(Entry.objects.filter(fqid=self.entry_payload["id"]).count(),1)
+        self.assertEqual(entry.id, original_id)
+
+
+    def test_inbox_entry_missing_type_400(self):
+        """
+        API endpoints:
+            POST /api/authors/{author_id}/inbox
+    
+        Expectation:
+            400 - requests without type field are rejected
+        """
+
+        pass  
+
+
+    def test_inbox_entry_invalid_data_400(self):
+        """
+        API endpoints:
+            POST /api/authors/{author_id}/inbox
+    
+        Expectation:
+            400 - requests with invalid entry fields are rejected
+        """
+
+        pass  
+
+
+    def test_inbox_incoming_entry_no_auth_401(self):
+        """
+        API endpoints:
+            POST /api/authors/{author_id}/inbox
+    
+        Expectation:
+            401 - unauthenticated requests are rejected
+        """
+
+ 
+        pass  
+
+
+    def test_inbox_invalid_credentials_401(self):
+        """
+        API endpoints:
+            POST /api/authors/{author_id}/inbox
+    
+        Expectation:
+            401 - requests from a known foreign node with the wrong username/password are rejected
+        """
+
+ 
+        pass 
+
+
+    def test_inbox_unknown_node_403(self):
+        """
+        API endpoints:
+            POST /api/authors/{author_id}/inbox
+    
+        Expectation:
+            403 - inbox requests from an unknown foreign node are rejected
+        """
+
+ 
+        pass  
+
+
+
+    def test_inbox_remote_author_no_inbox_404(self):
+        """
+        API endpoints:
+            POST /api/authors/{author_id}/inbox
+    
+        Expectation:
+            404 - remote authors do not have an inbox
+        """
+
+        # Create a known foreign node
+        foreign_user = User.objects.create_user(
+            username="winterfell",
+            password="Direwolf123"
+        )
+        ForeignNode.objects.create(
+            user=foreign_user,
+            url="http://winterfell-node",
+            username="winterfell",
+            password="Direwolf123"
+        )
+
+        # Create a remote author (no associated user)
+        remote_author = Author(
+            display_name="White Walker",
+            host="http://beyond-the-wall/api/",
+            web="http://beyond-the-wall/authors/night_king",
+            profile_image=""
+        )
+        remote_author.save(base_url="http://beyond-the-wall")
+        remote_author_inbox_url = f"/api/authors/{remote_author.id}/inbox"
+
+        # Send POST request to the inbox
+        response = self.client.post(
+            remote_author_inbox_url, 
+            self.entry_payload, 
+            format="json", 
+            **basic_auth("winterfell", "Direwolf123"),
+        )
+        self.assertEqual(response.status_code, 404)
+
+        # Ensure our DB did not create an entry for this entry
+        self.assertFalse(Entry.objects.filter(author=remote_author).exists())
 
