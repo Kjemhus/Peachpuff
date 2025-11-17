@@ -131,13 +131,13 @@ def follower_list(request: Request, author_serial: int):
     Handles GET for the followers list.
     """
 
+    author = get_object_or_404(Author, pk=author_serial)
+
     if author.user != request.user:
         return Response(
             {"error": "Permission denied - cannot modify another author's followers"},
             status=status.HTTP_403_FORBIDDEN,
         )
-
-    author = get_object_or_404(Author, pk=author_serial)
 
     followers = Author.objects.filter(follows__following=author, follows__status="ACCEPTED")
 
@@ -286,6 +286,7 @@ def specific_follower(request: Request, author_serial: int, foreign_author_fqid:
             return Response(serializer.data, status=status.HTTP_200_OK)
 
         except Follow.DoesNotExist:
+            # or means that the status is simply not ACCEPTED
             # If the relationship does not exist, return 404
             return Response(status=status.HTTP_404_NOT_FOUND)
 
@@ -319,13 +320,23 @@ def specific_follower(request: Request, author_serial: int, foreign_author_fqid:
             )
 
     elif request.method == "DELETE":
-        # Remove FOREIGN_AUTHOR_FQID as a follower of AUTHOR_SERIAL
-        # To deny follow request or revoke follow request once it's already been accepted.
-        follow_rel = get_object_or_404(Follow, following=author, follower=foreign_author)
-        # changed from hard to soft delete, other validations in place should ensure the follow
-        follow_rel.status = "DECLINED" 
-        follow_rel.save()
- 
+        try:
+            # remove FOREIGN_AUTHOR_FQID as a follower of AUTHOR_SERIAL
+            follow_rel = get_object_or_404(Follow, following=author, follower=foreign_author)
+            # To deny follow request or revoke follow request once it's already been accepted.
+            
+            # You changed this from hard delete to soft delete
+            follow_rel.status = "DECLINED" # Or "REMOVED"
+            follow_rel.save()
+            
+            # THE FIX: Add the return statement
+            return Response(status=status.HTTP_204_NO_CONTENT)
+        except IntegrityError:
+            return Response(
+                {"detail": "Failed to update follow due to a database integrity issue."},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+    
 # ---------------------------------------------------------------------------- #
 #                            Following list by serial                          #
 #                                     (GET)                                    #
@@ -414,12 +425,15 @@ def specific_follower(request: Request, author_serial: int, foreign_author_fqid:
 )
 @api_view(["GET"])
 @authentication_classes([SessionAuthentication, BasicAuthentication])
-#  All requests must be authenticated for AUTHOR_SERIAL [local]
 @permission_classes([IsAuthenticated])
 def following_list(request: Request, author_serial: int):
     """
     Handles GET for the following list, does not need to be Author Serial.
     """
+    #  All requests must be authenticated for AUTHOR_SERIAL [local]
+    # Get author first before checking anything
+    author = get_object_or_404(Author, pk=author_serial)
+    
     # only local requests are allowed for PUT, DELETE and GET
     # this checks if you are remote node or local user. FOLLOWING is local ONLY.
     if isinstance(request.successful_authenticator, BasicAuthentication):
@@ -433,8 +447,7 @@ def following_list(request: Request, author_serial: int):
             status=status.HTTP_403_FORBIDDEN,
         )
 
-    author = get_object_or_404(Author, pk=author_serial)
-    following = Author.objects.filter(follows__follower=author, follows__status="ACCEPTED")
+    following = author.following
     serializer = AuthorSerializer(following, many=True, context={"request": request})
     return Response({"type": "following", "following": serializer.data})
 
@@ -619,12 +632,22 @@ def specific_following(request: Request, author_serial: int, foreign_author_fqid
             )
         
     elif request.method == "DELETE":
-        # Remove FOREIGN_AUTHOR_FQID as a follower of AUTHOR_SERIAL
-        # To deny follow request or revoke follow request once it's already been accepted.
-        follow_rel = get_object_or_404(Follow, following=author, follower=foreign_author)
-        # changed from hard to soft delete
-        follow_rel.status = "DECLINED" 
-        follow_rel.save()
+        try:
+            # Remove FOREIGN_AUTHOR_FQID as a following of AUTHOR_SERIAL
+            # To unfollow: author is the follower, foreign_author is the one being followed
+            follow_rel = get_object_or_404(Follow, following=foreign_author, follower=author)
+            # changed from hard to soft delete
+            follow_rel.status = "DECLINED" 
+            follow_rel.save()
+            
+            # THE FIX: Add the return statement
+            return Response(status=status.HTTP_204_NO_CONTENT)
+        
+        except IntegrityError:
+            return Response(
+                {"detail": "Failed to update follow due to a database integrity issue."},
+                status=status.HTTP_400_BAD_REQUEST
+            )
 
 
 # ---------------------------------------------------------------------------- #
@@ -766,7 +789,7 @@ def follow_request_list(request: Request, author_serial: int):
 
     #get the subsection of follow requests based on page and size
     page = paginator.paginate_queryset(
-            Author.objects.filter(follows__following=author, follows__status="REQUESTED"), request
+            Author.objects.filter(follows__following=author, follows__status="REQUESTED").order_by('pk'), request
     )
 
     main_author = AuthorSerializer(author, context={"request": request})

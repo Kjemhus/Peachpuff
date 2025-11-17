@@ -33,16 +33,17 @@ urlpatterns = [
 
     #This is for the followers and friends drop down hover box buttons, unfollow and unfriend
     path('remove_follower/<int:request_id>/', follower_views.remove_follower, name='remove_follower'),
-    
+
     # APIs
 
     # search by authors
 
     # followers
     path('api/authors/<int:author_serial>/followers/<path:foreign_author_fqid>', follower_api.specific_follower, name='specific-follower'),
-    path('api/authors/<int:author_serial>/followers/', follower_api.follower_list, name='follower-list'),
+    #this one already exists under # entries in this file
+    #path('api/authors/<int:author_serial>/followers', follower_api.follower_list, name='follower-list'),
     path('api/authors/<int:author_serial>/following/<path:foreign_author_fqid>', follower_api.specific_following, name='specific-following'),
-    path('api/authors/<int:author_serial>/following/', follower_api.following_list, name='following-list'),
+    path('api/authors/<int:author_serial>/following', follower_api.following_list, name='following-list'),
     path('api/authors/<int:author_serial>/follow_requests', follower_api.follow_request_list, name='follow-requests'),
 
     # commented
