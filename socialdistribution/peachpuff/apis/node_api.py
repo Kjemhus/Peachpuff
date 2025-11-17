@@ -74,7 +74,7 @@ class NodeView(APIView):
                 examples=[
                     OpenApiExample(
                         "Invalid URL",
-                        value={"url": ["URL must start with http://"]},
+                        value={"url": ["URL must start with http:// or https://"]},
                         response_only=True,
                     ),
                     OpenApiExample(
@@ -130,14 +130,12 @@ class NodeView(APIView):
         if not url:
             return Response({"detail": "No URL specified"}, status=status.HTTP_400_BAD_REQUEST)
         url = str(url)
-        if not url.startswith("http://"):
-            return Response({"detail": "URL must start with http://"}, status=status.HTTP_400_BAD_REQUEST)
+        if not url.startswith("http://") and not url.startswith("https://"):
+            return Response({"detail": "URL must start with http:// or https://"}, status=status.HTTP_400_BAD_REQUEST)
         try:
             node = ForeignNode.objects.get(url=url)
         except ForeignNode.DoesNotExist:
             return Response({"detail": "Node not found"}, status=status.HTTP_404_NOT_FOUND)
-        print(node.user.username)
-        print(request.user.username)
         if node.user.username != request.user.username:
             return Response({"detail": "You are not the owner"}, status=status.HTTP_403_FORBIDDEN)
 

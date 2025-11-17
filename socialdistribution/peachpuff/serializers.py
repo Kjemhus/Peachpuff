@@ -261,9 +261,6 @@ class NodeSerializer(serializers.ModelSerializer):
         fields = ['url', 'username', 'password']
 
     def validate_url(self, value):
-        # the URL base validator will check that it starts with this, but we want to not allow https
-        if not value.startswith("http://"):
-            raise serializers.ValidationError("URL must start with http://")
         if ForeignNode.objects.filter(url=value).exists():
             raise serializers.ValidationError("A node with this URL already exists")
         return value
