@@ -1,4 +1,6 @@
 # peachpuff/tests/helpers.py
+import base64
+
 from django.test import RequestFactory
 from peachpuff.models import Author, ForeignNode
 from django.contrib.auth.models import User
@@ -35,3 +37,11 @@ def make_foreign_node(url='http://remote-node-1', username='nodeuser1', password
     user = User.objects.create_user(username=username, password=password)
     node = ForeignNode.objects.create(url=url, user=user, username=username, password=password)
     return node
+
+
+def basic_auth(username, password):
+    """
+    
+    """
+    token = base64.b64encode(f"{username}:{password}".encode()).decode()
+    return {"HTTP_AUTHORIZATION": f"Basic {token}"}

@@ -57,6 +57,11 @@ def send_to_inbox(remote_author: Author, payload: dict):
 
     inbox_url = get_inbox_url(remote_author)
 
+    # Strip trailing 'api' from remote_author.host
+    remote_host = remote_author.host.rstrip("/")
+    if remote_host.endswith("/api"):
+        remote_host = remote_host[:-4]
+
     # Get the ForeignNode that the given remote author is from
     foreign_node = find_foreign_node_for_author_fqid(remote_author.fqid) or ForeignNode.objects.filter(url__icontains=remote_author.host).first()
     

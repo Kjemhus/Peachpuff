@@ -104,11 +104,12 @@ class AuthorAPITests(APITestCase):
     
         Expectation:
             200 - for authenticated user
-            403 - for unauthenticated user
         """
-        # Send GET request without authentication
-        response = self.client.get(self.url)
-        self.assertEqual(response.status_code, 403)
+
+        # NOTE: We don't require authentication for GET /api/authors/{author_id} anymore
+        # # Send GET request without authentication
+        # response = self.client.get(self.url)
+        # self.assertEqual(response.status_code, 403)
 
         # Send GET request with authentication
         self.client.login(username="eddard", password="WinterIsComing")
@@ -126,11 +127,12 @@ class AuthorAPITests(APITestCase):
     
         Expectation:
             200 - returns only public profile fields with their correct values
-            403 - for unauthenticated users
         """
-        # Send GET request without authentication
-        response = self.client.get(self.url)
-        self.assertEqual(response.status_code, 403)
+
+        # NOTE: We don't require authentication for GET /api/authors/{author_id} anymore
+        # # Send GET request without authentication
+        # response = self.client.get(self.url)
+        # self.assertEqual(response.status_code, 403)
 
         # Send GET request with authentication
         self.client.login(username="eddard", password="WinterIsComing")
