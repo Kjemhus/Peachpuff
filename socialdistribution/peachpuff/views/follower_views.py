@@ -87,9 +87,10 @@ def accept_request(request, request_id):
     # inorder to help me create a new element in the hover box of followers
     # --- NEW ---
     # Get info about the follower who was just accepted
+    follower = follow_request.follower
     new_follower_info = {
-        "id": follow_request.follower.id,
-        "name": follow_request.follower.user.username,
+        "id": follower.id,
+        "name": follower.user.username if follower.user else follower.display_name,
     }
     # --- END NEW ---
 
