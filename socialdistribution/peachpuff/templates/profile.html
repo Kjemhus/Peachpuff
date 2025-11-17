@@ -29,7 +29,7 @@
             {% endif %}
 
             <!-- Follow button (only show on other people's profiles, including remote authors) -->
-            {% if user.is_authenticated and (not author.user or user.username != author.user.username) %}
+            {% if user.is_authenticated %}{% if not author.user or user.username != author.user.username %}
             <button class="follow-btn {% if follow_status == 'ACCEPTED' %}following{% elif follow_status == 'REQUESTED' %}requested{% endif %}" 
                     id="follow-btn" 
                     data-author-id="{{ author.id }}">
@@ -41,7 +41,7 @@
                     Follow
                 {% endif %}
             </button>
-            {% endif %}
+            {% endif %}{% endif %}
         </div>
 
         <!-- Profile picture, display name, and username -->

@@ -6,7 +6,7 @@ from .views import admin_views, auth_views, entry_views, follower_views, profile
 urlpatterns = [
     path('create/', entry_views.create, name='create'),
     path('authors/<str:username>/edit/', profile_views.edit_profile, name='edit_profile'),
-    path('authors/<str:username>/', profile_views.profile, name='profile'),
+    path('authors/<path:username>/', profile_views.profile, name='profile'),
     path('login/', auth_views.login_view, name='login'),
     path('logout/', auth_views.logout_view, name='logout'),
     path('register/', auth_views.register, name='register'),
