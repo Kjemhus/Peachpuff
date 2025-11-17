@@ -76,7 +76,7 @@ class AuthorSerializer(BaseSerializer):
     host = serializers.URLField(help_text="The host base URL where this author is located (e.g. http://nodeaaaa/api/).")
     displayName = serializers.CharField(source="display_name", help_text="Human-readable display name for the author (used in UI).")
     github = serializers.CharField(source="github_url", help_text="The public Github URL for the author (optional).", required=False, allow_null=True, allow_blank=True)
-    profileImage = serializers.ImageField(source="profile_image", allow_null=True, required=False, help_text="URL of the author's profile image (recommended to be an absolute URL).")
+    profileImage = serializers.URLField(source="profile_image", allow_null=True, allow_blank=True, required=False, help_text="URL of the author's profile image (recommended to be an absolute URL).")
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
