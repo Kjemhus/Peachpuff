@@ -14,7 +14,7 @@ from rest_framework.decorators import api_view
 from rest_framework.request import Request
 from rest_framework.response import Response
 
-from drf_spectacular.utils import extend_schema, OpenApiExample, OpenApiResponse
+from drf_spectacular.utils import OpenApiParameter, extend_schema, OpenApiExample, OpenApiResponse
 from drf_spectacular.types import OpenApiTypes
 
 from ..serializers import NodeSerializer
@@ -24,16 +24,17 @@ from ..models import ForeignNode
 
 @extend_schema(
     tags=["Nodes"],
-    summary="Endpoint for adding nodes. Not authenticated.",
+    summary="Endpoint for adding or removing nodes",
     description=(
-        "POST: adds the incoming node to our foreign nodes.\n\n"
+        "POST: adds the incoming node to our foreign nodes. Not authenticated.\n\n"
         "When to use: when an admin for a different node wants to add our node.\n\n"
         "Why to use: so that the nodes can add each other without manually changing database on both nodes.\n\n"
-        "How to use: Send a POST request with our node URL, username, password.\n\n"
-        "Example usage: POST http://127.0.0.1:8000/api/nodes\n\n"
+        "DELETE: removes a certain URL. HTTP basic auth.\n\n"
+        "When to use: if an admin on Node A no longer wants to talk to this node, we requets that we get deleted from Node B\n\n"
+        "Why to use: so that we can ensure 2 nodes are fully up to date with the status of their communication.\n\n"
     ),
     request=NodeSerializer,
-     responses={
+    responses={
         201: OpenApiResponse(
             response=OpenApiTypes.OBJECT,
             description="Node successfully added",
@@ -48,6 +49,10 @@ from ..models import ForeignNode
                 )
             ],
         ),
+        204: OpenApiResponse(
+            description="Node successfully deleted"
+        ),
+        401: OpenApiResponse(description="Authentication required"),
         400: OpenApiResponse(
             response=OpenApiTypes.OBJECT,
             description="Validation error",
@@ -66,13 +71,29 @@ from ..models import ForeignNode
         )
     }
 )
-@api_view(["POST"])
+@extend_schema(
+    methods=["DELETE"],
+    request=None,
+    parameters=[
+        OpenApiParameter(
+            name="url",
+            type=OpenApiTypes.STR,
+            location=OpenApiParameter.QUERY,
+            description="URL to delete",
+            required=True,
+        )
+    ]
+)
+@api_view(["POST", "DELETE"])
 def add_node(request: Request):
-    serializer = NodeSerializer(data=request.data)
-    if serializer.is_valid():
-        serializer.save()
-        return Response(data=request.data,
-                        status=status.HTTP_201_CREATED)
-    else:
-        return Response(serializer.errors,
+    if request.method == "POST":
+        serializer = NodeSerializer(data=request.data)
+        if serializer.is_valid():
+            serializer.save()
+            return Response(data=request.data,
+                            status=status.HTTP_201_CREATED)
+        else:
+            return Response(serializer.errors,
                         status=status.HTTP_400_BAD_REQUEST)
+    else: # delete
+        pass
