@@ -19,7 +19,7 @@ from django.shortcuts import get_object_or_404
 from rest_framework import status
 from rest_framework.authentication import SessionAuthentication, BasicAuthentication
 from rest_framework.decorators import api_view, authentication_classes, permission_classes
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
 
@@ -130,7 +130,7 @@ from ..serializers import AuthorSerializer, StandardResultsSetPagination
 )
 @api_view(["GET", "PUT"])
 @authentication_classes([SessionAuthentication])
-@permission_classes([IsAuthenticated])
+@permission_classes([AllowAny])
 def author_serial(request: Request, author_serial: int):
     """
     GET: Retrieve local author's public profile.
@@ -144,6 +144,13 @@ def author_serial(request: Request, author_serial: int):
         return Response(serializer.data, status=status.HTTP_200_OK)
 
     elif request.method == "PUT":
+        # Ensure user is authenticated
+        if not request.user.is_authenticated:
+            return Response(
+                {"detail": "Authentication credentials were not provided."},
+                status=status.HTTP_401_UNAUTHORIZED,
+            )
+
         # Prevent users from updating another author's profile
         if request.user != author.user:
             return Response(
@@ -239,8 +246,8 @@ def author_serial(request: Request, author_serial: int):
     },
 )
 @api_view(["GET"])
-@authentication_classes([BasicAuthentication])
-@permission_classes([IsAuthenticated])
+@authentication_classes([])
+@permission_classes([AllowAny])
 def author_fqid(request: Request, author_fqid: str):
     """
     GET: Retrieve remote author's public profile.
