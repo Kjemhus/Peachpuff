@@ -2,6 +2,8 @@ from django.contrib.auth.decorators import login_required
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404
 from ..models import Author, Follow
+from ..serializers import AuthorSerializer
+from ..apis.utils import send_to_inbox
 
 
 @login_required
@@ -19,6 +21,29 @@ def follow_author(request, author_serial: int):
     if not created and follow.status == "DECLINED":
         follow.status = "REQUESTED"
         follow.save()
+
+    # If following a remote author, send follow request to their inbox
+    if author_to_follow.user is None:  # Remote author
+        # Serialize the follower (actor)
+        actor_serializer = AuthorSerializer(viewer, context={"request": request})
+
+        # Create follow payload
+        payload = {
+            "type": "follow",
+            "actor": actor_serializer.data,
+            "object": {
+                "id": author_to_follow.fqid
+            }
+        }
+
+        # Send to remote inbox
+        result = send_to_inbox(author_to_follow, payload)
+
+        # Optionally log or handle errors
+        if not result.get("ok"):
+            # Could log the error or return it to the user
+            # For now, we'll still return success locally even if remote fails
+            pass
 
     return JsonResponse(
         {
