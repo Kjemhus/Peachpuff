@@ -10,6 +10,7 @@
 {% block extra_js %}
 <script src="{% static 'markdown-renderer.min.js' %}"></script>
 <script src="{% static 'dayjs.min.js' %}"></script>
+<script src="{% static 'js/profile.js' %}"></script>
 <script src="{% static 'js/entry.js' %}"></script>
 {% endblock %}
 
@@ -52,11 +53,14 @@
                     <div class="profile-avatar-large">{{ author.display_name|first|upper }}</div>
                 {% endif %}
             <h3>{{ author.display_name }}</h3>
-            {% if author.user %}
-                <p>@{{ author.user.username }}</p>
-            {% else %}
-                <p class="remote-author-badge">Remote Author</p>
-            {% endif %}
+            <div class="author-id-row">
+                {% if author.user %}
+                    <p>@{{ author.user.username }}</p>
+                {% else %}
+                    <p class="remote-author-badge">Remote Author</p>
+                {% endif %}
+                <button id="copy-id-btn" data-fqid="{{ author.fqid }}">Copy ID</button>
+            </div>
         </div>
 
         <!-- Followers, Friends, Following, Requests  GitHub -->
@@ -141,6 +145,7 @@
 
         </div>
 
+        <script></script>
         <script>
             // Global CSRF token function
             function getCookie(name) {

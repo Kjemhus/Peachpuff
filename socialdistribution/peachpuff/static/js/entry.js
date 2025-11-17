@@ -217,7 +217,7 @@ async function loadComments(page, entryEl, entryFqid, csrfToken) {
             container.innerHTML += `
             <div class="pagination-controls">
                 <button class="prev-btn" ${commentsData.page_number === 1 ? 'disabled' : ''}>Previous</button>
-                <span class="page-info">${commentsData.page_number}/${nPages}</span>
+                <span class="page-info">${commentsData.count === 0 ? 0 : commentsData.page_number}/${nPages}</span>
                 <button class="next-btn" ${commentsData.page_number === nPages ? 'disabled' : ''}>Next</button>
             </div>`;
             entryEl.querySelector('.comments-shares').innerText = `${commentsData.count} comments`;
