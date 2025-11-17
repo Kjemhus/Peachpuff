@@ -171,8 +171,7 @@ class InboxEntryAPITests(APITestCase):
             password="Direwolf123",
         )
            # Ensure the Entry is saved and has an fqid
-        print(f"self.new_entry id: {new_entry.id}")
-        print(f"self.new_entry fqid: {new_entry.fqid}")
+        
         like_payload = {
             "type": "like",
             "author": {
