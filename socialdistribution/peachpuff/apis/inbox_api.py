@@ -28,7 +28,7 @@ def inbox(request: Request, author_serial: int):
     if not local_author.user:
         return Response(data={"error": f"Author is from node {local_author.host}"}, status=status.HTTP_404_NOT_FOUND)
     
-    # Ensure the request is from  a registered foreign node
+    # Ensure the request is from a registered foreign node
     try:
         foreign_node = ForeignNode.objects.get(user=request.user)
     except ForeignNode.DoesNotExist:
