@@ -16,10 +16,184 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.serializers import ValidationError
+from drf_spectacular.utils import extend_schema, OpenApiParameter, OpenApiExample, OpenApiResponse
+from drf_spectacular.types import OpenApiTypes
 
 from ..models import Author, Like, Entry, Comment, Follow, ForeignNode
 from ..serializers import AuthorSerializer, EntrySerializer, CommentSerializer, LikeSerializer
 
+# citation: the following Swagger API docs assisted by: prompt to OpenAI, GPT-5, "Can you help me write some Swagger documentation for our Inbox API endpoint based on this function..."), https://chatgpt.com/?model=auto, accessed/downloaded 17/11/2025
+@extend_schema(
+    tags=["Inbox"],
+    summary="Inbox: receive remote activity (entry, comment, like, follow, Accept, Reject)",
+    description=(
+        "Endpoint used by remote nodes to deliver inbox items for a local author.\n\n"
+        "This endpoint accepts POST requests from registered foreign nodes (Basic auth). The POST body\n"
+        "must include a `type` field whose value is one of: `entry`, `comment`, `like`, `follow`, `Accept`, `Reject`.\n\n"
+        "Behavior (high level):\n"
+        "- `entry`: create or update an Entry object (payload is an Entry object). The inbox stores the entry for the local author.\n"
+        "- `comment`: create or update a Comment object (payload is a Comment object).\n"
+        "- `like`: create or update a Like object (payload is a Like object).\n"
+        "- `follow`: create or update the remote author, then create a Follow object (follower -> local author) in `REQUESTED` state.\n"
+        "- `Accept` / `Reject`: notifications from a remote node indicating acceptance/rejection of a follow — updates existing Follow records.\n\n"
+        "Security: this endpoint uses HTTP Basic Authentication (each foreign node must have a corresponding ForeignNode row and use its credentials)."
+    ),
+    parameters=[
+        OpenApiParameter(
+            "author_serial",
+            OpenApiTypes.INT,
+            OpenApiParameter.PATH,
+            description="Local author numeric id whose inbox is targeted"
+        )
+    ],
+    request=OpenApiTypes.OBJECT,
+    examples=[
+        OpenApiExample(
+            "Entry example",
+            value={
+                "type": "entry",
+                "id": "http://remote.node/api/authors/12/entries/123",
+                "title": "A photo from remote node",
+                "description": "A short caption",
+                "contentType": "image/png;base64",
+                "content": "iVBORw0KGgoAAAANSUhEUgAA...",  # truncated base64
+                "author": {
+                    "type": "author",
+                    "id": "http://remote.node/api/authors/12",
+                    "host": "http://remote.node/api/",
+                    "displayName": "RemoteUser",
+                    "url": "http://remote.node/authors/remoteuser"
+                },
+                "visibility": "PUBLIC",
+                "published": "2025-11-16T12:34:56Z"
+            },
+            response_only=False,
+        ),
+        OpenApiExample(
+            "Comment example",
+            value={
+                "type": "comment",
+                "id": "http://remote.node/api/authors/12/commented/77",
+                "author": {
+                    "id": "http://remote.node/api/authors/12",
+                    "displayName": "RemoteUser"
+                },
+                "contentType": "text/plain",
+                "content": "Nice photo!",
+                "published": "2025-11-16T12:40:00Z",
+                "object": "http://local.node/api/authors/1/entries/83"
+            },
+            response_only=False,
+        ),
+        OpenApiExample(
+            "Like example",
+            value={
+                "type": "like",
+                "id": "http://remote.node/api/authors/12/liked/55",
+                "author": {
+                    "id": "http://remote.node/api/authors/12",
+                    "displayName": "RemoteUser"
+                },
+                "object": "http://local.node/api/authors/1/entries/83"
+            },
+            response_only=False,
+        ),
+        OpenApiExample(
+            "Follow request example",
+            value={
+                "type": "follow",
+                "actor": {
+                    "type": "author",
+                    "id": "http://remote.node/api/authors/12",
+                    "host": "http://remote.node/api/",
+                    "displayName": "RemoteUser"
+                },
+                "object": {
+                    "type": "author",
+                    "id": "http://local.node/api/authors/1",
+                    "host": "http://local.node/api/",
+                    "displayName": "LocalUser"
+                }
+            },
+            response_only=False,
+        ),
+        OpenApiExample(
+            "Accept (follow accepted) example",
+            value={
+                "type": "Accept",
+                "actor": {
+                    "type": "author",
+                    "id": "http://remote.node/api/authors/12",
+                    "displayName": "RemoteUser"
+                },
+                "object": {
+                    "type": "author",
+                    "id": "http://local.node/api/authors/1"
+                }
+            },
+            response_only=False,
+        ),
+        OpenApiExample(
+            "Reject (follow declined) example",
+            value={
+                "type": "Reject",
+                "actor": {
+                    "id": "http://remote.node/api/authors/12",
+                    "displayName": "RemoteUser"
+                },
+                "object": {
+                    "id": "http://local.node/api/authors/1"
+                }
+            },
+            response_only=False,
+        ),
+    ],
+    responses={
+        200: OpenApiResponse(
+            response=OpenApiTypes.OBJECT,
+            description="Success — the object was created/updated or the follow processed.",
+            examples=[
+                OpenApiExample("Entry received", value={"success": "The entry was received by the inbox"}, response_only=True),
+                OpenApiExample("Comment received", value={"success": "The comment was received by the inbox"}, response_only=True),
+                OpenApiExample("Like received", value={"success": "The like was received by the inbox"}, response_only=True),
+                OpenApiExample("Follow request received", value={"success": "The follow request was received by the inbox"}, response_only=True),
+                OpenApiExample("Accept received", value={"success": "The accept notification was received"}, response_only=True),
+                OpenApiExample("Reject received", value={"success": "The reject notification was received"}, response_only=True),
+            ],
+        ),
+        400: OpenApiResponse(
+            response=OpenApiTypes.OBJECT,
+            description="Bad request / validation error (missing fields, invalid payload).",
+            examples=[
+                OpenApiExample("Missing type", value={"error": "Type is required"}, response_only=True),
+                OpenApiExample("Invalid payload", value={"detail": "Field 'id' is required"}, response_only=True),
+            ],
+        ),
+        401: OpenApiResponse(
+            response=OpenApiTypes.OBJECT,
+            description="Unauthenticated (no or invalid credentials).",
+            examples=[
+                OpenApiExample("Unauthenticated", value={"detail": "Authentication credentials were not provided."}, response_only=True)
+            ],
+        ),
+        403: OpenApiResponse(
+            response=OpenApiTypes.OBJECT,
+            description="Forbidden — sender is not a registered foreign node or follow target mismatch.",
+            examples=[
+                OpenApiExample("Not registered node", value={"error": "Only registered foreign nodes can post to this inbox"}, response_only=True),
+                OpenApiExample("Follow target mismatch", value={"error": "Cannot send a follow request to another author's inbox"}, response_only=True),
+            ],
+        ),
+        404: OpenApiResponse(
+            response=OpenApiTypes.OBJECT,
+            description="Not found — e.g., the author is remote (not local) or follow record not found for Accept/Reject.",
+            examples=[
+                OpenApiExample("Author remote", value={"error": "Author is from node http://remote.node"}, response_only=True),
+                OpenApiExample("Follow not found", value={"error": "No follow request found"}, response_only=True),
+            ],
+        ),
+    },
+)
 @api_view(["POST"])
 @authentication_classes([BasicAuthentication])
 @permission_classes([IsAuthenticated])

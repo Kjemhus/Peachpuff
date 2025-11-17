@@ -36,8 +36,9 @@ from urllib.parse import unquote
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema, OpenApiParameter, OpenApiExample, OpenApiResponse
 
-from ..models import Author, Follow
+from ..models import Author, Follow, ForeignNode
 from ..serializers import AuthorSerializer, StandardResultsSetPagination
+from .utils import send_to_inbox
 
 from django.core.exceptions import ValidationError 
 from django.db import IntegrityError
@@ -154,9 +155,11 @@ def follower_list(request: Request, author_serial: int):
     tags=["Followers"],
     summary="Check, add, or remove a specific follower",
     description=(
-        "GET: Check whether FOREIGN_AUTHOR_FQID is an accepted follower of AUTHOR_SERIAL. Returns the follower author object if the relationship exists, otherwise 404.\n\n"
-        "PUT: Add the foreign author (by FQID) as an accepted follower of the local author. Only allowed for the local author (authentication required).\n\n"
-        "DELETE: Remove the foreign author as a follower of the local author. Same restrictions as PUT.\n\n"
+        "GET [local, remote]: Check whether FOREIGN_AUTHOR_FQID is an accepted follower of AUTHOR_SERIAL. Returns the follower author object if the relationship exists, otherwise 404.\n\n"
+        "- **Local GET**: Session-authenticated users can check any follower relationship for authors they have permission to view.\n"
+        "- **Remote GET**: Remote nodes (BasicAuth) can check if their own authors are followers of local authors. The authenticated foreign node can only query about authors from their own node.\n\n"
+        "PUT [local]: Add the foreign author (by FQID) as an accepted follower of the local author. Only allowed for the local author (session authentication required).\n\n"
+        "DELETE [local]: Remove the foreign author as a follower of the local author (soft delete - sets status to DECLINED). Same restrictions as PUT.\n\n"
         "Notes about foreign_author_fqid: The path parameter MUST be a percent-encoded full URL of the foreign author (example shown below).\n\n"
         "Examples of percent-encoded path:\n"
         "GET http://127.0.0.1:8000/api/authors/6/followers/http%3A%2F%2F127.0.0.1%3A8000%2Fapi%2Fauthors%2F1\n\n"
@@ -178,7 +181,7 @@ def follower_list(request: Request, author_serial: int):
     responses={
         200: OpenApiResponse(
             response=AuthorSerializer,
-            description="Return the follower author object when GET check succeeds.",
+            description="Return the follower author object when GET check succeeds (local or remote).",
             examples=[
                 OpenApiExample(
                     "Example GET follower exists (GET http://127.0.0.1:8000/api/authors/6/followers/http%3A%2F%2F127.0.0.1%3A8000%2Fapi%2Fauthors%2F1)",
@@ -201,7 +204,7 @@ def follower_list(request: Request, author_serial: int):
         ),
         401: OpenApiResponse(
             response=OpenApiTypes.OBJECT,
-            description="Authentication required for PUT/DELETE.",
+            description="Authentication required for all methods.",
             examples=[
                 OpenApiExample(
                     "Unauthenticated example",
@@ -212,11 +215,25 @@ def follower_list(request: Request, author_serial: int):
         ),
         403: OpenApiResponse(
             response=OpenApiTypes.OBJECT,
-            description="Forbidden - remote requests or unauthorized user attempts to modify followers.",
+            description="Forbidden - various authorization failures.",
             examples=[
-                OpenApiExample("Forbidden due to remote Basic auth", value={}, response_only=True),
                 OpenApiExample(
-                    "Forbidden due to owner mismatch",
+                    "Remote node using PUT/DELETE",
+                    value={"error": "Remote nodes can only use GET on this endpoint"},
+                    response_only=True
+                ),
+                OpenApiExample(
+                    "Unregistered foreign node",
+                    value={"error": "Only registered foreign nodes can access this endpoint"},
+                    response_only=True
+                ),
+                OpenApiExample(
+                    "Remote checking wrong author",
+                    value={"error": "You can only check status for authors from your own node"},
+                    response_only=True
+                ),
+                OpenApiExample(
+                    "Local user - permission denied",
                     value={"error": "Permission denied - cannot modify another author's followers"},
                     response_only=True,
                 ),
@@ -233,7 +250,7 @@ def follower_list(request: Request, author_serial: int):
                 ),
                 OpenApiExample(
                     "Follower check not found (not a follower)",
-                    value={"detail": "No Author matches the given query."},
+                    value={"detail": "Not found."},
                     response_only=True,
                 ),
             ],
@@ -253,19 +270,41 @@ def specific_follower(request: Request, author_serial: int, foreign_author_fqid:
 
 
     # Remote is only allowed to GET if authenticated correctly
-    if isinstance(request.successful_authenticator, BasicAuthentication):
-        # For now if you are remote:
-        # verify you are foreign author.
-        # !!!!!!!!!!!!!!
-        # TODO: To use GET as remote I need to first merge with main inorder to get Node table to authenticate Foreign nodes
-        # FOREIGN_AUTHOR's server must be authenticated [remote].
-        # !!!!!!!!!!!!!!
-        return Response(status=status.HTTP_204_NO_CONTENT)
-    
+    # URL: ://service/api/authors/{AUTHOR_SERIAL}/followers/{FOREIGN_AUTHOR_FQID} (local author is being followed)
+    # GET [local, remote] check if FOREIGN_AUTHOR_FQID is a follower of AUTHOR_SERIAL
 
-    # # only local requests are allowed for PUT and DELETE, no remote nodes
-    # if isinstance(request.successful_authenticator, BasicAuthentication):
-    #     return Response(status=status.HTTP_403_FORBIDDEN)
+    if isinstance(request.successful_authenticator, BasicAuthentication):
+        # Remote node (BasicAuth) - only GET is allowed
+        if request.method != "GET":
+            return Response(
+                {"error": "Remote nodes can only use GET on this endpoint"},
+                status=status.HTTP_403_FORBIDDEN
+            )
+        
+        # Verify the remote node is authenticated via ForeignNode
+        try:
+            foreign_node = ForeignNode.objects.get(user=request.user)
+        except ForeignNode.DoesNotExist:
+            return Response(
+                {"error": "Only registered foreign nodes can access this endpoint"},
+                status=status.HTTP_403_FORBIDDEN
+            )
+        
+        # FOREIGN_AUTHOR's server must be authenticated [remote]
+        # Verify that the foreign_author belongs to the authenticated foreign_node
+        if not foreign_author.fqid.startswith(foreign_node.url.rstrip("/")):
+            return Response(
+                {"error": "You can only check status for authors from your own node"},
+                status=status.HTTP_403_FORBIDDEN
+            )
+        
+        # Check if the follow relationship exists
+        try:
+            Follow.objects.get(following=author, follower=foreign_author, status="ACCEPTED")
+            serializer = AuthorSerializer(foreign_author, context={"request": request})
+            return Response(serializer.data, status=status.HTTP_200_OK)
+        except Follow.DoesNotExist:
+            return Response(status=status.HTTP_404_NOT_FOUND)
 
     #else...:
 
@@ -460,9 +499,11 @@ def following_list(request: Request, author_serial: int):
     tags=["Following"],
     summary="Check, add, or remove a specific author the local author is following",
     description=(
-        "GET: Check whether AUTHOR_SERIAL is following FOREIGN_AUTHOR_FQID (and the request is accepted). Returns the author object being followed if true, otherwise 404.\n\n"
-        "PUT: Add the foreign author (by FQID) to AUTHOR_SERIAL's 'following' list. This creates an outbound follow request and sets its status to 'ACCEPTED'.\n\n"
-        "DELETE: Remove FOREIGN_AUTHOR_FQID from AUTHOR_SERIAL's 'following' list. This is a soft delete that sets the follow status to 'DECLINED'.\n\n"
+        "GET [local]: Check whether AUTHOR_SERIAL is following FOREIGN_AUTHOR_FQID (and the request is accepted). Returns the author object being followed if true, otherwise 404.\n\n"
+        "PUT [local]: Add the foreign author (by FQID) to AUTHOR_SERIAL's 'following' list. This creates an outbound follow request with status 'REQUESTED'.\n"
+        "- **Local follows**: Creates Follow object with status='REQUESTED' in local database.\n"
+        "- **Remote follows**: If the foreign author is from a remote node (detected by absence of user field), the follow request is also sent to the remote author's inbox using send_to_inbox(). This enables federated follow requests across different social network nodes.\n\n"
+        "DELETE [local only]: Remove FOREIGN_AUTHOR_FQID from AUTHOR_SERIAL's 'following' list. This is a soft delete that sets the follow status to 'DECLINED'.\n\n"
         "**Security Note**: All methods (GET, PUT, DELETE) are restricted to local users authenticated via session. Requests using BasicAuthentication will be forbidden (403).\n\n"
         "Notes about foreign_author_fqid: The path parameter MUST be a percent-encoded full URL of the foreign author (example shown below).\n\n"
         "Examples of percent-encoded path:\n"
@@ -558,7 +599,6 @@ def following_list(request: Request, author_serial: int):
         ),
     },
 )
-
 @api_view(["GET", "PUT", "DELETE"])
 @authentication_classes([SessionAuthentication, BasicAuthentication])
 @permission_classes([IsAuthenticated])
@@ -602,14 +642,29 @@ def specific_following(request: Request, author_serial: int, foreign_author_fqid
                 {"detail": "You do not have permission to add this follower."},
                 status=status.HTTP_403_FORBIDDEN
             )
-
-        # Add FOREIGN_AUTHOR_FQID as a following of AUTHOR_SERIAL (must be authenticated)
         try:
-            # Add FOREIGN_AUTHOR_FQID as a following of AUTHOR_SERIAL
+            # AUTHOR_SERIAL generates a follow request (if none exists) for FOREIGN_AUTHOR_FQID
             follow, created = Follow.objects.get_or_create(follower=author, following=foreign_author)
             # This save() call is where the IntegrityError/ValidationError will be triggered
-            follow.status = "ACCEPTED"
+            follow.status = "REQUESTED"
             follow.save()
+            
+            # If foreign author is on a different node, send follow request to their inbox
+            if not foreign_author.user:
+                # Create the follow activity payload
+                actor_serializer = AuthorSerializer(author, context={"request": request})
+                object_serializer = AuthorSerializer(foreign_author, context={"request": request})
+                
+                follow_payload = {
+                    "type": "follow",
+                    "summary": f"{author.display_name} wants to follow {foreign_author.display_name}",
+                    "actor": actor_serializer.data,
+                    "object": object_serializer.data
+                }
+                
+                # Send to the foreign author's inbox
+                send_to_inbox(foreign_author, follow_payload)
+            
             # If successful, return 204
             return Response(status=status.HTTP_204_NO_CONTENT)
 
@@ -648,7 +703,6 @@ def specific_following(request: Request, author_serial: int, foreign_author_fqid
                 {"detail": "Failed to update follow due to a database integrity issue."},
                 status=status.HTTP_400_BAD_REQUEST
             )
-
 
 # ---------------------------------------------------------------------------- #
 #                                Follow Requests                               #

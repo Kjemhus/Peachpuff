@@ -33,6 +33,7 @@ from rest_framework.authentication import SessionAuthentication, BasicAuthentica
 from rest_framework.decorators import api_view, authentication_classes, permission_classes
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.request import Request
+from requests.auth import HTTPBasicAuth
 from rest_framework.response import Response
 
 from drf_spectacular.types import OpenApiTypes
@@ -40,7 +41,7 @@ from drf_spectacular.utils import extend_schema, OpenApiParameter, OpenApiExampl
 
 from ..models import Author, Entry, DeliveryRecord
 from ..serializers import EntrySerializer, StandardResultsSetPagination 
-from .utils import verify_entry_read_access_or_error, verify_entry_write_access_or_error, send_entry_to_remote_followers, send_to_inbox, push_entry_to_all_connected_nodes, get_remote_author_fqids
+from .utils import verify_entry_read_access_or_error, verify_entry_write_access_or_error, send_entry_to_remote_followers, send_to_inbox, push_entry_to_all_connected_nodes, get_remote_author_fqids, push_entry_to_inbox, find_foreign_node_for_base
 
 
 # ---------------------------------------------------------------------------- #
@@ -664,6 +665,139 @@ def get_image_entry(request, entry_fqid):
 
 
 # endpoint: POST to share existing local entry to remote inboxes
+# citation: the following Swagger API docs assisted by: prompt to OpenAI, GPT-5, "Can you help me write some Swagger documentation for this function share_image_entry_admin" below which handles API endpoint"), https://chatgpt.com/?model=auto, accessed/downloaded 17/11/2025
+@extend_schema(
+    tags=["Node Admin Image Push to Other Nodes"],
+    summary="Admin: push an existing (local) image entry to remote nodes/authors",
+    description=(
+        "Admin-only endpoint to push an existing local image entry to remote inboxes.\n\n"
+        "Behavior:\n"
+        "- If `targets` is provided in the POST body it must be a non-empty list. Each item may be either\n"
+        "  * an author FQID (e.g. `http://node.example/api/authors/22`) which will be pushed directly to that author's inbox, or\n"
+        "  * a node base URL (e.g. `http://node.example`) — the server will fetch `/api/authors` on that node and attempt to push to every returned author.\n"
+        "- If `targets` is omitted, the endpoint will attempt to push the entry to every author on every configured `ForeignNode` (node-admin broadcast).\n\n"
+        "Notes:\n"
+        "- Only image (or application/* base64) entries are allowed; non-image entries return 400.\n"
+        "- This endpoint expects the caller to be an authenticated local node admin (session-based auth in UI)."
+    ),
+    parameters=[
+        OpenApiParameter("author_serial", OpenApiTypes.INT, OpenApiParameter.PATH, description="Local author serial id"),
+        OpenApiParameter("entry_serial", OpenApiTypes.INT, OpenApiParameter.PATH, description="Local entry serial id"),
+    ],
+    request=OpenApiTypes.OBJECT,
+    examples=[
+        OpenApiExample(
+            "Request - push to specific author FQIDs",
+            value={"targets": ["http://remote1.example/api/authors/12", "http://remote2.example/api/authors/7"]},
+            response_only=False,
+        ),
+        OpenApiExample(
+            "Request - push to node bases (broadcast per node)",
+            value={"targets": ["http://remote1.example", "http://remote2.example:8000"]},
+            response_only=False,
+        ),
+        OpenApiExample(
+            "Request - admin broadcast to all configured ForeignNodes (no body)",
+            value={},
+            response_only=False,
+        ),
+    ],
+    responses={
+        200: OpenApiResponse(
+            response=OpenApiTypes.OBJECT,
+            description="Push accepted — results contains per-node or per-target details.",
+            examples=[
+                OpenApiExample(
+                    "200 - aggregated push (multiple nodes)",
+                    value={
+                        "entry": "http://127.0.0.1:8000/api/authors/47/entries/83",
+                        "results": [
+                            {
+                                "node": "http://remote1.example:8000",
+                                "node_id": 2,
+                                "status": "ok",
+                                "pushed_count": 3,
+                                "details": [
+                                    {
+                                        "target": "http://remote1.example/api/authors/12",
+                                        "inbox": "http://remote1.example/api/authors/12/inbox",
+                                        "ok": True,
+                                        "status_code": 201,
+                                        "response_text": "Created"
+                                    },
+                                    {
+                                        "target": "http://remote1.example/api/authors/15",
+                                        "inbox": "http://remote1.example/api/authors/15/inbox",
+                                        "ok": True,
+                                        "status_code": 200,
+                                        "response_text": "Accepted"
+                                    }
+                                ]
+                            },
+                            {
+                                "node": "http://remote2.example",
+                                "node_id": 3,
+                                "status": "error",
+                                "error": "request_failed",
+                                "status_code": None,
+                                "pushed_count": 0,
+                                "details": []
+                            }
+                        ]
+                    },
+                    response_only=True,
+                ),
+                OpenApiExample(
+                    "200 - specific targets list (author FQIDs)",
+                    value={
+                        "entry": "http://127.0.0.1:8000/api/authors/47/entries/83",
+                        "results": [
+                            {
+                                "target": "http://remote1.example/api/authors/12",
+                                "inbox": "http://remote1.example/api/authors/12/inbox",
+                                "ok": True,
+                                "status_code": 201,
+                                "response_text": "Created"
+                            },
+                            {
+                                "target": "http://remote2.example/api/authors/72",
+                                "inbox": "http://remote2.example/api/authors/72/inbox",
+                                "ok": False,
+                                "status_code": 401,
+                                "response_text": '{"detail":"Invalid credentials"}',
+                                "error": "unexpected_status_401"
+                            }
+                        ]
+                    },
+                    response_only=True,
+                ),
+            ],
+        ),
+        400: OpenApiResponse(
+            response=OpenApiTypes.OBJECT,
+            description="Bad request (validation error): invalid targets, non-image content, or other input problems.",
+            examples=[
+                OpenApiExample("Invalid targets", value={"error": "targets must be a non-empty list (node base URLs or author FQIDs)"}, response_only=True),
+                OpenApiExample("Not an image", value={"error": "Only image entries can be pushed via this endpoint"}, response_only=True),
+            ],
+        ),
+        401: OpenApiResponse(
+            response=OpenApiTypes.OBJECT,
+            description="Unauthenticated — the caller is not authenticated (session missing).",
+            examples=[
+                OpenApiExample("Unauthenticated", value={"detail": "Authentication credentials were not provided."}, response_only=True)
+            ],
+        ),
+        403: OpenApiResponse(
+            response=OpenApiTypes.OBJECT,
+            description="Forbidden — caller is not authorized (not a local author, or not a node admin).",
+            examples=[
+                OpenApiExample("No author for user", value={"error": "Unauthorized - no author for user"}, response_only=True),
+                OpenApiExample("Not admin", value={"error": "Admin privileges required to share entries"}, response_only=True),
+            ],
+        ),
+    },
+)
 @api_view(["POST"])
 @authentication_classes([SessionAuthentication, BasicAuthentication])
 @permission_classes([AllowAny])
