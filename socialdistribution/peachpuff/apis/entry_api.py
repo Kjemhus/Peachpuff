@@ -31,16 +31,16 @@ from django.shortcuts import get_object_or_404
 from rest_framework import status
 from rest_framework.authentication import SessionAuthentication, BasicAuthentication
 from rest_framework.decorators import api_view, authentication_classes, permission_classes
-from rest_framework.permissions import AllowAny
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
 
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema, OpenApiParameter, OpenApiExample, OpenApiResponse
 
-from ..models import Author, Entry
+from ..models import Author, Entry, DeliveryRecord
 from ..serializers import EntrySerializer, StandardResultsSetPagination 
-from .utils import verify_entry_read_access_or_error, verify_entry_write_access_or_error
+from .utils import verify_entry_read_access_or_error, verify_entry_write_access_or_error, send_entry_to_remote_followers, send_to_inbox, push_entry_to_all_connected_nodes, get_remote_author_fqids
 
 
 # ---------------------------------------------------------------------------- #
@@ -205,22 +205,22 @@ def handle_author_entry(request: Request, author_serial: int, ENTRY_SERIAL):
     # DElETE: (local) removes a local entry, must be authenticated locally
     # PUT: (local) update an entry, local entries must be authenticated locally
     entry = get_object_or_404(Entry, pk=ENTRY_SERIAL, author__id=author_serial)
-
     if request.method == "GET":
         verify_entry_read_access_or_error(entry, request, user_knows_url=True)
-
         return Response(EntrySerializer(entry, context={"request": request}).data)
-
     else:
         if isinstance(request.successful_authenticator, BasicAuthentication):
             return Response(status=status.HTTP_403_FORBIDDEN)
-
         verify_entry_write_access_or_error(entry, request)
-
         if request.method == "DELETE":
             entry.deleted = True
             entry.visibility = "DELETED"
             entry.save(update_fields=["deleted", "visibility"])
+
+            # Send deleted entry update to inbox of all remote followers
+            payload = EntrySerializer(entry, context={"request": request}).data
+            send_entry_to_remote_followers(entry.author, entry, payload, is_update=True)
+
             return Response(
                 {"message": "Entry successfully deleted"},
                 status=status.HTTP_204_NO_CONTENT,
@@ -232,7 +232,13 @@ def handle_author_entry(request: Request, author_serial: int, ENTRY_SERIAL):
             )
             if serializer.is_valid():
                 serializer.save()
+
+                # Send updated entry to inbox of all remote followers
+                payload = serializer.data
+                send_entry_to_remote_followers(entry.author, entry, payload, is_update=True)
+
                 return Response(serializer.data, status=status.HTTP_200_OK)
+
             else:
                 return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
@@ -485,7 +491,6 @@ def handle_author_entries(request, author_serial: int):
         page = paginator.paginate_queryset(
             Entry.get_entries(viewer, author=author, include_self=True), request
         )
-
         return paginator.get_paginated_response(
             EntrySerializer(page, many=True, context={"request": request}).data,
             type="entries",
@@ -493,7 +498,6 @@ def handle_author_entries(request, author_serial: int):
     elif request.method == "POST":  # where we create an entry
         if isinstance(request.successful_authenticator, BasicAuthentication):
             return Response(status=status.HTTP_403_FORBIDDEN)
-
         author = get_object_or_404(Author, pk=author_serial)
         if request.user != author.user:
             return Response(
@@ -503,7 +507,13 @@ def handle_author_entries(request, author_serial: int):
 
         serializer = EntrySerializer(data=request.data, context={"request": request})
         if serializer.is_valid():
+            # Save entry to local database
             entry = serializer.save()
+
+            # Send entry to inbox of all remote followers
+            payload = EntrySerializer(entry, context={"request": request}).data
+            send_entry_to_remote_followers(author, entry, payload)
+
             return Response(
                 EntrySerializer(entry, context={"request": request}).data,
                 status=status.HTTP_201_CREATED,
@@ -651,3 +661,119 @@ def get_image_entry(request, entry_fqid):
         return FileResponse(BytesIO(image_bytes), content_type=entry.content_type)
     except Exception:
         return Response({"status": "invalid image data"}, status=status.HTTP_400_BAD_REQUEST)
+
+
+# endpoint: POST to share existing local entry to remote inboxes
+@api_view(["POST"])
+@authentication_classes([SessionAuthentication, BasicAuthentication])
+@permission_classes([AllowAny])
+def share_image_entry_admin(request, author_serial: int, entry_serial: int):
+    """
+    POST body:
+    {"targets": ["http://othernode/api/authors/22", ...]}
+    If targets omitted, will attempt to push to all followers that are remote (follower.host != our host)
+    Only the node admin entry owner (session-auth) can share
+    """
+    entry = get_object_or_404(Entry, pk=entry_serial, author__id=author_serial)
+    
+    if not request.user.is_authenticated:
+        return Response({"error": "Not logged in"}, status=403)
+    # basic-auth unsafe methods blocked
+    # if isinstance(request.successful_authenticator, BasicAuthentication):
+        # return Response(status=status.HTTP_403_FORBIDDEN)
+
+    # entry = get_object_or_404(Entry, pk=entry_serial, author__id=author_serial)
+
+    # only (local) node admins allowed
+    try:
+        requesting_author = Author.objects.get(user=request.user)
+    except Author.DoesNotExist:
+        return Response({"error": "Unauthorized - no author for user"}, status=status.HTTP_403_FORBIDDEN)
+
+    if not requesting_author.is_admin:
+        return Response({"error": "Admin privileges required to share entries"}, status=status.HTTP_403_FORBIDDEN)
+
+    # only allow image entries (per Sharing user story!)
+    if not (entry.content_type.startswith("image") or entry.content_type.startswith("application")):
+        return Response({"error": "Only image entries can be pushed via this endpoint"}, status=status.HTTP_400_BAD_REQUEST)
+
+    entry_data = EntrySerializer(entry, context={"request": request}).data
+    
+    # minimal author payload
+    author_data = entry_data.get("author", {})
+    author_min = {
+        "type": "author",
+        "id": author_data.get("id"),
+        "host": author_data.get("host"),
+        "displayName": author_data.get("displayName"),
+        "web": author_data.get("web"),
+    }
+
+    payload = entry_data.copy()
+    payload["author"] = author_min
+    payload["type"] = "entry"
+
+    # if explicit targets provided, use them (must be list)
+    targets = request.data.get("targets")
+    results = []
+
+   
+    if targets:
+        if not isinstance(targets, list) or len(targets) == 0:
+            return Response({"error": "targets must be a non-empty list (node base URLs or author FQIDs)"}, status=status.HTTP_400_BAD_REQUEST)
+
+        # iterate targets; accept node-base or author-fqid
+        for t in targets:
+            t = t.strip()
+            # Heuristic: if path contains '/api/authors/' treat as author fqid
+            if "/api/authors/" in t:
+                # push to single author by fqid using push_entry_to_inbox
+                try:
+                    r = push_entry_to_inbox(entry, t, request)
+                except Exception as exc:
+                    r = {"target": t, "inbox": None, "ok": False, "status_code": None, "response_text": None, "error": str(exc)}
+                # record DeliveryRecord if ok
+                try:
+                    if r.get("ok"):
+                        DeliveryRecord.objects.get_or_create(entry=entry, remote_author__fqid=t)
+                except Exception:
+                    pass
+                results.append(r)
+            else:
+                # treat as node base URL -> query /api/authors on that node then push to each returned fqid
+                node_base = t.rstrip("/")
+                # attempt to get remote authors list (uses node_base + optional creds from ForeignNode)
+                # find matching ForeignNode creds (if any) so get_remote_author_fqids can attach auth
+                foreign_node = find_foreign_node_for_base(node_base)
+                auth = None
+                if foreign_node:
+                    auth = HTTPBasicAuth(foreign_node.username, foreign_node.password)
+                remote_list = get_remote_author_fqids(node_base, auth)
+                if remote_list.get("error"):
+                    results.append({"node": node_base, "ok": False, "error": remote_list.get("error"), "status_code": remote_list.get("status_code")})
+                    continue
+                node_fqids = remote_list.get("fqids", [])
+                node_details = []
+                pushed_count = 0
+                for fq in node_fqids:
+                    r = push_entry_to_inbox(entry, fq, request)
+                    node_details.append(r)
+                    if r.get("status_code") and 200 <= r.get("status_code") < 300:
+                        pushed_count += 1
+                        # record DeliveryRecord if possible: find remote author by fqid locally or skip
+                        try:
+                            ra = Author.objects.filter(fqid=fq, user__isnull=True).first()
+                            if ra:
+                                DeliveryRecord.objects.get_or_create(entry=entry, remote_author=ra)
+                        except Exception:
+                            pass
+                results.append({"node": node_base, "ok": True, "pushed_count": pushed_count, "details": node_details})
+        return Response({"entry": entry.fqid, "results": results}, status=status.HTTP_200_OK)
+
+    # no targets -> default admin action: push to all authors on configured ForeignNode(s)
+    aggregated_results = push_entry_to_all_connected_nodes(entry, request, max_bytes=4 * 1024 * 1024)
+    return Response(
+        {"entry": entry.fqid, "results": aggregated_results},
+        status=status.HTTP_200_OK
+        )
+

@@ -2,6 +2,7 @@ from django.core.paginator import InvalidPage
 
 from rest_framework import serializers
 from rest_framework.response import Response
+from rest_framework.validators import UniqueValidator
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.exceptions import NotFound
 
@@ -74,7 +75,7 @@ class AuthorSerializer(BaseSerializer):
     id = serializers.URLField(source="fqid", read_only=True, help_text="Fully-qualified ID URL for this author (must match GET URL).")
     host = serializers.URLField(help_text="The host base URL where this author is located (e.g. http://nodeaaaa/api/).")
     displayName = serializers.CharField(source="display_name", help_text="Human-readable display name for the author (used in UI).")
-    github = serializers.CharField(source="github_url", help_text="The public Github URL for the author (optional).", required=False, allow_null=True)
+    github = serializers.CharField(source="github_url", help_text="The public Github URL for the author (optional).", required=False, allow_null=True, allow_blank=True)
     profileImage = serializers.ImageField(source="profile_image", allow_null=True, required=False, help_text="URL of the author's profile image (recommended to be an absolute URL).")
 
     def __init__(self, *args, **kwargs):
@@ -241,15 +242,27 @@ class CommentSerializer(BaseSerializer):
 
 
 class NodeSerializer(serializers.ModelSerializer):
+    username = serializers.CharField(
+            max_length=150,
+            validators=[UniqueValidator(queryset=User.objects.all(), message="Username is already taken. Please choose another.")]
+        )
     class Meta:
         model = ForeignNode
         fields = ['url', 'username', 'password']
 
+    def validate_url(self, value):
+        # the URL base validator will check that it starts with this, but we want to not allow https
+        if not value.startswith("http://"):
+            raise serializers.ValidationError("URL must start with http://")
+        if ForeignNode.objects.filter(url=value).exists():
+            raise serializers.ValidationError("A node with this URL already exists")
+        return value
+    
     def create(self, validated_data):
         username = validated_data['username']
         password = validated_data['password']
 
-        user = User.objects.create(username=username, password=password)
+        user = User.objects.create_user(username=username, password=password)
 
         validated_data['user'] = user
         node = ForeignNode(**validated_data)

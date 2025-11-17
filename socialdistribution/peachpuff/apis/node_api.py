@@ -39,7 +39,7 @@ from django.contrib.auth.models import User
      responses={
         201: OpenApiResponse(
             response=OpenApiTypes.OBJECT,
-            description="Other server successfully added",
+            description="Node successfully added",
             examples=[
                 OpenApiExample(
                     "Node valid response",
@@ -74,14 +74,9 @@ from django.contrib.auth.models import User
 )
 @api_view(["POST"])
 def add_node(request: Request):
-    print(request.data)
     serializer = NodeSerializer(data=request.data)
     if serializer.is_valid():
-        username = serializer.validated_data.get("username")
-        if User.objects.filter(username=username).exists():
-            return Response(data=request.data, status=status.HTTP_409_CONFLICT)
-        else:
-            serializer.save()
+        serializer.save()
         return Response(data=request.data,
                         status=status.HTTP_201_CREATED)
     else:

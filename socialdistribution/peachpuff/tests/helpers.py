@@ -1,6 +1,8 @@
 # peachpuff/tests/helpers.py
 from django.test import RequestFactory
-from peachpuff.models import Author
+from peachpuff.models import Author, ForeignNode
+from django.contrib.auth.models import User
+
 
 def get_test_base_url():
     """
@@ -24,3 +26,12 @@ def make_author(user, display_name=None, github_url=None):
     author.fqid = f"{base_url}/api/authors/{user.username}"
     author.save()
     return author
+
+def make_foreign_node(url='http://remote-node-1', username='nodeuser1', password='pw'):
+    """
+    Create ForeignNode with an associated User (ForeignNode.user required by your model).
+    Returns the ForeignNode instance.
+    """
+    user = User.objects.create_user(username=username, password=password)
+    node = ForeignNode.objects.create(url=url, user=user, username=username, password=password)
+    return node
