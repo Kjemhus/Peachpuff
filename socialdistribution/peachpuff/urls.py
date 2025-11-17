@@ -57,6 +57,7 @@ urlpatterns = [
     path('api/authors/<int:author_serial>/liked', like_api.liked_author_serial, name='liked_author_serial'),
     path('api/authors/<int:author_serial>/entries', entry_api.handle_author_entries, name='author_entries'),
     path('api/authors/<int:author_serial>', author_api.author_serial, name='author_serial'),
+    path('api/authors/<int:author_serial>/entries/<int:entry_serial>/share', entry_api.share_image_entry_admin, name='share_image_entry_admin'),
 
     # author using fqid
     path('api/authors/<path:author_fqid>/commented', comment_api.commented_author_fqid, name='commented_author_fqid'),

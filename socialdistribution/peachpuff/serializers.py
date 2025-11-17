@@ -3,6 +3,7 @@ from django.core.paginator import InvalidPage
 from rest_framework import serializers
 from rest_framework.validators import UniqueValidator
 from rest_framework.response import Response
+from rest_framework.validators import UniqueValidator
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.exceptions import NotFound
 
