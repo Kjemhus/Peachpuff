@@ -267,10 +267,13 @@ def admin_delete_node(request, url):
     node = get_object_or_404(ForeignNode, url=url)
     response = requests.delete(url+"/api/nodes", params={"url": base_url}, auth=(node.username, node.password))
     if response.status_code == 204:
-        node.user.delete()
-        node.delete()
         messages.success(request, f'Successfully deleted {url}')
-        return redirect("admin_panel")
     else:
         messages.error(request, f'Failed to delete {url}')
-        return redirect("admin_panel")
+    
+    # we delete our copy anyway regardless since its possible another node got corrupted or borken
+    # so we shouldn't rely on its reponse for who can access this server
+    node.user.delete()
+    node.delete()
+
+    return redirect("admin_panel")
