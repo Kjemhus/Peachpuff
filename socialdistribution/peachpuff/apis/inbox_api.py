@@ -226,6 +226,7 @@ def inbox(request: Request, author_serial: int):
         else:
             serializer = serializer_cls(data=data, context={"request": request}, many=False)
         if not serializer.is_valid():
+            print(data)
             print(serializer.errors)
             raise ValidationError()
         return serializer.save(fqid=fqid, **kwargs)
