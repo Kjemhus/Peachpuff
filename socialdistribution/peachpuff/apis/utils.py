@@ -76,6 +76,7 @@ def send_to_inbox(remote_author: Author, payload: dict):
         }
 
     try:
+        print(payload)
         resp = requests.post(
             inbox_url,
             json=payload,
@@ -83,6 +84,8 @@ def send_to_inbox(remote_author: Author, payload: dict):
             timeout=5,
             headers={"User-Agent": "peachpuff-node/1.0"},
         )
+        print(resp.status_code)
+        print(resp.text)
         ok = 200 <= resp.status_code < 300
         return {
              "target": remote_author.fqid,
