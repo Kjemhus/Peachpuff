@@ -527,3 +527,4 @@ def fetch_remote_author_by_fqid(author_fqid: str) -> Dict[str, Any]:
     except requests.RequestException as e:
         return {"author": None, "error": f"Network error: {str(e)}"}
     except Exception as e:
+        return {"author": None, "error": f"Unexpected error: {str(e)}"}
