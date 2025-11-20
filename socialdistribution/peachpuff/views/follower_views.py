@@ -35,6 +35,7 @@ def follow_author(request, author_serial: int):
                 "id": author_to_follow.fqid
             }
         }
+        print(payload)
 
         # Send to remote inbox
         result = send_to_inbox(author_to_follow, payload)
