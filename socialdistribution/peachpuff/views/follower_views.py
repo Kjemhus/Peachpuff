@@ -41,9 +41,12 @@ def follow_author(request, author_serial: int):
 
         # Optionally log or handle errors
         if not result.get("ok"):
+            print("folow NOT success!")
             # Could log the error or return it to the user
             # For now, we'll still return success locally even if remote fails
             pass
+        else:
+            print("follow good!")
 
     return JsonResponse(
         {
