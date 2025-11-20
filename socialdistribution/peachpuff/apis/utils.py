@@ -94,6 +94,15 @@ def send_to_inbox(remote_author: Author, payload: dict):
         }
 
     except requests.RequestException as e:
+        a = {
+            "target": remote_author.fqid,
+            "inbox": inbox_url,
+            "ok": False,
+            "status_code": None,
+            "response_text": None,
+            "error": str(e),
+        }
+        print(a)
         return {
             "target": remote_author.fqid,
             "inbox": inbox_url,
@@ -518,4 +527,3 @@ def fetch_remote_author_by_fqid(author_fqid: str) -> Dict[str, Any]:
     except requests.RequestException as e:
         return {"author": None, "error": f"Network error: {str(e)}"}
     except Exception as e:
-        return {"author": None, "error": f"Unexpected error: {str(e)}"}
