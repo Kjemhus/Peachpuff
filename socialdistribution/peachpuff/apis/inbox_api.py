@@ -217,7 +217,7 @@ def inbox(request: Request, author_serial: int):
         return Response(data={"error": "Type is required"}, status=status.HTTP_400_BAD_REQUEST)
     
     def create_or_update_obj(data, obj_cls, serializer_cls, **kwargs):
-        fqid = data.get('id')
+        fqid = data.get('id').rstrip("/")
         if not fqid:
             raise ValidationError(f"{obj_cls.__name__.lower()} id is required")
         existing_obj = obj_cls.objects.filter(fqid=fqid).first()
@@ -277,7 +277,7 @@ def inbox(request: Request, author_serial: int):
                 raise ValidationError("object is required")
 
             # Object should contain the follower's FQID (the one who originally sent the follow request)
-            follower_fqid = object_data.get('id')
+            follower_fqid = object_data.get('id').rstrip("/")
             if not follower_fqid:
                 raise ValidationError("object id is required")
 
