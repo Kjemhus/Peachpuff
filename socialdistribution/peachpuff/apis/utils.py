@@ -76,6 +76,8 @@ def send_to_inbox(remote_author: Author, payload: dict):
         }
 
     try:
+        print("posting to: ", inbox_url)
+        print("payload")
         print(payload)
         resp = requests.post(
             inbox_url,
@@ -104,7 +106,7 @@ def send_to_inbox(remote_author: Author, payload: dict):
             "status_code": None,
             "response_text": None,
             "error": str(e),
-        }
+        } 
         print(a)
         return {
             "target": remote_author.fqid,
