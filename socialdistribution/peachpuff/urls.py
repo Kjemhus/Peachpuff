@@ -1,4 +1,4 @@
-from django.urls import path
+from django.urls import path, re_path
 
 from .apis import author_api, comment_api, entry_api, follower_api, inbox_api, like_api, node_api
 from .views import admin_views, auth_views, entry_views, follower_views, profile_views, stream_views
@@ -55,7 +55,7 @@ urlpatterns = [
     path('api/authors/<int:author_serial>/liked/<int:like_serial>', like_api.like_serial, name='like_serial'),
     path('api/authors/<int:author_serial>/liked/<path:object_fqid>', like_api.like_object_fqid, name='like_object_fqid'),
     path('api/authors/<int:author_serial>/followers', follower_api.follower_list, name='follower-list'),
-    path('api/authors/<int:author_serial>/inbox', inbox_api.inbox, name='inbox'),
+    re_path(r'^api/authors/(?P<author_serial>\d+)/inbox/?$', inbox_api.inbox),
     path('api/authors/<int:author_serial>/commented', comment_api.commented_author_serial, name='commented_author_serial'),
     path('api/authors/<int:author_serial>/liked', like_api.liked_author_serial, name='liked_author_serial'),
     path('api/authors/<int:author_serial>/entries', entry_api.handle_author_entries, name='author_entries'),
@@ -65,7 +65,7 @@ urlpatterns = [
     # author using fqid
     path('api/authors/<path:author_fqid>/commented', comment_api.commented_author_fqid, name='commented_author_fqid'),
     path('api/authors/<path:author_fqid>/liked', like_api.liked_author_fqid, name='liked_author_fqid'),
-    path('api/authors/<path:author_fqid>', author_api.author_fqid, name='author_fqid'),
+    re_path(r'api/authors/<path:author_fqid>/?$', author_api.author_fqid, name='author_fqid'),
 
     path('api/authors', author_api.author_list, name='author_list'),
 
