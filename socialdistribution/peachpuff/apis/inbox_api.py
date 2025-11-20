@@ -256,7 +256,7 @@ def inbox(request: Request, author_serial: int):
             if not object:
                 raise ValidationError("object is required")
             
-            object_fqid = object.get('id')
+            object_fqid = object.get('id').rstrip("/")
             if not object_fqid:
                 raise ValidationError("object id is required")
             if object_fqid != local_author.fqid:
