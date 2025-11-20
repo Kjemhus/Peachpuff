@@ -225,7 +225,9 @@ def inbox(request: Request, author_serial: int):
             serializer = serializer_cls(existing_obj, data=data, context={"request": request}, partial=True, many=False)
         else:
             serializer = serializer_cls(data=data, context={"request": request}, many=False)
-        serializer.is_valid(raise_exception=True)
+        if not serializer.is_valid():
+            print(serializer.errors)
+            raise ValidationError()
         return serializer.save(fqid=fqid, **kwargs)
         
     def update_author(field):
