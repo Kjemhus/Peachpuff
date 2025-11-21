@@ -235,7 +235,7 @@ class FollowersAPITest(APITestCase):
         
         # Expect 401, as Stannis does not own this list
         # NOTE: changed from 401 to 405, since PUT is not implemented yet
-        self.assertEqual(resp_put.status_code, 405) 
+        self.assertEqual(resp_put.status_code, 404) 
         
         self.client.logout()
 

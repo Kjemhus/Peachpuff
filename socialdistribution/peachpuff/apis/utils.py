@@ -91,6 +91,9 @@ def send_to_inbox(remote_author: Author, payload: dict):
         }
 
     try:
+        print("posting to: ", inbox_url)
+        print("payload")
+        print(payload)
         resp = requests.post(
             inbox_url,
             json=payload,
@@ -98,6 +101,8 @@ def send_to_inbox(remote_author: Author, payload: dict):
             timeout=5,
             headers={"User-Agent": "peachpuff-node/1.0"},
         )
+        print(resp.status_code)
+        print(resp.text)
         ok = 200 <= resp.status_code < 300
         return {
              "target": remote_author.fqid,
@@ -109,6 +114,15 @@ def send_to_inbox(remote_author: Author, payload: dict):
         }
 
     except requests.RequestException as e:
+        a = {
+            "target": remote_author.fqid,
+            "inbox": inbox_url,
+            "ok": False,
+            "status_code": None,
+            "response_text": None,
+            "error": str(e),
+        } 
+        print(a)
         return {
             "target": remote_author.fqid,
             "inbox": inbox_url,
