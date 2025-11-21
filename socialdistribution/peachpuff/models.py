@@ -49,6 +49,9 @@ class ForeignNode(models.Model):
     username = models.CharField(unique=True, max_length=150)
     password = models.CharField(max_length=128)
 
+    # boolean for whether we should actively communicate with this node (toggled on & off by node admin)
+    enabled = models.BooleanField(default=True)
+
 class Author(BaseObjectModel):
     user = models.OneToOneField(User, on_delete=models.CASCADE, null=True)
     display_name = models.CharField(max_length=200) # display name must not be blank/empty
