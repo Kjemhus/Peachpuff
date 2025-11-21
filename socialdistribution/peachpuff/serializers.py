@@ -86,6 +86,9 @@ class AuthorSerializer(BaseSerializer):
             self.fields['host'].read_only = True
             self.fields['web'].read_only=True
 
+    def validate_id(self, data):
+        return data.rstrip("/")
+
     class Meta:
         model = Author
         fields = ['type', 'id', 'host', 'displayName', 'github', 'profileImage', 'web']

@@ -262,3 +262,25 @@
     display: inline;
     margin-left: 20px;
 }
+
+.btn-toggle {
+    color: #ff8c00;
+}
+.btn-toggle:hover {
+    background-color: #fff4e6;
+}
+
+.badge-admin {
+    background-color: #d4edda;
+    color: #155724;
+    padding: 6px 10px;
+    border-radius: 8px;
+    font-weight: 600;
+}
+.badge-user {
+    background-color: #f8d7da;
+    color: #721c24;
+    padding: 6px 10px;
+    border-radius: 8px;
+    font-weight: 600;
+}

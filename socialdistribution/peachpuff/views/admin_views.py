@@ -285,3 +285,30 @@ def admin_delete_node(request, url):
     node.delete()
 
     return redirect("admin_panel")
+
+@login_required
+def admin_toggle_node(request, url):
+    """
+    Toggle enabled/disabled on ForeignNode view
+    """
+    try:
+        admin_author = Author.objects.get(user=request.user)
+        if not admin_author.is_admin:
+            return HttpResponse("Unauthorized - Admin access required")
+    except Author.DoesNotExist:
+        return HttpResponse("Unauthorized", status=403)
+    
+    if request.method != "POST":
+        return HttpResponse("Method not allowed", status=405)
+    
+    node = get_object_or_404(ForeignNode, url=url)
+    # flip enabled boolean base on its last state
+    node.enabled = not node.enabled
+    node.save()
+
+    if node.enabled:
+        messages.success(request, f'Connection to {url} ENABLED.')
+    else:
+        messages.success(request, f'Connection to {url} DISABLED.')
+
+    return redirect("admin_panel")

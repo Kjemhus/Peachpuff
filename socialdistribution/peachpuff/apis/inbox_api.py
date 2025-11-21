@@ -210,6 +210,12 @@ def inbox(request: Request, author_serial: int):
             data={"error": "Only registered foreign nodes can post to this inbox"}, 
             status=status.HTTP_403_FORBIDDEN
         )
+    # reject if admin has disabled this node
+    if not getattr(foreign_node, "enabled", True):
+        return Response(
+            data={"error": "Connection to this node is disabled by the local admin"},
+            status=status.HTTP_403_FORBIDDEN,
+        )
     
     # Validate object type
     type = request.data.get('type')
