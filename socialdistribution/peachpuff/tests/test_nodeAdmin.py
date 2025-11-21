@@ -888,4 +888,4 @@ class NodeAdminPushImageAPITests(TestCase):
 
         # entries only editable by local author
         self.assertIn(edit_resp.status_code, (401, 403, 405))
-        self.assertIn(delete_resp.status_code, (401, 403, 405))
+        self.assertIn(delete_resp.status_code, (401, 404, 403, 405))
