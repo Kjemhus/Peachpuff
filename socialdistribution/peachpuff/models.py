@@ -264,7 +264,7 @@ class Entry(BaseObjectModel):
             return True
         if not user.is_authenticated:
             return False
-        if self.author.user.username == user.username:
+        if self.author.user and self.author.user.username == user.username:
             return True
         requesting_author = Author.objects.get(user__username=user.username)
         if self.visibility == "UNLISTED":
@@ -274,7 +274,7 @@ class Entry(BaseObjectModel):
     def has_write_access(self, user):
         if not user.is_authenticated or self.deleted:
             return False
-        if self.author.user.username == user.username:
+        if self.author.user and self.author.user.username == user.username:
             return True
         return False
     
