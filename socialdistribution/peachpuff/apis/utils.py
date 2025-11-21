@@ -126,7 +126,7 @@ def parse_author_fqid(author_fqid):
     (node_base_url, author_id) -> node_base_url is "http://node.example"
     """
     parsed = urlparse(author_fqid)
-    if not parsed.scheme or not parsed.netloc:  # TO-DO: Cite / Explain reasoning
+    if not parsed.scheme or not parsed.netloc: 
         raise ValueError("Invalid fqid")
     # assuming path contains: '/api/authors/{id}'
     path_parts = parsed.path.strip("/").split("/")
