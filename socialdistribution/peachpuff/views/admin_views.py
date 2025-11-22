@@ -213,6 +213,11 @@ def admin_add_node(request):
             messages.error(request, f'URL must be the node\'s base URL.')
             return render(request, "admin_add_node.html")
 
+        user = User.objects.create_user(username=username, password=password)
+        ForeignNode.objects.create(url=url, user=user, username=username, password=password)
+        messages.success(request, f'Successfully added {url}')
+        return redirect("admin_panel")
+
     return render(request, "admin_add_node.html")
 
 @login_required
