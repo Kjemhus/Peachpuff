@@ -3,7 +3,6 @@ from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import render, redirect, get_object_or_404
-import requests
 
 from ..models import Author, ForeignNode
 
@@ -265,3 +264,22 @@ def admin_toggle_node(request, url):
         messages.success(request, f'Connection to {url} DISABLED.')
 
     return redirect("admin_panel")
+
+@login_required
+def admin_edit_node(request, url):
+    try:
+        admin_author = Author.objects.get(user=request.user)
+        if not admin_author.is_admin:
+            return HttpResponse("Unauthorized - Admin access required")
+    except Author.DoesNotExist:
+        return HttpResponse("Unauthorized", status=403)
+
+    node = get_object_or_404(ForeignNode, url=url)
+    if request.method == "POST":
+        node.url = request.POST.get("url", node.url)
+        node.username = request.POST.get("username", node.username)
+        node.password = request.POST.get("password", node.password)
+        node.save()
+        return redirect("admin_panel")
+    
+    return render(request, "admin_edit_node.html", {"node": node})
