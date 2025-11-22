@@ -135,6 +135,7 @@ class EntrySerializer(BaseSerializer):
     web = serializers.SerializerMethodField()
     contentType = serializers.CharField(source='content_type')
     author = AuthorSerializer(read_only=True)
+    description = serializers.CharField(required=False, allow_blank=True, default="")
     comments = serializers.SerializerMethodField()
     likes = serializers.SerializerMethodField()
 
