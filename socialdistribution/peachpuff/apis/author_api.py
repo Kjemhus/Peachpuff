@@ -27,7 +27,7 @@ from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema, OpenApiParameter, OpenApiExample, OpenApiResponse
 
 from ..models import Author
-from ..serializers import AuthorSerializer, StandardResultsSetPagination
+from ..serializers import AuthorSerializer, AuthorResultsSetPagination
 
 
 # ---------------------------------------------------------------------------- #
@@ -382,7 +382,7 @@ def author_list(request: Request):
     Endpoint: /service/api/authors/?page=<page>&size=<size>
     """
     authors = Author.objects.all().order_by("id")
-    paginator = StandardResultsSetPagination()
+    paginator = AuthorResultsSetPagination()
     page = paginator.paginate_queryset(authors, request)
     serializer = AuthorSerializer(page, many=True, context={"request": request})
 
