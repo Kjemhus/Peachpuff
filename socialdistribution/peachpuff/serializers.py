@@ -53,7 +53,7 @@ class StandardResultsSetPagination(PageNumberPagination):
             'page_number': self.page.number,
             'size': self.page.paginator.per_page,
             'count': self.page.paginator.count,
-            'src': data
+            'authors': data
         }
         if web is not None:
             response['web'] = web
