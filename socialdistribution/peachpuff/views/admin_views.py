@@ -233,7 +233,6 @@ def admin_delete_node(request, url):
 
     node = get_object_or_404(ForeignNode, url=url)
         
-    node.user.delete()
     node.delete()
     messages.success(request, f'Successfully deleted {url}')
     return redirect("admin_panel")
