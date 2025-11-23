@@ -67,7 +67,7 @@ urlpatterns = [
     path('api/authors/<path:author_fqid>/liked', like_api.liked_author_fqid, name='liked_author_fqid'),
     re_path(r'api/authors/<path:author_fqid>/?$', author_api.author_fqid, name='author_fqid'),
 
-    path('api/authors', author_api.author_list, name='author_list'),
+    path(r'api/authors/?$', author_api.author_list, name='author_list'),
 
     path('api/entries/<path:entry_fqid>/comments', comment_api.comments_fqid, name='comments_fqid'),
     path('api/entries/<path:entry_fqid>/image', entry_api.get_image_entry, name='get_image_entry'),
