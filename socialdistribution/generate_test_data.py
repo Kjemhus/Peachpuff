@@ -6,6 +6,8 @@ import random
 from peachpuff.models import Author, Follow, Entry, Comment, Like
 from django.contrib.auth.models import User
 from django.contrib.contenttypes.models import ContentType
+from django.conf import settings
+
 os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'socialdistribution.settings')
 django.setup()
 
@@ -24,6 +26,16 @@ Follow.objects.all().delete()
 Author.objects.all().delete()
 User.objects.all().delete()
 
+
+# login info for other nodes
+remote_login_details = settings.REMOTE_USER
+user = User.objects.create_user(
+        username=remote_login_details['username'],
+        password=remote_login_details['password'],
+    )
+print(f"""created remote login: 
+    username: {remote_login_details['username']}
+    password: {remote_login_details['password']}""")
 BASE_URL = os.environ.get("BASE_URL", "http://127.0.0.1:8000")
 
 authors = []

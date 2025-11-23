@@ -302,12 +302,12 @@ class AuthorListAPITests(APITestCase):
 
         # Ensure the response structure matches the expected formatting
         self.assertEqual(data["type"], "authors")
-        self.assertIn("src", data)
-        self.assertTrue(len(data["src"]) <= 5)
+        self.assertIn("authors", data)
+        self.assertTrue(len(data["authors"]) <= 5)
 
         # Ensure that each author object contains all expected fields, and contains no additional fields
         expected_keys = {"type", "id", "host", "displayName", "github", "profileImage", "web"}
-        for author in data["src"]:
+        for author in data["authors"]:
             self.assertEqual(set(author.keys()), expected_keys)
 
     def test_author_list_invalid_params(self):
@@ -366,6 +366,6 @@ class AuthorListAPITests(APITestCase):
         response_2 = self.client.get(f"{self.url}?page={2}&size={5}").json()
 
         # Ensure the two pages display different authors
-        page_1_ids = {a["id"] for a in response_1["src"]}
-        page_2_ids = {a["id"] for a in response_2["src"]}
+        page_1_ids = {a["id"] for a in response_1["authors"]}
+        page_2_ids = {a["id"] for a in response_2["authors"]}
         self.assertTrue(page_1_ids.isdisjoint(page_2_ids))
