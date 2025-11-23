@@ -198,11 +198,6 @@ def admin_add_node(request):
             messages.error(request, 'URL already in database')
             return render(request, 'admin_add_node.html')
 
-        # return error if this username is already in DB
-        if User.objects.filter(username=username).exists():
-            messages.error(request, f'Username "{username}" already exists.')
-            return render(request, "admin_add_node.html")
-
         # ensure we are given the base scheme, ensures the next part doesn't break
         if not "//" in url:
             messages.error(request, f'URL must start with http:// or https://')
