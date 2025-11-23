@@ -3,6 +3,7 @@ from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import render, redirect, get_object_or_404
+from django.conf import settings
 
 from ..models import Author, ForeignNode
 
@@ -211,8 +212,10 @@ def admin_add_node(request):
         if "/" in host:
             messages.error(request, f'URL must be the node\'s base URL.')
             return render(request, "admin_add_node.html")
-
-        user = User.objects.create_user(username=username, password=password)
+        
+        settings_data = settings.REMOTE_USER
+        print(settings_data)
+        user = User.objects.get(username=settings_data['username'])
         ForeignNode.objects.create(url=url, user=user, username=username, password=password)
         messages.success(request, f'Successfully added {url}')
         return redirect("admin_panel")
