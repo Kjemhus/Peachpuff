@@ -304,7 +304,7 @@ def author_fqid(request: Request, author_fqid: str):
                         "page_number": 1,
                         "size": 50,
                         "count": 10,
-                        "src": [
+                        "authors": [
                             {
                                 "type": "author",
                                 "id": "http://127.0.0.1:8000/api/authors/1",
@@ -337,7 +337,7 @@ def author_fqid(request: Request, author_fqid: str):
                         "page_number": 2,
                         "size": 3,
                         "count": 10,
-                        "src": [
+                        "authors": [
                             {
                                 "type": "author",
                                 "id": "http://127.0.0.1:8000/api/authors/3",
