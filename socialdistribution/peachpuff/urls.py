@@ -1,6 +1,6 @@
 from django.urls import path, re_path
 
-from .apis import author_api, comment_api, entry_api, follower_api, inbox_api, like_api, node_api
+from .apis import author_api, comment_api, entry_api, follower_api, inbox_api, like_api
 from .views import admin_views, auth_views, entry_views, follower_views, profile_views, stream_views
 
 urlpatterns = [
@@ -67,7 +67,7 @@ urlpatterns = [
     path('api/authors/<path:author_fqid>/liked', like_api.liked_author_fqid, name='liked_author_fqid'),
     re_path(r'api/authors/<path:author_fqid>/?$', author_api.author_fqid, name='author_fqid'),
 
-    path('api/authors', author_api.author_list, name='author_list'),
+    re_path(r'api/authors/?$', author_api.author_list, name='author_list'),
 
     path('api/entries/<path:entry_fqid>/comments', comment_api.comments_fqid, name='comments_fqid'),
     path('api/entries/<path:entry_fqid>/image', entry_api.get_image_entry, name='get_image_entry'),
@@ -77,8 +77,6 @@ urlpatterns = [
     path('api/commented/<path:comment_fqid>', comment_api.commented_fqid, name='commented_fqid'),
 
     path('api/liked/<path:like_fqid>', like_api.like_fqid, name='like_fqid'),
-
-    path('api/nodes', node_api.NodeView.as_view(), name='add_node'),
     
     # Admin Panel
     path('admin-panel/author/<str:username>/edit/', admin_views.admin_edit_author, name='admin_edit_author'),
@@ -87,9 +85,9 @@ urlpatterns = [
     path('admin-panel/verify/', admin_views.admin_verify_authors, name='admin_verify_authors'),
     path('admin-panel/node/add', admin_views.admin_add_node, name='admin_add_node'),
     path('admin-panel/node/<path:url>/delete', admin_views.admin_delete_node, name='admin_delete_node'),
+    path('admin-panel/node/<path:url>/edit', admin_views.admin_edit_node, name='admin_edit_node'),
     path('admin-panel/', admin_views.admin_panel, name='admin_panel'),
     path('admin-panel/node/<path:url>/toggle', admin_views.admin_toggle_node, name='admin_toggle_node'),
-
     
     path('', stream_views.stream, name='stream'),
 ]

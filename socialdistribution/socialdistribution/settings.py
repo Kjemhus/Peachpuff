@@ -30,6 +30,10 @@ DEBUG = True
 ALLOWED_HOSTS = ["*"]
 
 # Application definition
+REMOTE_USER = {
+    'username': 'peachpuff-node',
+    'password': 'peachpuff123'
+}
 
 INSTALLED_APPS = [
     'peachpuff',
