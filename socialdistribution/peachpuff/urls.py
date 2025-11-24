@@ -59,8 +59,8 @@ urlpatterns = [
     re_path(r'^api/authors/(?P<author_serial>\d+)/commented/?$', comment_api.commented_author_serial, name='commented_author_serial'),
     re_path(r'^api/authors/(?P<author_serial>\d+)/liked/?$', like_api.liked_author_serial, name='liked_author_serial'),
     re_path(r'^api/authors/(?P<author_serial>\d+)/entries/?$', entry_api.handle_author_entries, name='author_entries'),
-    re_path(r'^api/authors/(?P<author_serial>\d+)/?$', author_api.author_serial, name='author_serial'),
     re_path(r'^api/authors/(?P<author_serial>\d+)/entries/(?P<entry_serial>\d+)/share/?$', entry_api.share_image_entry_admin, name='share_image_entry_admin'),
+    re_path(r'^api/authors/(?P<author_serial>\d+)/?$', author_api.author_serial, name='author_serial'),
 
     # author using fqid
     re_path(r'^api/authors/(?P<author_fqid>.+)/commented/?$', comment_api.commented_author_fqid, name='commented_author_fqid'),
