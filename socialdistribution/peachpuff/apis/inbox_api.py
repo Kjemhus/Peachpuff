@@ -264,6 +264,7 @@ def inbox(request: Request, author_serial: int):
             return Response(data={"success": "The like was received by the inbox"}, status=status.HTTP_200_OK)
         elif type == 'follow':
             actor = update_author('actor')
+            print(actor)
             object = request.data.get('object')
             if not object:
                 raise ValidationError("object is required")
