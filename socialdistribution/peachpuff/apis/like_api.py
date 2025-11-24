@@ -521,7 +521,7 @@ def liked_author_serial(request: Request, author_serial: int):
         if not entry.author.user:
             send_to_inbox(entry.author, payload)
 
-        if comment_author and not comment_author.user:
+        if comment_author and not comment_author.user and entry.author.fqid != comment_author.fqid:
             send_to_inbox(comment_author, payload)
 
         return Response(payload, status=status.HTTP_201_CREATED)
