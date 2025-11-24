@@ -44,7 +44,7 @@ class BaseObjectModel(models.Model):
 
 class ForeignNode(models.Model):
     user = models.ForeignKey(User, on_delete=models.CASCADE)
-    url = models.URLField(unique=True)
+    url = models.URLField()
     # Max length comes from Django User
     username = models.CharField(unique=True, max_length=150)
     password = models.CharField(max_length=128)
