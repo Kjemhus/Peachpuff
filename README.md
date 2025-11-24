@@ -1,49 +1,124 @@
-[![Review Assignment Due Date](https://classroom.github.com/assets/deadline-readme-button-22041afd0340ce965d47ae6ef1cefeee28c7c493a6346c4f15d667ab976d596c.svg)](https://classroom.github.com/a/etkNZkSE)
-CMPUT404-project-peachpuff
-===================================
+# Peachpuff
+Peachpuff is a distributed social networking platform that allows users to create posts, follow other users, and interact through likes and comments. The app supports node-to-node communication and shared content across different servers, enabling a federated social networking experience.
 
-CMPUT404-project-peachpuff
+See [the web page](https://uofa-cmput404.github.io/general/project.html) for a full description of the project.
 
-See [the web page](https://uofa-cmput404.github.io/general/project.html) for a description of the project.
+<img src="docs/stream.png" width="800" />
 
-Make a distributed social network!
+### Built With
 
-## instructions to build
-1. setup dev environment with npm and python
-2. run ```npm install``` to install the required packages
-3. run ```pip install -r requirements.txt```
-4. run ```npx esbuild ./webapp/markdown-renderer.js --bundle --minify --sourcemap --outfile=./socialdistribution/peachpuff/static/markdown-renderer.min.js```
-5. go into the socialdistribution directory
-6. run ```python manage.py collectstatic```
-7. run ```python manage.py migrate```
-8. to set test defaults in the database run:
-```python manage.py shell < generate_test_data.py```
-9. run ```python manage.py runserver``` to start the server
+![Python][Python-shield]
+![HTML][HTML-shield]
+![CSS][CSS-shield]
+![JavaScript][JavaScript-shield]
+![Django][Django-shield]
+![Heroku][Heroku-shield]
+![Postgres][Postgres-shield]
+![Swagger][Swagger-shield]
 
-> if the test data was generated, you can you the following to log in:
-> username: user1
-> password: password 1
+## Installation 
+Follow these steps to run the project locally:
 
-## API Docs: 
+1. Ensure you have **Python 3.13+** and **Node.js** installed
+2. Install node dependencies:
+   ```
+   npm install
+   ```
+3. Install Python dependencies:
+   ```
+   pip install -r requirements.txt
+   ```
+4. Bundle frontend assets:
+   ```
+   npm run build
+   ```
+5. Change into the Django project directory:
+   ```
+   cd socialdistribution
+   ```
+6. Collect static files:
+   ```
+   python manage.py collectstatic
+   ```
+7. Apply migrations:
+   ```
+   python manage.py migrate
+   ```
+8. (Optional) Generate test data:
+   ```
+   python manage.py shell < generate_test_data.py
+   ```
+9. Start the server:
+   ```
+   python manage.py runserver
+   ```
 
-Our API documentation is now implemented via Swagger & Swagger UI, so once you are running the server, visit: http://127.0.0.1:8000/api/docs/swagger/ for the API documentation ([link](http://127.0.0.1:8000/api/docs/swagger/)).
+> [!NOTE]  
+> If test data was generated, you can log in with:
+> - Username: `user1`  
+> - Password: `password1`
 
 ## Testing
+Run the automated API tests using Django's test runner:
+```
+cd socialdistribution
+source venv/bin/activate
+python manage.py test peachpuff.tests
+```
 
-To run automated API tests, activate venv, go into the `socialdistribution` directory and run this command:
-```python manage.py test peachpuff.tests```
+## API Docs
+API documentation is available via Swagger.
 
-## Members
+**Production docs:**  
+https://peachpuff-prod-73f30493a38c.herokuapp.com/api/docs/swagger/
 
-* Nathan Correia - ncorreia
-* Daniil Zahoruiko - zahoruik
-* Sandra Taskovic - staskovi
-* Nole Kjemhus - kjemhus
-* Natalie Boston - bostonecb
-* Kaiden Keane - kkeane
+**Local docs (when running the server locally):**  
+http://127.0.0.1:8000/api/docs/swagger/
+
+## Project Members
+
+| Name             | CCID      |
+| ---------------- | --------- |
+| Nathan Correia   | ncorreia  |
+| Daniil Zahoruiko | zahoruik  |
+| Sandra Taskovic  | staskovi  |
+| Nole Kjemhus     | kjemhus   |
+| Natalie Boston   | bostonecb |
+| Kaiden Keane     | kkeane    |
+
+<p align="center">
+  <a href="https://github.com/ncorreia">
+    <img src="https://avatars.githubusercontent.com/Nathan-Correia?v=4" width="60px"/>
+  </a>
+  <a href="https://github.com/zahoruik">
+    <img src="https://avatars.githubusercontent.com/daniil-zahoruiko?v=4" width="60px"/>
+  </a>
+  <a href="https://github.com/staskovi">
+    <img src="https://avatars.githubusercontent.com/ServingCoder?v=4" width="60px"/>
+  </a>
+  <a href="https://github.com/kjemhus">
+    <img src="https://avatars.githubusercontent.com/Kjemhus?v=4" width="60px"/>
+  </a>
+  <a href="https://github.com/bostonecb">
+    <img src="https://avatars.githubusercontent.com/bostonecb?v=4" width="60px"/>
+  </a>
+  <a href="https://github.com/kkeane">
+    <img src="https://avatars.githubusercontent.com/kaiden-keane?v=4" width="60px"/>
+  </a>
+</p>
 
 ## License
 This project is licensed under the [MIT License](LICENSE).
 
 ## Copyright
 Copyright &copy; 2025 Team Peachpuff
+
+<!-- Markdown links -->
+[Python-shield]: https://img.shields.io/badge/Python-3776AB?logo=python&logoColor=fff
+[HTML-shield]: https://img.shields.io/badge/HTML-%23E34F26.svg?logo=html5&logoColor=white
+[CSS-shield]: https://img.shields.io/badge/CSS-639?logo=css&logoColor=fff
+[JavaScript-shield]: https://img.shields.io/badge/JavaScript-F7DF1E?logo=javascript&logoColor=000
+[Django-shield]: https://img.shields.io/badge/Django-%23092E20.svg?logo=django&logoColor=white
+[Heroku-shield]: https://img.shields.io/badge/Heroku-430098?logo=heroku&logoColor=fffe
+[Postgres-shield]: https://img.shields.io/badge/Postgres-%23316192.svg?logo=postgresql&logoColor=white
+[Swagger-shield]: https://img.shields.io/badge/Swagger-85EA2D?logo=swagger&logoColor=173647
