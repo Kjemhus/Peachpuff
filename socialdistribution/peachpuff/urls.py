@@ -73,7 +73,7 @@ urlpatterns = [
     re_path(r'^api/entries/(?P<entry_fqid>.+)/comments/?$', comment_api.comments_fqid, name='comments_fqid'),
     re_path(r'^api/entries/(?P<entry_fqid>.+)/image/?$', entry_api.get_image_entry, name='get_image_entry'),
     re_path(r'^api/entries/(?P<entry_fqid>.+)/likes/?$', like_api.likes_entry_fqid, name='like_entry_fqid'),
-    re_path(r'^api/entries/(?P<entry_fqid>.+)/?$>', entry_api.handle_entry, name='entry'),
+    re_path(r'^api/entries/(?P<entry_fqid>.+)/?$', entry_api.handle_entry, name='entry'),
 
     re_path(r'^api/commented/(?P<comment_fqid>.+)/?$', comment_api.commented_fqid, name='commented_fqid'),
 

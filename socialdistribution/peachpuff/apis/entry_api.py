@@ -260,7 +260,7 @@ def handle_author_entry(request: Request, author_serial: int, entry_serial):
     ),
     parameters=[
         OpenApiParameter(
-            "ENTRY_FQID",
+            "entry_fqid",
             OpenApiTypes.STR,
             OpenApiParameter.PATH,
             description="Fully-qualified entry ID (FQID)",
@@ -326,11 +326,11 @@ def handle_author_entry(request: Request, author_serial: int, entry_serial):
 @api_view(["GET"])
 @authentication_classes([SessionAuthentication])
 @permission_classes([AllowAny])
-def handle_entry(request, ENTRY_FQID):
+def handle_entry(request, entry_fqid):
     # service/api/entries/{ENTRY_FQID}
     # GET: (local and remote) get public entry  whos URL is ENTRY_FQID
     # friends only must be authenticated
-    entry = get_object_or_404(Entry, fqid=ENTRY_FQID)
+    entry = get_object_or_404(Entry, fqid=entry_fqid)
 
     verify_entry_read_access_or_error(entry, request, user_knows_url=True)
 
