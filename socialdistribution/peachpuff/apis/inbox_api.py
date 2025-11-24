@@ -278,6 +278,8 @@ def inbox(request: Request, author_serial: int):
             follow.status = "REQUESTED"
             follow.save(update_fields=["status"])
             return Response(data={"success": "The follow request was received by the inbox"}, status=status.HTTP_200_OK)
+        # Not deleting for now but we should simply assume the follow went through therefore nothing in the inbox
+        """
         elif type == 'Accept':
             # Handle accept notification from remote node
             actor = update_author('actor')  # The one who accepted
@@ -318,5 +320,5 @@ def inbox(request: Request, author_serial: int):
             follow.status = "DECLINED"
             follow.save(update_fields=["status"])
             return Response(data={"success": "The reject notification was received"}, status=status.HTTP_200_OK)
-
+        """
     return Response(data={"error": "Invalid object type"}, status=status.HTTP_400_BAD_REQUEST)
