@@ -218,6 +218,7 @@ def inbox(request: Request, author_serial: int):
             status=status.HTTP_403_FORBIDDEN,
         )
     """
+    print(request.data)
     
     # Validate object type
     type = request.data.get('type')
