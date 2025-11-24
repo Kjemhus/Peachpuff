@@ -99,7 +99,7 @@ class Author(BaseObjectModel):
         return Like.objects.filter(author=self, object=fqid).exists()
 
     def build_fqid(self, base_url):
-        return f'{base_url}/api/authors/{self.id}'
+        return f'{base_url}/api/authors/{self.id.strip().rstrip("/")}'
     
     def get_web(self):
         url = self.fqid.replace("/api/", "/", 1)
