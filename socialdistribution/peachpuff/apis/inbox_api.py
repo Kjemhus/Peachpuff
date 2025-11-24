@@ -201,15 +201,15 @@ def inbox(request: Request, author_serial: int):
     local_author = get_object_or_404(Author, pk=author_serial)
     if not local_author.user:
         return Response(data={"error": f"Author is from node {local_author.host}"}, status=status.HTTP_404_NOT_FOUND)
-    
+
     # Ensure the request is from a registered foreign node
-    try:
-        foreign_node = ForeignNode.objects.get(user=request.user)
-    except ForeignNode.DoesNotExist:
+    if not ForeignNode.objects.filter(user=request.user).exists():
+        print("blocked node from connecting because user is invalid")
         return Response(
             data={"error": "Only registered foreign nodes can post to this inbox"}, 
             status=status.HTTP_403_FORBIDDEN
         )
+    print(request.data)
     
     # Validate object type
     type = request.data.get('type')
@@ -217,7 +217,7 @@ def inbox(request: Request, author_serial: int):
         return Response(data={"error": "Type is required"}, status=status.HTTP_400_BAD_REQUEST)
     
     def create_or_update_obj(data, obj_cls, serializer_cls, **kwargs):
-        fqid = data.get('id')
+        fqid = data.get('id').strip().rstrip("/")
         if not fqid:
             raise ValidationError(f"{obj_cls.__name__.lower()} id is required")
         existing_obj = obj_cls.objects.filter(fqid=fqid).first()
@@ -225,7 +225,10 @@ def inbox(request: Request, author_serial: int):
             serializer = serializer_cls(existing_obj, data=data, context={"request": request}, partial=True, many=False)
         else:
             serializer = serializer_cls(data=data, context={"request": request}, many=False)
-        serializer.is_valid(raise_exception=True)
+        if not serializer.is_valid():
+            print(data)
+            print(serializer.errors)
+            raise ValidationError()
         return serializer.save(fqid=fqid, **kwargs)
         
     def update_author(field):
@@ -234,29 +237,61 @@ def inbox(request: Request, author_serial: int):
             raise ValidationError(f"{field} is required")
         
         return create_or_update_obj(author_data, Author, AuthorSerializer)
+
+    def validate_author(field, obj_cls):
+        author_data = request.data.get(field)
+        if not author_data:
+            raise ValidationError(f"{field} is required")
+        fqid = author_data.get('id').strip().rstrip("/")
+        if not fqid:
+            raise ValidationError(f"{obj_cls.__name__.lower()} id is required")
     
     # atomic transaction will rollback author update if entry/like/comment/follow objects aren't valid
     with transaction.atomic():
         if type == 'entry':
+            validate_author('author', Author)
+            if not verify_node(request.data.get('author')):
+                return Response(
+                    data={"error": "Connection to this node is disabled by the local admin"},
+                    status=status.HTTP_403_FORBIDDEN,
+                )
             author = update_author('author')
             create_or_update_obj(request.data, Entry, EntrySerializer, author=author)
             return Response(data={"success": "The entry was received by the inbox"}, status=status.HTTP_200_OK)
         # For now remote nodes can technically edit comments if they sent a comment with the same fqid
         elif type == 'comment':
+            validate_author('author', Author)
+            if not verify_node(request.data.get('author')):
+                return Response(
+                    data={"error": "Connection to this node is disabled by the local admin"},
+                    status=status.HTTP_403_FORBIDDEN,
+                )
             author = update_author('author')
             create_or_update_obj(request.data, Comment, CommentSerializer, author=author)
             return Response(data={"success": "The comment was received by the inbox"}, status=status.HTTP_200_OK)
         elif type == 'like':
+            validate_author('author', Author)
+            if not verify_node(request.data.get('author')):
+                return Response(
+                    data={"error": "Connection to this node is disabled by the local admin"},
+                    status=status.HTTP_403_FORBIDDEN,
+                )
             author = update_author('author')
             create_or_update_obj(request.data, Like, LikeSerializer, author=author)
             return Response(data={"success": "The like was received by the inbox"}, status=status.HTTP_200_OK)
         elif type == 'follow':
+            validate_author('actor', Author)
+            if not verify_node(request.data.get('actor')):
+                return Response(
+                    data={"error": "Connection to this node is disabled by the local admin"},
+                    status=status.HTTP_403_FORBIDDEN,
+                )
             actor = update_author('actor')
             object = request.data.get('object')
             if not object:
                 raise ValidationError("object is required")
             
-            object_fqid = object.get('id')
+            object_fqid = object.get('id').rstrip("/")
             if not object_fqid:
                 raise ValidationError("object id is required")
             if object_fqid != local_author.fqid:
@@ -269,6 +304,8 @@ def inbox(request: Request, author_serial: int):
             follow.status = "REQUESTED"
             follow.save(update_fields=["status"])
             return Response(data={"success": "The follow request was received by the inbox"}, status=status.HTTP_200_OK)
+        # Not deleting for now but we should simply assume the follow went through therefore nothing in the inbox
+        """
         elif type == 'Accept':
             # Handle accept notification from remote node
             actor = update_author('actor')  # The one who accepted
@@ -277,7 +314,7 @@ def inbox(request: Request, author_serial: int):
                 raise ValidationError("object is required")
 
             # Object should contain the follower's FQID (the one who originally sent the follow request)
-            follower_fqid = object_data.get('id')
+            follower_fqid = object_data.get('id').rstrip("/")
             if not follower_fqid:
                 raise ValidationError("object id is required")
 
@@ -309,5 +346,28 @@ def inbox(request: Request, author_serial: int):
             follow.status = "DECLINED"
             follow.save(update_fields=["status"])
             return Response(data={"success": "The reject notification was received"}, status=status.HTTP_200_OK)
-
+        """
     return Response(data={"error": "Invalid object type"}, status=status.HTTP_400_BAD_REQUEST)
+
+def verify_node(author) -> bool:
+    if not author:
+        print("bad author")
+        return False
+    host = author.get('host')
+    if not host:
+        print("bad host")
+        return False
+    if not host.endswith('/'):
+        host += '/'
+    url = host.replace("/api/", "/")
+    url = url.rstrip('/')
+    print(list(ForeignNode.objects.all().values()))
+    if not ForeignNode.objects.filter(url=url).exists():
+        print(f"blocked inbox from {url}, not in our db")
+        return False
+    foreign_node = ForeignNode.objects.get(url=url)
+    # reject if admin has disabled this node
+    if not getattr(foreign_node, "enabled", True):
+        print(f"blocked {url} since node is disabled")
+        return False
+    return True

@@ -32,7 +32,7 @@
                         <span>Create</span>
                     </a>
                     
-                    <a href="{% url 'profile' user.username %}" class="nav-link {% if user.username == author.user.username or request.resolver_match.url_name == 'edit_profile' %}active{% endif %}">
+                    <a href="{% url 'profile' user.username %}" class="nav-link {% if request.resolver_match.url_name == 'profile' and author.user.username == user.username or request.resolver_match.url_name == 'edit_profile' %}active{% endif %}">
                         <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-user-icon lucide-user"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
                         <span>Profile</span>
                     </a>

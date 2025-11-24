@@ -15,6 +15,53 @@ from django.http import Http404
 
 from urllib.parse import quote
 
+class AuthorResultsSetPagination(PageNumberPagination):
+    page_query_param = 'page'
+    page_size_query_param = 'size'
+
+    def __init__(self, nested=False):
+        super().__init__()
+        self.nested = nested
+
+    def paginate_queryset(self, queryset, request, view=None):
+        self.request = request
+        page_size = self.get_page_size(request)
+        if not page_size:
+            return None
+
+        paginator = self.django_paginator_class(queryset, page_size)
+        # for nested objects (e.g., comments within an entry object), always return the first page
+        page_number = 1 if self.nested else self.get_page_number(request, paginator)
+
+        try:
+            self.page = paginator.page(page_number)
+        except InvalidPage as e:
+            msg = self.invalid_page_message.format(
+                page_number=page_number, message=str(e)
+            )
+            raise NotFound(msg)
+
+        if paginator.num_pages > 1 and self.template is not None:
+            # The browsable API should display pagination controls.
+            self.display_page_controls = True
+
+        return list(self.page)
+
+    def get_paginated_response(self, data, type, id=None, web=None):
+        response = {
+            'type': type,
+            'page_number': self.page.number,
+            'size': self.page.paginator.per_page,
+            'count': self.page.paginator.count,
+            'authors': data
+        }
+        if web is not None:
+            response['web'] = web
+        if id is not None:
+            response['id'] = id
+        return Response(response)
+
+
 class StandardResultsSetPagination(PageNumberPagination):
     page_query_param = 'page'
     page_size_query_param = 'size'
@@ -86,6 +133,9 @@ class AuthorSerializer(BaseSerializer):
             self.fields['host'].read_only = True
             self.fields['web'].read_only=True
 
+    def validate_id(self, data):
+        return data.rstrip("/")
+
     class Meta:
         model = Author
         fields = ['type', 'id', 'host', 'displayName', 'github', 'profileImage', 'web']
@@ -132,6 +182,7 @@ class EntrySerializer(BaseSerializer):
     web = serializers.SerializerMethodField()
     contentType = serializers.CharField(source='content_type')
     author = AuthorSerializer(read_only=True)
+    description = serializers.CharField(required=False, allow_blank=True, default="")
     comments = serializers.SerializerMethodField()
     likes = serializers.SerializerMethodField()
 

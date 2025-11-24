@@ -71,7 +71,7 @@ from .utils import verify_entry_read_access_or_error, verify_entry_write_access_
             description="Local author serial id",
         ),
         OpenApiParameter(
-            "ENTRY_SERIAL",
+            "entry_serial",
             OpenApiTypes.INT,
             OpenApiParameter.PATH,
             description="Local entry serial id",
@@ -199,13 +199,13 @@ from .utils import verify_entry_read_access_or_error, verify_entry_write_access_
 @api_view(["GET", "DELETE", "PUT"])
 @authentication_classes([SessionAuthentication, BasicAuthentication])
 @permission_classes([AllowAny])
-def handle_author_entry(request: Request, author_serial: int, ENTRY_SERIAL):
+def handle_author_entry(request: Request, author_serial: int, entry_serial):
     # service/api/authors/{AUTHOR_SERIAL}/entries/{ENTRY_SERIAL}
     # GET: (local and remote) get public entry whos serial is ENTRY_SERIAL
     #   friends only entries must be authenticated
     # DElETE: (local) removes a local entry, must be authenticated locally
     # PUT: (local) update an entry, local entries must be authenticated locally
-    entry = get_object_or_404(Entry, pk=ENTRY_SERIAL, author__id=author_serial)
+    entry = get_object_or_404(Entry, pk=entry_serial, author__id=author_serial)
     if request.method == "GET":
         verify_entry_read_access_or_error(entry, request, user_knows_url=True)
         return Response(EntrySerializer(entry, context={"request": request}).data)
@@ -260,7 +260,7 @@ def handle_author_entry(request: Request, author_serial: int, ENTRY_SERIAL):
     ),
     parameters=[
         OpenApiParameter(
-            "ENTRY_FQID",
+            "entry_fqid",
             OpenApiTypes.STR,
             OpenApiParameter.PATH,
             description="Fully-qualified entry ID (FQID)",
@@ -326,11 +326,11 @@ def handle_author_entry(request: Request, author_serial: int, ENTRY_SERIAL):
 @api_view(["GET"])
 @authentication_classes([SessionAuthentication])
 @permission_classes([AllowAny])
-def handle_entry(request, ENTRY_FQID):
+def handle_entry(request, entry_fqid):
     # service/api/entries/{ENTRY_FQID}
     # GET: (local and remote) get public entry  whos URL is ENTRY_FQID
     # friends only must be authenticated
-    entry = get_object_or_404(Entry, fqid=ENTRY_FQID)
+    entry = get_object_or_404(Entry, fqid=entry_fqid)
 
     verify_entry_read_access_or_error(entry, request, user_knows_url=True)
 
@@ -543,7 +543,7 @@ def handle_author_entries(request, author_serial: int):
             description="Local author serial id",
         ),
         OpenApiParameter(
-            "ENTRY_SERIAL",
+            "entry_serial",
             OpenApiTypes.INT,
             OpenApiParameter.PATH,
             description="Local entry serial id",
@@ -575,9 +575,9 @@ def handle_author_entries(request, author_serial: int):
 @api_view(["GET"])
 @authentication_classes([SessionAuthentication, BasicAuthentication])
 @permission_classes([AllowAny])
-def get_author_image_entry(request, author_serial: int, ENTRY_SERIAL):
+def get_author_image_entry(request, author_serial: int, entry_serial):
     # service/api/authors/{AUTHOR_SERIAL}/entries/{ENTRY_SERIAL}/image
-    entry = get_object_or_404(Entry, pk=ENTRY_SERIAL, author__id=author_serial)
+    entry = get_object_or_404(Entry, pk=entry_serial, author__id=author_serial)
     verify_entry_read_access_or_error(entry, request, user_knows_url=True)
 
     if not (

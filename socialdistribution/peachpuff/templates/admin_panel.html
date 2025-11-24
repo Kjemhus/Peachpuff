@@ -40,6 +40,7 @@
                     <th>url</th>
                     <th>login username</th>
                     <th>login password</th>
+                    <th>status</th>
                     <th></th>
                 </tr>
             </thead>
@@ -50,18 +51,60 @@
                     <td>{{ node.username }}</td>
                     <td>{{ node.password }}</td>
                     <td>
-                        <form method="POST" action="{% url 'admin_delete_node' node.url %}" style="display: inline;" onsubmit="return confirm('Are you sure you want to delete {{ node.url }}? This action cannot be undone.');">
-                            {% csrf_token %}
-                            <button type="submit" class="btn-action btn-delete" title="Delete">
-                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                    <path d="M3 6h18"/>
-                                    <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/>
-                                    <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>
-                                </svg>
-                            </button>
-                        </form>
+                        {% if node.enabled %}
+                            <span class="badge badge-admin">ENABLED</span>
+                        {% else %}
+                            <span class="badge badge-user">DISABLED</span>
+                        {% endif %}
                     </td>
+                    <td>
+                        <div class="action-buttons">
+                            <!-- Toggle form -->
+                            <form method="POST" action="{% url 'admin_toggle_node' node.url %}" style="display: inline;">
+                                {% csrf_token %}
+                                <button 
+                                    type="submit"
+                                    class="btn-action btn-toggle"
+                                    title="{% if node.enabled %}Disable{% else %}Enable{% endif %}"
+                                    onclick="return confirm('Are you sure you want to {% if node.enabled %}disable{% else %}enable{% endif %} the connection with {{ node.url }}?');"
+                                >
+                                    {% if node.enabled %}
+                                    <!-- show a "Disable" icon -->
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                        <line x1="5" y1="12" x2="19" y2="12"/>
+                                    </svg>
+                                    {% else %}
+                                    <!-- show an "Enable" (+) icon -->
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                        <line x1="12" y1="5" x2="12" y2="19"/>
+                                        <line x1="5" y1="12" x2="19" y2="12"/>
+                                    </svg>
+                                    {% endif %}
+                                </button>
+                            </form>
 
+                            <a href="{% url 'admin_edit_node' node.url %}" class="btn-action btn-edit" title="Edit">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/>
+                                    <path d="m15 5 4 4"/>
+                                </svg>
+                            </a>
+
+                            <!-- Keep delete button -->
+                            <form method="POST" action="{% url 'admin_delete_node' node.url %}" style="display: inline;" onsubmit="return confirm('Are you sure you want to delete {{ node.url }}? This action cannot be undone.');">
+                                {% csrf_token %}
+                                <button type="submit" class="btn-action btn-delete" title="Delete">
+                                    <!-- delete svg -->
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                        <path d="M3 6h18"/>
+                                        <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/>
+                                        <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>
+                                    </svg>
+                                </button>
+                            </form>
+                        </div>
+                    </td>
+                </tr>
                 {% empty %}
                 <tr>
                     <td colspan="7" class="text-center">No nodes found.</td>

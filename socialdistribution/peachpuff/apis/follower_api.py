@@ -266,6 +266,7 @@ def specific_follower(request: Request, author_serial: int, foreign_author_fqid:
     """
     author = get_object_or_404(Author, pk=author_serial)
     foreign_author_id = unquote(foreign_author_fqid)
+    foreign_author_fqid = foreign_author_fqid.strip().rstrip("/")
     foreign_author = get_object_or_404(Author, fqid=foreign_author_id)
 
 

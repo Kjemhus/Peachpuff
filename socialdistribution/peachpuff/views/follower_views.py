@@ -14,6 +14,9 @@ def follow_author(request, author_serial: int):
 
     viewer = Author.objects.get(user=request.user)
     author_to_follow = get_object_or_404(Author, pk=author_serial)
+    print(viewer)
+    print(author_to_follow)
+    print(author_to_follow.fqid)
 
     # Create or update the follow request
     follow, created = Follow.objects.get_or_create(follower=viewer, following=author_to_follow)
@@ -35,15 +38,21 @@ def follow_author(request, author_serial: int):
                 "id": author_to_follow.fqid
             }
         }
+        print(payload)
 
         # Send to remote inbox
         result = send_to_inbox(author_to_follow, payload)
 
         # Optionally log or handle errors
         if not result.get("ok"):
-            # Could log the error or return it to the user
-            # For now, we'll still return success locally even if remote fails
+            print("follow NOT success!")
+            print(result)
             pass
+        else:
+            # if its a success assume it worked
+            follow.status = "ACCEPTED"
+            follow.save()
+            print("follow good!")
 
     return JsonResponse(
         {
@@ -85,6 +94,9 @@ def accept_request(request, request_id):
 
     # If follower is remote, send Accept notification to their inbox
     follower = follow_request.follower
+    print(follower.fqid)
+    """
+    follower = follow_request.follower
     if follower.user is None:  # Remote author
         # Serialize the author who accepted
         actor_serializer = AuthorSerializer(author, context={"request": request})
@@ -102,16 +114,18 @@ def accept_request(request, request_id):
         print(f"[DEBUG] Sending Accept to {follower.fqid}")
         result = send_to_inbox(follower, payload)
         print(f"[DEBUG] Accept result: {result}")
+    """
 
     # The following dictionary was written with completion assistance from Google, Gemini, 2025-10-18
     # inorder to help me create a new element in the hover box of followers
     # --- NEW ---
     # Get info about the follower who was just accepted
-    follower = follow_request.follower
     new_follower_info = {
         "id": follower.id,
         "name": follower.user.username if follower.user else follower.display_name,
     }
+    print("new follower info:")
+    print(new_follower_info)
     # --- END NEW ---
 
     # User our getter methods we defined in models Author
@@ -146,6 +160,7 @@ def reject_request(request, request_id):
     author = Author.objects.get(user=request.user)
 
     # If follower is remote, send Reject notification to their inbox
+    """
     follower = follow_request.follower
     if follower.user is None:  # Remote author
         # Serialize the author who rejected
@@ -162,6 +177,7 @@ def reject_request(request, request_id):
 
         # Send to remote follower's inbox
         send_to_inbox(follower, payload)
+    """
 
     new_request_count = author.follow_requests_count()
     # Finally, we'll put these counts in the JsonResponse

@@ -63,7 +63,11 @@ def send_to_inbox(remote_author: Author, payload: dict):
         remote_host = remote_host[:-4]
 
     # Get the ForeignNode that the given remote author is from
-    foreign_node = find_foreign_node_for_author_fqid(remote_author.fqid) or ForeignNode.objects.filter(url__icontains=remote_author.host).first()
+    # foreign_node = find_foreign_node_for_author_fqid(remote_author.fqid) or ForeignNode.objects.filter(url__icontains=remote_author.host).first()
+    foreign_node = find_foreign_node_for_author_fqid(remote_author.fqid)
+    # final fallback: match for enabled only nodes
+    if not foreign_node:
+        foreign_node = ForeignNode.objects.filter(url__icontains=remote_author.host, enabled=True).first()
     
     if not foreign_node:
         return {
@@ -74,8 +78,22 @@ def send_to_inbox(remote_author: Author, payload: dict):
             "response_text": None,
             "error": f"foreign_node_creds_not_found_for_host_{remote_author.host}",
         }
+    
+    # defensive check: if node exists but was disabled b/w lookup & now, refuse
+    if not getattr(foreign_node, "enabled", True):
+        return {
+            "target": remote_author.fqid,
+            "inbox": inbox_url,
+            "ok": False,
+            "status_code": None,
+            "response_text": None,
+            "error": f"foreign_node_disabled",
+        }
 
     try:
+        print("posting to: ", inbox_url)
+        print("payload")
+        print(payload)
         resp = requests.post(
             inbox_url,
             json=payload,
@@ -83,6 +101,8 @@ def send_to_inbox(remote_author: Author, payload: dict):
             timeout=5,
             headers={"User-Agent": "peachpuff-node/1.0"},
         )
+        print(resp.status_code)
+        print(resp.text)
         ok = 200 <= resp.status_code < 300
         return {
              "target": remote_author.fqid,
@@ -94,6 +114,15 @@ def send_to_inbox(remote_author: Author, payload: dict):
         }
 
     except requests.RequestException as e:
+        a = {
+            "target": remote_author.fqid,
+            "inbox": inbox_url,
+            "ok": False,
+            "status_code": None,
+            "response_text": None,
+            "error": str(e),
+        } 
+        print(a)
         return {
             "target": remote_author.fqid,
             "inbox": inbox_url,
@@ -111,7 +140,7 @@ def parse_author_fqid(author_fqid):
     (node_base_url, author_id) -> node_base_url is "http://node.example"
     """
     parsed = urlparse(author_fqid)
-    if not parsed.scheme or not parsed.netloc:  # TO-DO: Cite / Explain reasoning
+    if not parsed.scheme or not parsed.netloc: 
         raise ValueError("Invalid fqid")
     # assuming path contains: '/api/authors/{id}'
     path_parts = parsed.path.strip("/").split("/")
@@ -154,7 +183,8 @@ def push_entry_to_all_connected_nodes(entry: Entry, request_context, max_bytes: 
         return [{"node": "ALL", "status": "error", "error": f"payload_too_large ({size_bytes} bytes)"}]
 
 
-    for node in ForeignNode.objects.all():
+    # for node in ForeignNode.objects.all():
+    for node in ForeignNode.objects.filter(enabled=True):
         node_base = node.url.rstrip("/") # ForeignNode.url is base e.g. "http://nodeb.example"
         auth = HTTPBasicAuth(node.username, node.password)
         # get remote author list
@@ -266,7 +296,8 @@ def find_foreign_node_for_base(node_base: str):
     except Exception:
         base_norm = node_base.rstrip("/")
 
-    for node in ForeignNode.objects.all():
+    # for node in ForeignNode.objects.all():
+    for node in ForeignNode.objects.filter(enabled=True):
         try:
             if node.url.rstrip("/").startswith(base_norm):
                 return node
@@ -279,7 +310,8 @@ def find_foreign_node_for_base(node_base: str):
             continue
     # fallback to contains match
     hostname = host_port.split(":")[0] if ":" in host_port else host_port
-    return ForeignNode.objects.filter(url__icontains=hostname).first()
+    # return ForeignNode.objects.filter(url__icontains=hostname).first()
+    return ForeignNode.objects.filter(url__icontains=hostname, enabled=True).first()
 
 
 def get_remote_recipients(author: Author, entry: Entry):
@@ -418,7 +450,8 @@ def find_foreign_node_for_author_fqid(author_fqid: str) -> ForeignNode:
     except Exception:
         return None
 
-    for node in ForeignNode.objects.all():
+    # for node in ForeignNode.objects.all():
+    for node in ForeignNode.objects.filter(enabled=True):
         try:
             node_parsed = urlparse(node.url)
             node_netloc = node_parsed.netloc or node.url
@@ -436,7 +469,8 @@ def find_foreign_node_for_author_fqid(author_fqid: str) -> ForeignNode:
 
     # final fallback: any node whose url contains the hostname without port
     hostname = host_port.split(":")[0]
-    return ForeignNode.objects.filter(url__icontains=hostname).first()
+    # return ForeignNode.objects.filter(url__icontains=hostname).first()
+    return ForeignNode.objects.filter(url__icontains=hostname, enabled=True).first()
 
 
 def fetch_remote_author_by_fqid(author_fqid: str) -> Dict[str, Any]:
@@ -453,6 +487,9 @@ def fetch_remote_author_by_fqid(author_fqid: str) -> Dict[str, Any]:
     Returns:
         Dict with 'author' (Author object) and 'error' (None or error message)
     """
+    # ensure we look for fqid without trailing /
+    author_fqid = author_fqid.strip().rstrip("/")
+    print(author_fqid)
     # Check if author already exists locally
     existing_author = Author.objects.filter(fqid=author_fqid).first()
     if existing_author:
@@ -476,6 +513,11 @@ def fetch_remote_author_by_fqid(author_fqid: str) -> Dict[str, Any]:
         if resp.status_code in [401, 403]:
             foreign_node = find_foreign_node_for_author_fqid(author_fqid)
             if foreign_node:
+                if not getattr(foreign_node, "enabled", True):
+                    return {
+                        "author": None,
+                        "error": f"Node {node_base} is currently disabled by admin. Please enable the connection to fetch this author."
+                    }
                 auth = HTTPBasicAuth(foreign_node.username, foreign_node.password)
                 resp = requests.get(api_url, headers=headers, auth=auth, timeout=10)
             else:
@@ -492,16 +534,19 @@ def fetch_remote_author_by_fqid(author_fqid: str) -> Dict[str, Any]:
 
         # Parse the response
         data = resp.json()
+        data['id'] = data['id'].strip().rstrip("/")
 
         # Create or update the author locally
         author_data = {
-            'fqid': data.get('id', author_fqid),
+            'fqid': data.get('id', author_fqid.strip().rstrip("/")),
             'host': data.get('host', node_base),
             'display_name': data.get('displayName', 'Unknown'),
             'github_url': data.get('github', ''),
             'profile_image': data.get('profileImage', ''),
             'web': data.get('web', author_fqid.replace('/api/', '/', 1)),
         }
+
+        print(author_data['fqid'])
 
         # Create the author (remote authors have user=None)
         author, created = Author.objects.update_or_create(

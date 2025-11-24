@@ -3,7 +3,7 @@ from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import render, redirect, get_object_or_404
-import requests
+from django.conf import settings
 
 from ..models import Author, ForeignNode
 
@@ -193,21 +193,10 @@ def admin_add_node(request):
         username = request.POST.get("username")
         password = request.POST.get("password")
 
-        base_url = f"{request.scheme}://{request.get_host()}"
-        post_data = {'url': base_url,
-                     'username': username,
-                     'password': password
-                     }
-
         # ensure only one login per url / node
         if ForeignNode.objects.filter(url=url).exists():
             messages.error(request, 'URL already in database')
             return render(request, 'admin_add_node.html')
-
-        # return error if this username is already in DB
-        if User.objects.filter(username=username).exists():
-            messages.error(request, f'Username "{username}" already exists.')
-            return render(request, "admin_add_node.html")
 
         # ensure we are given the base scheme, ensures the next part doesn't break
         if not "//" in url:
@@ -218,40 +207,13 @@ def admin_add_node(request):
         if "/" in host:
             messages.error(request, f'URL must be the node\'s base URL.')
             return render(request, "admin_add_node.html")
-
-        try:
-            response = requests.post(url+"/api/nodes", json=post_data)
-        except requests.exceptions.MissingSchema:
-            messages.error(request, f'URL must start with http:// or https://')
-            return render(request, "admin_add_node.html")
-        except requests.exceptions.ConnectionError:
-            messages.error(request, f'Could not establish connection to node')
-            return render(request, "admin_add_node.html")
-        except requests.exceptions.InvalidURL:
-            messages.error(request, f'Invalid URL')
-            return render(request, "admin_add_node.html")
-
-        if response.status_code == 201:
-            user = User.objects.create_user(username=username, password=password)
-            ForeignNode.objects.create(url=url, user=user, username=username, password=password)
-            messages.success(request, f'Successfully added {url}')
-            return redirect("admin_panel")
-        elif response.status_code == 400:
-            errors = response.json()
-            if "url" in errors:
-                if "A node with this URL already exists" in errors["url"] or "foreign node with this url already exists." in errors["url"]:
-                    messages.error(request, errors["url"][0] + ". Re-adding would cause synchronization issues, assume dead")
-                    return render(request, "admin_add_node.html")
-                else:
-                    messages.error(request, errors["url"][0])
-            if "username" in errors:
-                messages.error(request, errors["username"][0])
-            else:
-                messages.error(request, f'Invalid data. Please check over your input.')
-            return render(request, "admin_add_node.html")
-        else:
-            messages.error(request, f'Could not add node, unexpected response')
-            return render(request, "admin_add_node.html")
+        
+        settings_data = settings.REMOTE_USER
+        print(settings_data)
+        user = User.objects.get(username=settings_data['username'])
+        ForeignNode.objects.create(url=url, user=user, username=username, password=password)
+        messages.success(request, f'Successfully added {url}')
+        return redirect("admin_panel")
 
     return render(request, "admin_add_node.html")
 
@@ -267,21 +229,54 @@ def admin_delete_node(request, url):
     if request.method != "POST":
         return HttpResponse("Method not allowed", status=405)
 
-    base_url = f"{request.scheme}://{request.get_host()}"
     node = get_object_or_404(ForeignNode, url=url)
-    print(url)
-    try:
-        response = requests.delete(url+"/api/nodes", params={"url": base_url}, auth=(node.username, node.password))
-        if response.status_code == 204:
-            messages.success(request, f'Successfully deleted {url}')
-        else:
-            messages.error(request, f'Failed to delete from node {url}, locally deleted.')
-    except requests.exceptions.ConnectionError:
-        messages.error(request, f'Failed to delete from node {url}, locally deleted.')
         
-    # we delete our copy anyway regardless since its possible another node got corrupted or borken
-    # so we shouldn't rely on its reponse for who can access this server
-    node.user.delete()
     node.delete()
+    messages.success(request, f'Successfully deleted {url}')
+    return redirect("admin_panel")
+
+@login_required
+def admin_toggle_node(request, url):
+    """
+    Toggle enabled/disabled on ForeignNode view
+    """
+    try:
+        admin_author = Author.objects.get(user=request.user)
+        if not admin_author.is_admin:
+            return HttpResponse("Unauthorized - Admin access required")
+    except Author.DoesNotExist:
+        return HttpResponse("Unauthorized", status=403)
+    
+    if request.method != "POST":
+        return HttpResponse("Method not allowed", status=405)
+    
+    node = get_object_or_404(ForeignNode, url=url)
+    # flip enabled boolean base on its last state
+    node.enabled = not node.enabled
+    node.save()
+
+    if node.enabled:
+        messages.success(request, f'Connection to {url} ENABLED.')
+    else:
+        messages.success(request, f'Connection to {url} DISABLED.')
 
     return redirect("admin_panel")
+
+@login_required
+def admin_edit_node(request, url):
+    try:
+        admin_author = Author.objects.get(user=request.user)
+        if not admin_author.is_admin:
+            return HttpResponse("Unauthorized - Admin access required")
+    except Author.DoesNotExist:
+        return HttpResponse("Unauthorized", status=403)
+
+    node = get_object_or_404(ForeignNode, url=url)
+    if request.method == "POST":
+        node.url = request.POST.get("url", node.url)
+        node.username = request.POST.get("username", node.username)
+        node.password = request.POST.get("password", node.password)
+        node.save()
+        return redirect("admin_panel")
+    
+    return render(request, "admin_edit_node.html", {"node": node})
