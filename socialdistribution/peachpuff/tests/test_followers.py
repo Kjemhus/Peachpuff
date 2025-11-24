@@ -225,7 +225,7 @@ class FollowersAPITest(APITestCase):
         fq_mel = urllib.parse.quote(new_author.fqid, safe='')
 
         # A valid UUID, but one that does not belong to the logged-in user
-        fake_author_id = uuid.uuid4() 
+        fake_author_id = 1234
         url = f"/api/authors/{fake_author_id}/followers/{fq_mel}"
 
         # Login as Stannis
