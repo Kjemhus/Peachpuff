@@ -226,7 +226,7 @@ def inbox(request: Request, author_serial: int):
         return Response(data={"error": "Type is required"}, status=status.HTTP_400_BAD_REQUEST)
     
     def create_or_update_obj(data, obj_cls, serializer_cls, **kwargs):
-        fqid = data.get('id').rstrip("/")
+        fqid = data.get('id').strip().rstrip("/")
         if not fqid:
             raise ValidationError(f"{obj_cls.__name__.lower()} id is required")
         existing_obj = obj_cls.objects.filter(fqid=fqid).first()

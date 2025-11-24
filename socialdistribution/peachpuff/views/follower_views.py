@@ -14,7 +14,8 @@ def follow_author(request, author_serial: int):
 
     viewer = Author.objects.get(user=request.user)
     author_to_follow = get_object_or_404(Author, pk=author_serial)
-
+    print(viewer)
+    print(author_to_follow)
     print(author_to_follow.fqid)
 
     # Create or update the follow request
@@ -119,11 +120,12 @@ def accept_request(request, request_id):
     # inorder to help me create a new element in the hover box of followers
     # --- NEW ---
     # Get info about the follower who was just accepted
-    follower = follow_request.follower
     new_follower_info = {
         "id": follower.id,
         "name": follower.user.username if follower.user else follower.display_name,
     }
+    print("new follower info:")
+    print(new_follower_info)
     # --- END NEW ---
 
     # User our getter methods we defined in models Author
