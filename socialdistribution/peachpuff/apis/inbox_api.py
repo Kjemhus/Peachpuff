@@ -237,10 +237,19 @@ def inbox(request: Request, author_serial: int):
             raise ValidationError(f"{field} is required")
         
         return create_or_update_obj(author_data, Author, AuthorSerializer)
+
+    def validate_author(field, obj_cls):
+        author_data = request.data.get(field)
+        if not author_data:
+            raise ValidationError(f"{field} is required")
+        fqid = author_data.get('id').strip().rstrip("/")
+        if not fqid:
+            raise ValidationError(f"{obj_cls.__name__.lower()} id is required")
     
     # atomic transaction will rollback author update if entry/like/comment/follow objects aren't valid
     with transaction.atomic():
         if type == 'entry':
+            validate_author('author', Author)
             if not verify_node(request.data.get('author')):
                 return Response(
                     data={"error": "Connection to this node is disabled by the local admin"},
@@ -251,6 +260,7 @@ def inbox(request: Request, author_serial: int):
             return Response(data={"success": "The entry was received by the inbox"}, status=status.HTTP_200_OK)
         # For now remote nodes can technically edit comments if they sent a comment with the same fqid
         elif type == 'comment':
+            validate_author('author', Author)
             if not verify_node(request.data.get('author')):
                 return Response(
                     data={"error": "Connection to this node is disabled by the local admin"},
@@ -260,6 +270,7 @@ def inbox(request: Request, author_serial: int):
             create_or_update_obj(request.data, Comment, CommentSerializer, author=author)
             return Response(data={"success": "The comment was received by the inbox"}, status=status.HTTP_200_OK)
         elif type == 'like':
+            validate_author('author', Author)
             if not verify_node(request.data.get('author')):
                 return Response(
                     data={"error": "Connection to this node is disabled by the local admin"},
@@ -269,6 +280,7 @@ def inbox(request: Request, author_serial: int):
             create_or_update_obj(request.data, Like, LikeSerializer, author=author)
             return Response(data={"success": "The like was received by the inbox"}, status=status.HTTP_200_OK)
         elif type == 'follow':
+            validate_author('actor', Author)
             if not verify_node(request.data.get('actor')):
                 return Response(
                     data={"error": "Connection to this node is disabled by the local admin"},
@@ -349,6 +361,7 @@ def verify_node(author) -> bool:
         host += '/'
     url = host.replace("/api/", "/")
     url = url.rstrip('/')
+    print(list(ForeignNode.objects.all().values()))
     if not ForeignNode.objects.filter(url=url).exists():
         print(f"blocked inbox from {url}, not in our db")
         return False
