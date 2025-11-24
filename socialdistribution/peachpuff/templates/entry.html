@@ -60,8 +60,9 @@
         </div>
     
         {% if content_type == "image" %}
-            <img src="data:{{ entry.content_type }},{{ entry.content|cut:" "|cut:"
-"|cut:"	"|safe }}" alt="Image Post" />
+            {% with content=entry.content|cut:' '|cut:'	' %}
+                <img src="data:{{ entry.content_type }},{{ content }}" alt="Image Post" />
+            {% endwith %}
         {% elif content_type == "markdown" %}
             <div class="markdown-content">{{ entry.content|escape }}</div>
         {% else %}
