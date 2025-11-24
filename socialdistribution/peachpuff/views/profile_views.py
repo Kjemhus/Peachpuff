@@ -17,13 +17,16 @@ def profile(request, username: str):
     # Check if this is an FQID (contains ://) or a regular username
     if '://' in decoded_param:
         # This is an FQID - fetch remote author
+        decoded_param = decoded_param.strip().rstrip("/")
         result = fetch_remote_author_by_fqid(decoded_param)
+        print(result)
 
         if result['error']:
             # Raise 404 with the error message
             raise Http404(f"Unable to load profile: {result['error']}")
 
         author = result['author']
+        print(author)
     else:
         # This is a regular username - use existing logic
         author = get_object_or_404(Author, user__username=decoded_param)
