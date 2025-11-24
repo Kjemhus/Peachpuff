@@ -54,7 +54,8 @@
                     <ul id="preview">
                         {% if "image" in entry.content_type %}
                             <li>
-                            <img src="data:{{ entry.content_type }},{{ entry.content }}" alt="Image Post" />
+                            <img src="data:{{ entry.content_type }},{{ entry.content|cut:" "|cut:"
+"|cut:"	"|safe }}" alt="Image Post" />
                             </li>
                         {% endif %}
                     </ul>
