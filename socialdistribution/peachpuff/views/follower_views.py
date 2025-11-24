@@ -12,6 +12,9 @@ def follow_author(request, author_serial: int):
     if request.method != "POST":
         return HttpResponse(status=405)
 
+    print(request)
+    print(author_serial)
+
     viewer = Author.objects.get(user=request.user)
     author_to_follow = get_object_or_404(Author, pk=author_serial)
 
@@ -42,12 +45,13 @@ def follow_author(request, author_serial: int):
 
         # Optionally log or handle errors
         if not result.get("ok"):
-            print("folow NOT success!")
+            print("follow NOT success!")
             print(result)
-            # Could log the error or return it to the user
-            # For now, we'll still return success locally even if remote fails
             pass
         else:
+            # if its a success assume it worked
+            follow.status = "ACCEPTED"
+            follow.save()
             print("follow good!")
 
     return JsonResponse(
