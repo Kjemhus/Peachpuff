@@ -487,6 +487,9 @@ def fetch_remote_author_by_fqid(author_fqid: str) -> Dict[str, Any]:
     Returns:
         Dict with 'author' (Author object) and 'error' (None or error message)
     """
+    # ensure we look for fqid without trailing /
+    author_fqid = author_fqid.strip().rstrip("/")
+    print(author_fqid)
     # Check if author already exists locally
     existing_author = Author.objects.filter(fqid=author_fqid).first()
     if existing_author:
@@ -531,16 +534,19 @@ def fetch_remote_author_by_fqid(author_fqid: str) -> Dict[str, Any]:
 
         # Parse the response
         data = resp.json()
+        data['id'] = data['id'].strip().rstrip("/")
 
         # Create or update the author locally
         author_data = {
-            'fqid': data.get('id', author_fqid),
+            'fqid': data.get('id', author_fqid.strip().rstrip("/")),
             'host': data.get('host', node_base),
             'display_name': data.get('displayName', 'Unknown'),
             'github_url': data.get('github', ''),
             'profile_image': data.get('profileImage', ''),
             'web': data.get('web', author_fqid.replace('/api/', '/', 1)),
         }
+
+        print(author_data['fqid'])
 
         # Create the author (remote authors have user=None)
         author, created = Author.objects.update_or_create(
