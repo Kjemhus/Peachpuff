@@ -268,6 +268,7 @@ async function initCommentSection(entryEl, entryFqid, csrfToken) {
         }
         finally
         {
+            commentPostBtn.removeAttribute('disabled');
         }
     });
 
