@@ -15,6 +15,8 @@ def follow_author(request, author_serial: int):
     viewer = Author.objects.get(user=request.user)
     author_to_follow = get_object_or_404(Author, pk=author_serial)
 
+    print(author_to_follow.fqid)
+
     # Create or update the follow request
     follow, created = Follow.objects.get_or_create(follower=viewer, following=author_to_follow)
 
@@ -90,6 +92,8 @@ def accept_request(request, request_id):
     author = Author.objects.get(user=request.user)
 
     # If follower is remote, send Accept notification to their inbox
+    follower = follow_request.follower
+    print(follower.fqid)
     """
     follower = follow_request.follower
     if follower.user is None:  # Remote author
