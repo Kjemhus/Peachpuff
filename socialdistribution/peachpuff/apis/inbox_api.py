@@ -202,9 +202,10 @@ def inbox(request: Request, author_serial: int):
     if not local_author.user:
         return Response(data={"error": f"Author is from node {local_author.host}"}, status=status.HTTP_404_NOT_FOUND)
     
+    """
     # Ensure the request is from a registered foreign node
     try:
-        foreign_node = ForeignNode.objects.get(user=request.user)
+        foreign_node = ForeignNode.objects.filter(user=request.user)
     except ForeignNode.DoesNotExist:
         return Response(
             data={"error": "Only registered foreign nodes can post to this inbox"}, 
@@ -216,6 +217,7 @@ def inbox(request: Request, author_serial: int):
             data={"error": "Connection to this node is disabled by the local admin"},
             status=status.HTTP_403_FORBIDDEN,
         )
+    """
     
     # Validate object type
     type = request.data.get('type')
