@@ -87,22 +87,22 @@ http://127.0.0.1:8000/api/docs/swagger/
 | Kaiden Keane     | kkeane    |
 
 <p align="center">
-  <a href="https://github.com/ncorreia">
+  <a href="https://github.com/Nathan-Correia">
     <img src="https://avatars.githubusercontent.com/Nathan-Correia?v=4" width="60px"/>
   </a>
-  <a href="https://github.com/zahoruik">
+  <a href="https://github.com/daniil-zahoruiko">
     <img src="https://avatars.githubusercontent.com/daniil-zahoruiko?v=4" width="60px"/>
   </a>
-  <a href="https://github.com/staskovi">
+  <a href="https://github.com/ServingCoder">
     <img src="https://avatars.githubusercontent.com/ServingCoder?v=4" width="60px"/>
   </a>
-  <a href="https://github.com/kjemhus">
+  <a href="https://github.com/Kjemhus">
     <img src="https://avatars.githubusercontent.com/Kjemhus?v=4" width="60px"/>
   </a>
   <a href="https://github.com/bostonecb">
     <img src="https://avatars.githubusercontent.com/bostonecb?v=4" width="60px"/>
   </a>
-  <a href="https://github.com/kkeane">
+  <a href="https://github.com/kaiden-keane">
     <img src="https://avatars.githubusercontent.com/kaiden-keane?v=4" width="60px"/>
   </a>
 </p>
