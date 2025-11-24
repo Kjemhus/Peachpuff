@@ -81,7 +81,7 @@ class InboxEntryAPITests(APITestCase):
         foreign_user = User.objects.create_user(username="winterfell", password="Direwolf123")
         ForeignNode.objects.create(
             user=foreign_user,
-            url="http://winterfell-node",
+            url="http://winterfell-node.com",
             username="winterfell",
             password="Direwolf123",
         )
@@ -118,7 +118,7 @@ class InboxEntryAPITests(APITestCase):
         )
         fn = ForeignNode.objects.create(
             user=foreign_user,
-            url="http://winterfell-node.com/api",
+            url="http://winterfell-node.com",
             username="winterfell",
             password="Direwolf123",
         )
@@ -166,7 +166,7 @@ class InboxEntryAPITests(APITestCase):
         )
         fn = ForeignNode.objects.create(
             user=foreign_user,
-            url="http://winterfell-node.com/api",
+            url="http://winterfell-node.com",
             username="winterfell",
             password="Direwolf123",
         )
@@ -205,7 +205,7 @@ class InboxEntryAPITests(APITestCase):
         )
         fn = ForeignNode.objects.create(
             user=foreign_user,
-            url="http://winterfell-node.com/api",
+            url="http://winterfell-node.com",
             username="winterfell",
             password="Direwolf123",
         )
@@ -256,7 +256,7 @@ class InboxEntryAPITests(APITestCase):
         foreign_user = User.objects.create_user(username="winterfell", password="Direwolf123")
         ForeignNode.objects.create(
             user=foreign_user,
-            url="http://winterfell-node",
+            url="http://winterfell-node.com",
             username="winterfell",
             password="Direwolf123",
         )
@@ -343,7 +343,7 @@ class InboxEntryAPITests(APITestCase):
         foreign_user = User.objects.create_user(username="winterfell", password="Direwolf123")
         ForeignNode.objects.create(
             user=foreign_user,
-            url="http://winterfell-node",
+            url="http://winterfell-node.com",
             username="winterfell",
             password="Direwolf123",
         )
@@ -411,7 +411,7 @@ class InboxEntryAPITests(APITestCase):
         foreign_user = User.objects.create_user(username="winterfell", password="Direwolf123")
         ForeignNode.objects.create(
             user=foreign_user,
-            url="http://winterfell-node",
+            url="http://winterfell-node.com",
             username="winterfell",
             password="Direwolf123",
         )
@@ -471,7 +471,7 @@ class InboxEntryAPITests(APITestCase):
         foreign_user = User.objects.create_user(username="winterfell", password="Direwolf123")
         ForeignNode.objects.create(
             user=foreign_user,
-            url="http://winterfell-node",
+            url="http://winterfell-node.com",
             username="winterfell",
             password="Direwolf123",
         )
@@ -528,7 +528,7 @@ class InboxEntryAPITests(APITestCase):
         foreign_user = User.objects.create_user(username="winterfell", password="Direwolf123")
         ForeignNode.objects.create(
             user=foreign_user,
-            url="http://winterfell-node",
+            url="http://winterfell-node.com",
             username="winterfell",
             password="Direwolf123",
         )
