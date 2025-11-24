@@ -506,10 +506,13 @@ def liked_author_serial(request: Request, author_serial: int):
         if not serializer.is_valid():
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
         
+        comment_author = None
         if serializer.validated_data['object_type'] == ContentType.objects.get_for_model(Entry):
             entry = get_object_or_404(Entry, fqid=serializer.validated_data.get('object'))
         else:
-            entry = get_object_or_404(Comment, fqid=serializer.validated_data.get('object')).entry
+            comment = get_object_or_404(Comment, fqid=serializer.validated_data.get('object'))
+            entry = comment.entry
+            comment_author = comment.author
         
         verify_entry_read_access_or_error(entry, request, user_knows_url=True)
         like = serializer.save()
@@ -517,6 +520,9 @@ def liked_author_serial(request: Request, author_serial: int):
         # send like to inbox if entry is not from this node
         if not entry.author.user:
             send_to_inbox(entry.author, payload)
+
+        if comment_author and not comment_author.user:
+            send_to_inbox(comment_author, payload)
 
         return Response(payload, status=status.HTTP_201_CREATED)
 
