@@ -15,39 +15,45 @@ function initLikeButtons(selector, csrfToken, type, likesElementGetter, likesEle
             const method = liking ? 'POST' : 'DELETE';
             const body = liking ? new URLSearchParams({ 'type': 'like', 'object': fqid }).toString() : '';
 
-            const response = await fetch(url, {
-                method: method,
-                headers: {
-                    'Content-Type': 'application/x-www-form-urlencoded',
-                    'X-CSRFToken': csrfToken
-                },
-                body: body
-            });
-
-            if (!response.ok) return;
-            btn.classList.toggle('liked');
-
-            // Find and update the like count element
-            const likesEl = likesElementGetter(btn);
-            if (likesEl) {
-                let url;
-                if (type === 'entry') {
-                    url = `/api/authors/${btn.dataset.authorSerial}/entries/${btn.dataset.serial}/likes?`;
-                }
-                else {
-                    const data = btn.closest('.post-card')?.querySelector('.comment-btn')?.dataset;
-                    url = `/api/authors/${data.authorSerial}/entries/${data.serial}/comments/${encodeURIComponent(fqid)}/likes?`;
-                }
-                const response = await fetch(url + new URLSearchParams({'size': 1}), {
-                    method: 'GET',
+            btn.setAttribute('disabled', '');
+            try {
+                const response = await fetch(url, {
+                    method: method,
                     headers: {
+                        'Content-Type': 'application/x-www-form-urlencoded',
                         'X-CSRFToken': csrfToken
-                    }
+                    },
+                    body: body
                 });
-                if (response.ok) {
-                    const json = await response.json();
-                    likesEl.textContent = likesElementFormatter(json.count);
+
+                if (!response.ok) return;
+                btn.classList.toggle('liked');
+
+                // Find and update the like count element
+                const likesEl = likesElementGetter(btn);
+                if (likesEl) {
+                    let url;
+                    if (type === 'entry') {
+                        url = `/api/authors/${btn.dataset.authorSerial}/entries/${btn.dataset.serial}/likes?`;
+                    }
+                    else {
+                        const data = btn.closest('.post-card')?.querySelector('.comment-btn')?.dataset;
+                        url = `/api/authors/${data.authorSerial}/entries/${data.serial}/comments/${encodeURIComponent(fqid)}/likes?`;
+                    }
+                    const response = await fetch(url + new URLSearchParams({'size': 1}), {
+                        method: 'GET',
+                        headers: {
+                            'X-CSRFToken': csrfToken
+                        }
+                    });
+                    if (response.ok) {
+                        const json = await response.json();
+                        likesEl.textContent = likesElementFormatter(json.count);
+                    }
                 }
+            }
+            finally {
+                btn.removeAttribute('disabled');
             }
         });
     });
@@ -216,9 +222,9 @@ async function loadComments(page, entryEl, entryFqid, csrfToken) {
             const nPages = Math.ceil(commentsData.count / commentsData.size);
             container.innerHTML += `
             <div class="pagination-controls">
-                <button class="prev-btn" ${commentsData.page_number === 1 ? 'disabled' : ''}>Previous</button>
+                <button class="prev-btn" ${commentsData.page_number <= 1 ? 'disabled' : ''}>Previous</button>
                 <span class="page-info">${commentsData.count === 0 ? 0 : commentsData.page_number}/${nPages}</span>
-                <button class="next-btn" ${commentsData.page_number === nPages ? 'disabled' : ''}>Next</button>
+                <button class="next-btn" ${commentsData.page_number >= nPages ? 'disabled' : ''}>Next</button>
             </div>`;
             entryEl.querySelector('.comments-shares').innerText = `${commentsData.count} comments`;
             return container;
@@ -244,17 +250,25 @@ async function initCommentSection(entryEl, entryFqid, csrfToken) {
         if (commentInput.value.trim().length === 0 || !authorSerial)
             return;
         const url = `/api/authors/${authorSerial.value}/commented`;
-        const response = await fetch(url, {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/x-www-form-urlencoded',
-                'X-CSRFToken': csrfToken
-            },
-            body: new URLSearchParams({ 'type': 'comment', 'content_type': 'text/plain', 'comment': commentInput.value.trim(), 'entry': entryFqid}).toString()
-        });
-        if (response.ok) {
-            commentInput.value = '';
-            refresh(1);
+
+        commentPostBtn.setAttribute('disabled', '');
+        try {
+            const response = await fetch(url, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/x-www-form-urlencoded',
+                    'X-CSRFToken': csrfToken
+                },
+                body: new URLSearchParams({ 'type': 'comment', 'content_type': 'text/plain', 'comment': commentInput.value.trim(), 'entry': entryFqid}).toString()
+            });
+            if (response.ok) {
+                commentInput.value = '';
+                refresh(1);
+            }
+        }
+        finally
+        {
+            commentPostBtn.removeAttribute('disabled');
         }
     });
 
