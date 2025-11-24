@@ -12,9 +12,6 @@ def follow_author(request, author_serial: int):
     if request.method != "POST":
         return HttpResponse(status=405)
 
-    print(request)
-    print(author_serial)
-
     viewer = Author.objects.get(user=request.user)
     author_to_follow = get_object_or_404(Author, pk=author_serial)
 
