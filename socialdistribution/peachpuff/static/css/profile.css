@@ -111,7 +111,8 @@
     text-align: left; 
     border-radius: 6px;
     padding: 12px;
-    
+
+
     /* Positioning */
     position: absolute;
     top: 100%;
@@ -120,7 +121,13 @@
     
     /* Smooth fade-in transition */
     transition: opacity 0.3s ease, visibility 0.3s ease;
+
+    max-height: 150px;
+    overflow-y: auto;
+    overflow-x: hidden;
 }
+
+
 
 /* The trigger to show the box. When you hover the container, the box becomes visible. */
 .friend-requests-popover:hover .hover-box {
@@ -166,6 +173,10 @@
     
     /* Smooth fade-in transition */
     transition: opacity 0.3s ease, visibility 0.3s ease;
+
+    max-height: 150px;
+    overflow-y: auto;
+    overflow-x: hidden;
 }
 
 /* The trigger to show the box. When you hover the container, the box becomes visible. */
@@ -348,6 +359,9 @@
     margin-top: 10px;
     z-index: 10;
     transition: opacity 0.3s ease, visibility 0.3s ease;
+    max-height: 150px;
+    overflow-y: auto;
+    overflow-x: hidden;
 }
 
 .following-popover:hover .hover-box {
@@ -400,6 +414,9 @@
     margin-top: 10px;
     z-index: 10;
     transition: opacity 0.3s ease, visibility 0.3s ease;
+    max-height: 150px;
+    overflow-y: auto;
+    overflow-x: hidden;
 }
 
 .friends-popover:hover .hover-box {
