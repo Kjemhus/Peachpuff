@@ -503,8 +503,11 @@ def fetch_remote_author_by_fqid(author_fqid: str) -> Dict[str, Any]:
 
     # Construct the API URL
     api_url = f"{node_base}/api/authors/{author_id}"
-    headers = {"User-Agent": "peachpuff-node/1.0"}
 
+    headers = {
+        "User-Agent": "peachpuff-node/1.0",
+        "Accept": "application/json",
+    }
     # Try without authentication first
     try:
         resp = requests.get(api_url, headers=headers, timeout=10)
