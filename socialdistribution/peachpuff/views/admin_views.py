@@ -20,7 +20,7 @@ def admin_panel(request):
         return HttpResponse("Unauthorized", status=403)
 
     # Get all authors
-    authors = Author.objects.filter(is_verified=True).order_by("id")
+    authors = Author.objects.filter(user__isnull=False, is_verified=True).order_by("id")
     nodes = ForeignNode.objects.all().order_by("username")
 
     return render(request, "admin_panel.html", {"nodes": nodes, "authors": authors})
@@ -173,7 +173,7 @@ def admin_verify_authors(request):
             author.save()
             return JsonResponse({"response": "valid"}, status=200)
 
-    authors = Author.objects.filter(is_verified=False).order_by("id")
+    authors = Author.objects.filter(user__isnull=False, is_verified=False).order_by("id")
 
     return render(request, "admin_verify_authors.html", {"authors": authors})
 
