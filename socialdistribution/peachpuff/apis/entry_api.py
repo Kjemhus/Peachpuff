@@ -849,12 +849,6 @@ def share_image_entry(request: Request, author_serial: int, entry_serial: int):
 @authentication_classes([SessionAuthentication, BasicAuthentication])
 @permission_classes([AllowAny])
 def share_image_entry_admin(request, author_serial: int, entry_serial: int):
-    """
-    # POST body:
-    # {"targets": ["http://othernode/api/authors/22", ...]}
-    # If targets omitted, will attempt to push to all followers that are remote (follower.host != our host)
-    # Only the node admin entry owner (session-auth) can share
-    """
     entry = get_object_or_404(Entry, pk=entry_serial, author__id=author_serial)
     
     if not request.user.is_authenticated:
