@@ -503,11 +503,17 @@ def fetch_remote_author_by_fqid(author_fqid: str) -> Dict[str, Any]:
 
     # Construct the API URL
     api_url = f"{node_base}/api/authors/{author_id}"
-    headers = {"User-Agent": "peachpuff-node/1.0"}
 
+    headers = {
+        "User-Agent": "peachpuff-node/1.0",
+        "Accept": "application/json",
+    }
     # Try without authentication first
     try:
+        api_url += "/"
+        print(api_url)
         resp = requests.get(api_url, headers=headers, timeout=10)
+        print(resp)
 
         # If unauthorized/forbidden, try with authentication
         if resp.status_code in [401, 403]:
@@ -533,7 +539,11 @@ def fetch_remote_author_by_fqid(author_fqid: str) -> Dict[str, Any]:
             return {"author": None, "error": f"Remote node returned error: {resp.status_code}"}
 
         # Parse the response
+        print("before data")
+        print(resp.content)
         data = resp.json()
+        print("before data")
+        print(data)
         data['id'] = data['id'].strip().rstrip("/")
 
         # Create or update the author locally
