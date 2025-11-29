@@ -56,7 +56,7 @@ class Author(BaseObjectModel):
     user = models.OneToOneField(User, on_delete=models.CASCADE, null=True)
     display_name = models.CharField(max_length=200) # display name must not be blank/empty
     github_url = models.URLField(default="", blank=True, null=True) # don't have to include github url - set blank=True?
-    profile_image = models.URLField(max_length=500, blank=True, null=True)
+    profile_image = models.URLField(default="", max_length=500, blank=True, null=True)
     host = models.URLField(max_length=150) # author's host (without /api/ at the end)
     web = models.URLField(max_length=150)
     is_admin = models.BooleanField(default=False)
