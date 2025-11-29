@@ -155,7 +155,7 @@
                         <td>
                             <div class="author-cell">
                                 {% if author.profile_image %}
-                                <img src="{{ author.profile_image }}" alt="Profile Picture" class="author-avatar-small">
+                                <img class="author-avatar-small" src="{{ author.profile_image }}" alt="{{ author.display_name|first|upper }}">
                                 {% else %}
                                 <div class="author-avatar-small">{{ author.display_name|first|upper }}</div>
                                 {% endif %}

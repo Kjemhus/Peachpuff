@@ -47,11 +47,11 @@
 
         <!-- Profile picture, display name, and username -->
         <div class="profile-avatar-section">
-                {% if author.profile_image %}
-                    <img src="{{ author.profile_image }}" alt="Profile Picture" class="profile-avatar-large">
-                {% else %}
-                    <div class="profile-avatar-large">{{ author.display_name|first|upper }}</div>
-                {% endif %}
+            {% if author.profile_image %}
+            <img class="profile-avatar-large" src="{{ author.profile_image }}" alt="{{ author.display_name|first|upper }}">
+            {% else %}
+            <div class="profile-avatar-large">{{ author.display_name|first|upper }}</div>
+            {% endif %}
             <h3>{{ author.display_name }}</h3>
             <div class="author-id-row">
                 {% if author.user %}
