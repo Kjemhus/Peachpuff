@@ -41,19 +41,20 @@
             </thead>
             <tbody>
                 {% for author in authors %}
-                <tr class="author-row">
-                    <td>
-                        <div class="author-cell">
-                            <strong>{{ author.user.username }}</strong>
-                        </div>
-                    </td>
-                    <td>{{ author.display_name }}</td>
-                    <td>
-                        <a data-username="{{ author.user.username }}" class="accept-btn" href=""> Accept </a>
-                        <a data-username="{{ author.user.username }}" class="reject-btn" href=""> Reject </a>
-                    </td>
-                </tr>
-
+                    {% if author.user %}
+                    <tr class="author-row">
+                        <td>
+                            <div class="author-cell">
+                                <strong>{{ author.user.username }}</strong>
+                            </div>
+                        </td>
+                        <td>{{ author.display_name }}</td>
+                        <td>
+                            <a data-username="{{ author.user.username }}" class="accept-btn" href=""> Accept </a>
+                            <a data-username="{{ author.user.username }}" class="reject-btn" href=""> Reject </a>
+                        </td>
+                    </tr>
+                    {% endif %}
                 {% empty %}
                 <tr>
                     <td colspan="7" class="text-center">No authors found.</td>
