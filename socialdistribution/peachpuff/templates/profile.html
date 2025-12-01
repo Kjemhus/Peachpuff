@@ -72,7 +72,7 @@
                     {% for follow in author.follows.all %}
                         {% if follow.status == "ACCEPTED" %}
                         <div class="request-row" data-request-id="{{ follow.id }}" data-author-id="{% if follow.following.user %}{{follow.following.user.username}}{% else %}{{follow.following.display_name}}{% endif %}">
-                            <span class="request-name">{% if follow.following.user %}{{ follow.following.user.username }}{% else %}{{ follow.following.display_name }} (remote){% endif %}</span>
+                        <a href="/authors/{{ follow.following.fqid }}" class="request-name">{% if follow.following.user %}{{ follow.following.user.username }}{% else %}{{ follow.following.display_name }} (remote){% endif %}</a>
                             {% if user.is_authenticated and author.user and user.username == author.user.username %}
                             <div class="request-actions">
                                 <button class="remove-btn-following" data-request-id="{{ follow.id }}" data-author-id="{% if follow.following.user %}{{follow.following.user.username}}{% else %}{{follow.following.display_name}}{% endif %}">Unfollow</button>
@@ -89,7 +89,7 @@
                 <div class="hover-box">
                     {% for friend in author.get_friends_followobj %}
                     <div class="request-row" data-request-id="{{ friend.id }}" data-author-id="{% if friend.follower.user %}{{friend.follower.user.username}}{% else %}{{friend.follower.display_name}}{% endif %}">
-                        <span class="request-name">{% if friend.follower.user %}{{ friend.follower.user.username }}{% else %}{{ friend.follower.display_name }} (remote){% endif %}</span>
+                        <a href="/authors/{{ friend.follower.fqid }}" class="request-name">{% if friend.follower.user %}{{ friend.follower.user.username }}{% else %}{{ friend.follower.display_name }} (remote){% endif %}</a>
                         {% if user.is_authenticated and author.user and user.username == author.user.username %}
                             <div class="request-actions">
                                 <button class="remove-btn-friend" data-request-id="{{ friend.id }}" data-author-id="{% if friend.follower.user %}{{friend.follower.user.username}}{% else %}{{friend.follower.display_name}}{% endif %}">Unfriend</button>
@@ -105,7 +105,7 @@
                 <div class="hover-box">
                     {% for request in author.get_followers %}
                         <div class="request-row" data-request-id="{{ request.id }}" data-author-id="{% if request.follower.user %}{{ request.follower.user.username}}{% else %}{{ request.follower.display_name}}{% endif %}">
-                            <span class="request-name">{% if request.follower.user %}{{ request.follower.user.username}}{% else %}{{ request.follower.display_name}} (remote){% endif %}</span>
+                            <a href="/authors/{{ request.follower.fqid }}" class="request-name">{% if request.follower.user %}{{ request.follower.user.username}}{% else %}{{ request.follower.display_name}} (remote){% endif %}</a>
                             {% if user.is_authenticated and author.user and user.username == author.user.username %}
                             <div class="request-actions">
                                 <button class="remove-btn-follow" data-request-id="{{ request.id }}" data-author-id="{% if request.follower.user %}{{ request.follower.user.username}}{% else %}{{ request.follower.display_name}}{% endif %}">Remove</button>
@@ -123,7 +123,7 @@
                 <div class="hover-box">
                     {% for request in author.get_follow_requests %}
                         <div class="request-row" data-request-id="{{ request.id }}" data-author-id="{% if request.follower.user %}{{ request.follower.user.username }}{% else %}{{ request.follower.display_name }}{% endif %}">
-                            <span class="request-name">{% if request.follower.user %}{{ request.follower.user.username }}{% else %}{{ request.follower.display_name }} (remote){% endif %}</span>
+                            <a href="/authors/{{ request.follower.fqid }}" class="request-name">{% if request.follower.user %}{{ request.follower.user.username }}{% else %}{{ request.follower.display_name }} (remote){% endif %}</a>
                             <div class="request-actions">
                                 <button class="accept-btn" data-request-id="{{ request.id }}" data-author-id="{% if request.follower.user %}{{ request.follower.user.username }}{% else %}{{ request.follower.display_name }}{% endif %}">Accept</button>
                                 <button class="reject-btn" data-request-id="{{ request.id }}" data-author-id="{% if request.follower.user %}{{ request.follower.user.username }}{% else %}{{ request.follower.display_name }}{% endif %}">Reject</button>
@@ -207,7 +207,7 @@
 
                         newFollowerRow.innerHTML = `
                         <div class="request-row" data-request-id="${data.follow_id_obj}" data-author-id="${data.new_follower.name}">
-                            <span class="request-name">${data.new_follower.name}</span>
+                            <a href="/authors/${ data.new_follower.id }" class="request-name">${data.new_follower.name}</a>
                             <div class="request-actions">
                                 <button class="remove-btn-follow" data-request-id="${data.follow_id_obj}" data-author-id="${data.new_follower.name}">Remove</button>
                             </div>
@@ -231,7 +231,7 @@
 
                                 newFriendRow.innerHTML = `
                                 <div class="request-row" data-request-id="${data.follow_id_obj}" data-author-id="${data.new_follower.name}">
-                                    <span class="request-name">${data.new_follower.name}</span>
+                                    <a href="/authors/${ data.new_follower.id }" class="request-name">${data.new_follower.name}</a>
                                     <div class="request-actions">
                                         <button class="remove-btn-friend" data-request-id="${data.follow_id_obj}" data-author-id="${data.new_follower.name}">Unfriend</button>
                                     </div>
