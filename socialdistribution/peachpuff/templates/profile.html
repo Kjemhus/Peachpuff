@@ -207,7 +207,7 @@
 
                         newFollowerRow.innerHTML = `
                         <div class="request-row" data-request-id="${data.follow_id_obj}" data-author-id="${data.new_follower.name}">
-                            <a href="/authors/${ data.new_follower.id }" class="request-name">${data.new_follower.name}</a>
+                            <a href="/authors/${ data.new_follower.fqid }" class="request-name">${data.new_follower.name}</a>
                             <div class="request-actions">
                                 <button class="remove-btn-follow" data-request-id="${data.follow_id_obj}" data-author-id="${data.new_follower.name}">Remove</button>
                             </div>
@@ -231,7 +231,7 @@
 
                                 newFriendRow.innerHTML = `
                                 <div class="request-row" data-request-id="${data.follow_id_obj}" data-author-id="${data.new_follower.name}">
-                                    <a href="/authors/${ data.new_follower.id }" class="request-name">${data.new_follower.name}</a>
+                                    <a href="/authors/${ data.new_follower.fqid }" class="request-name">${data.new_follower.name}</a>
                                     <div class="request-actions">
                                         <button class="remove-btn-friend" data-request-id="${data.follow_id_obj}" data-author-id="${data.new_follower.name}">Unfriend</button>
                                     </div>
