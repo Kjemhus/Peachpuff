@@ -215,6 +215,43 @@
     padding: 40px 20px;
 }
 
+.password-wrapper {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.password-field {
+    border: none;
+    background: transparent;
+    font-family: inherit;
+    font-size: inherit;
+    width: 120px;
+    padding: 0;
+}
+
+.password-field:focus {
+    outline: none;
+}
+
+.toggle-password-btn {
+    background: none;
+    border: none;
+    cursor: pointer;
+    padding: 2px;
+    display: flex;
+    align-items: center;
+}
+
+.toggle-password-btn svg {
+    width: 16px;
+    height: 16px;
+    fill: #555;
+    display: block;
+    opacity: 0.7;
+    transition: opacity 0.15s ease;
+}
+
 /* Responsive design */
 @media (max-width: 768px) {
     .admin-container {

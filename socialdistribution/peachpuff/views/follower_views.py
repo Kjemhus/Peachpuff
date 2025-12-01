@@ -123,6 +123,7 @@ def accept_request(request, request_id):
     new_follower_info = {
         "id": follower.id,
         "name": follower.user.username if follower.user else follower.display_name,
+        "fqid": follower.fqid
     }
     print("new follower info:")
     print(new_follower_info)

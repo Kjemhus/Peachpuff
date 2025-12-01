@@ -46,7 +46,7 @@ class ForeignNode(models.Model):
     user = models.ForeignKey(User, on_delete=models.CASCADE)
     url = models.URLField(unique=True)
     # Max length comes from Django User
-    username = models.CharField(unique=True, max_length=150)
+    username = models.CharField(max_length=150)
     password = models.CharField(max_length=128)
 
     # boolean for whether we should actively communicate with this node (toggled on & off by node admin)
@@ -56,7 +56,7 @@ class Author(BaseObjectModel):
     user = models.OneToOneField(User, on_delete=models.CASCADE, null=True)
     display_name = models.CharField(max_length=200) # display name must not be blank/empty
     github_url = models.URLField(default="", blank=True, null=True) # don't have to include github url - set blank=True?
-    profile_image = models.URLField(max_length=500, blank=True, null=True)
+    profile_image = models.URLField(default="", max_length=500, blank=True, null=True)
     host = models.URLField(max_length=150) # author's host (without /api/ at the end)
     web = models.URLField(max_length=150)
     is_admin = models.BooleanField(default=False)

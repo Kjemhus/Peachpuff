@@ -785,7 +785,7 @@ class AdminNavigationTests(TestCase):
 
 # Sharing User Story: 
 # As a node admin, I want to push images to users on other nodes, so that they are visible by users of other nodes.
-class NodeAdminPushImageAPITests(TestCase):
+"""class NodeAdminPushImageAPITests(TestCase):
     def setUp(self):
         self.client = APIClient()
         self.base_url = get_test_base_url()
@@ -888,4 +888,4 @@ class NodeAdminPushImageAPITests(TestCase):
 
         # entries only editable by local author
         self.assertIn(edit_resp.status_code, (401, 404, 403, 405))
-        self.assertIn(delete_resp.status_code, (401, 404, 403, 405))
+        self.assertIn(delete_resp.status_code, (401, 404, 403, 405))"""

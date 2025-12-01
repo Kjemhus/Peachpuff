@@ -101,8 +101,16 @@ def entry_view(request, author_serial: int, entry_serial: int):
     entry_content_type = ContentType.objects.get_for_model(Entry)
     like_count = Like.objects.filter(object_type=entry_content_type, object=entry.fqid).count()
 
+
+    node = entry.author_id
+    split_id = node.split("://")
+    if len(split_id) > 1:
+        host = split_id[1]
+        node = host.split("/")[0]
+
     item = {
         "entry": entry,
+        "node": node,
         "like_count": like_count,
         "liked": liked,
         "comment_count": entry.comment_set.count(),

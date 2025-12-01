@@ -664,6 +664,53 @@ def get_image_entry(request, entry_fqid):
         return Response({"status": "invalid image data"}, status=status.HTTP_400_BAD_REQUEST)
 
 
+
+@api_view(['POST'])
+@authentication_classes([BasicAuthentication])        # Keep consistent w/ your node-to-node auth
+@permission_classes([IsAuthenticated])                # Remote nodes authenticate with BasicAuth
+def share_image_entry(request: Request, author_serial: int, entry_serial: int):
+    """
+    POST /service/api/authors/<author_serial>/entries/<entry_serial>/share/
+
+    Node admin action to push an existing *image entry* to all connected nodes.
+    Does NOT rely on Django session login. Uses BasicAuth only (consistent with inbox API).
+    """
+
+    # Validate requesting user → Author
+    try:
+        requesting_author = Author.objects.get(user=request.user)
+    except Author.DoesNotExist:
+        return Response({"error": "User does not map to a local Author"}, status=403)
+
+    # Only node admins may share entries
+    if not requesting_author.is_admin:
+        return Response({"error": "Admin privileges required to share entries"}, status=403)
+
+    # Validate entry exists + ownership
+    entry = get_object_or_404(Entry, pk=entry_serial, author__id=author_serial)
+
+    # Ensure it's an image entry
+    ct = entry.content_type or ""
+    if not (ct.startswith("image") or ct.startswith("application")):
+        return Response({"error": "Only image entries can be shared"}, status=400)
+
+    # Turn this into a DRF Request (used internally by serializers for URLs)
+    drf_req = request
+
+    # Use your existing federation util
+    results = push_entry_to_all_connected_nodes(
+        entry,
+        drf_req,
+        max_bytes=4 * 1024 * 1024  # 4MB default size limit already used in your utils
+    )
+
+    return Response({
+        "entry": entry.fqid,
+        "shared_to": results
+    }, status=200)
+
+
+"""
 # endpoint: POST to share existing local entry to remote inboxes
 # citation: the following Swagger API docs assisted by: prompt to OpenAI, GPT-5, "Can you help me write some Swagger documentation for this function share_image_entry_admin" below which handles API endpoint"), https://chatgpt.com/?model=auto, accessed/downloaded 17/11/2025
 @extend_schema(
@@ -802,12 +849,6 @@ def get_image_entry(request, entry_fqid):
 @authentication_classes([SessionAuthentication, BasicAuthentication])
 @permission_classes([AllowAny])
 def share_image_entry_admin(request, author_serial: int, entry_serial: int):
-    """
-    POST body:
-    {"targets": ["http://othernode/api/authors/22", ...]}
-    If targets omitted, will attempt to push to all followers that are remote (follower.host != our host)
-    Only the node admin entry owner (session-auth) can share
-    """
     entry = get_object_or_404(Entry, pk=entry_serial, author__id=author_serial)
     
     if not request.user.is_authenticated:
@@ -910,4 +951,4 @@ def share_image_entry_admin(request, author_serial: int, entry_serial: int):
         {"entry": entry.fqid, "results": aggregated_results},
         status=status.HTTP_200_OK
         )
-
+"""
