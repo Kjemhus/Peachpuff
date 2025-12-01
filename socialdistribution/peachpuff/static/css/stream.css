@@ -41,6 +41,14 @@
     margin: 0;
     font-size: 15px;
     font-weight: 600;
+    display: inline;
+}
+
+.node-url {
+    font-size: 13px;
+    color: #65676b;
+    display: inline;
+    margin-left: 6px;
 }
 
 .post-time {
