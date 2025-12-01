@@ -17,10 +17,17 @@ def stream(request):
             content_type = "markdown"
         else:
             content_type = "text"
+        
+        node = entry.author_id
+        split_id = node.split("://")
+        if len(split_id) > 1:
+            host = split_id[1]
+            node = host.split("/")[0]
 
         entries_with_likes.append(
             {
                 "entry": entry,
+                "node": node,
                 "like_count": Like.objects.filter(object=entry.fqid).count(),
                 "liked": author.has_liked_object(entry.fqid),
                 "comment_count": entry.comment_set.count(),
